@@ -8,6 +8,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
+    xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
     xmlns:controls="using:PatChes.Controls"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -366,7 +367,7 @@
                         OptionsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).CodeListOptions}"
                         Width="220">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:VariableAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <atom:TextBlock
@@ -428,7 +429,7 @@
                         OptionsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).MethodOptions}"
                         Width="220">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:VariableAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -473,7 +474,7 @@
                         OptionsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).CommentOptions}"
                         Width="220">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:VariableAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -501,6 +502,7 @@
             </DataGrid>
             -->
             <customGrid:DataGrid
+                x:Name="VariablesGrid"
                 Background="White"
                 BorderBrush="#D0D0D0"
                 BorderThickness="1"
@@ -527,6 +529,7 @@
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteSelectedCommand}"
+                                    CommandParameter="{Binding #VariablesGrid.SelectedItems}"
                                     Header="Delete Selected"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
@@ -549,7 +552,7 @@
                     </StackPanel>
                 </customGrid:DataGrid.SearchBarRightContent>
                 <customGrid:DataGrid.Columns>
-                    <customGrid:DataGridCheckBoxColumn Binding="{Binding IsSelected}" Header="" IsReadOnly="False" Width="40" />
+                    <customGrid:DataGridCheckBoxColumn IsReadOnly="False" Width="40" />
                     <customGrid:DataGridNumericUpDownColumn Binding="{Binding Order}" Header="Order" Increment="1" IsReadOnly="False" Minimum="1" Width="100" />
                     <customGrid:DataGridTextColumn Binding="{Binding DatasetName}" Header="Dataset" IsReadOnly="False" Width="100" />
                     <customGrid:DataGridTextColumn Binding="{Binding VariableName}" Header="Variable" IsReadOnly="False" Width="120" />
@@ -566,7 +569,7 @@
                         OptionsSource="{Binding CodeListOptions}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:VariableAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <atom:TextBlock HorizontalAlignment="Left" Text="{Binding UniqueId, FallbackValue=''}" TextWrapping="Wrap" />
@@ -643,7 +646,7 @@
                         OptionsSource="{Binding MethodOptions}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:VariableAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock HorizontalAlignment="Left" Text="{Binding Method.UniqueId, FallbackValue=''}" TextWrapping="Wrap" />
                                     <atom:TextBlock FontSize="12" Foreground="#1677ff" HorizontalAlignment="Left" Text="{Binding Method.Name, FallbackValue=''}" TextWrapping="Wrap" />
@@ -675,7 +678,7 @@
                         OptionsSource="{Binding CommentOptions}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:VariableAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock HorizontalAlignment="Left" Text="{Binding Comment.UniqueId, FallbackValue=''}" TextWrapping="Wrap" />
                                     <atom:TextBlock FontSize="12" Foreground="#1677ff" HorizontalAlignment="Left" Text="{Binding Comment.Description, FallbackValue=''}" TextWrapping="Wrap" />

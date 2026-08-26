@@ -1,4 +1,4 @@
-using AsyncNavigation;
+﻿using AsyncNavigation;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -205,9 +205,9 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteSelectedAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedDictionaries = _allDictionaries.Where(o => o.IsSelected).ToList();
+        var selectedDictionaries = selectedItems?.OfType<DictionaryDto>().ToList() ?? [];
         if (selectedDictionaries.Count == 0)
         {
             _messageService.Info("Please select at least one dictionary to delete.");

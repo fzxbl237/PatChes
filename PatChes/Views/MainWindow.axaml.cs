@@ -1,8 +1,11 @@
+﻿using System.Linq;
+using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
-using Window = PatChes.Controls.Window;
+using Avalonia.VisualTree;
+using Window = AtomUI.Desktop.Controls.Window;
 
 namespace PatChes.Views;
 
@@ -16,12 +19,33 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AddHandler(InputElement.KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
     }
     
     private void InitializeComponent(){
         AvaloniaXamlLoader.Load(this);
     }
     
+
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.S || !e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            return;
+
+        var definesView = this.GetVisualDescendants()
+            .OfType<Control>()
+            .FirstOrDefault(control => control.GetType().Namespace == "PatChes.Views.Defines");
+        if (definesView?.DataContext is not object viewModel ||
+            viewModel.GetType().Namespace != "PatChes.ViewModels.Defines")
+            return;
+
+        var saveCommand = viewModel.GetType().GetProperty("SaveCommand")?.GetValue(viewModel) as ICommand;
+        if (saveCommand?.CanExecute(null) != true)
+            return;
+
+        saveCommand.Execute(null);
+        e.Handled = true;
+    }
 
     private void TitleBarOnPointerPressed(object? sender, PointerPressedEventArgs e)
     {

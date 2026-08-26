@@ -8,6 +8,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
+    xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
     xmlns:controls="using:PatChes.Controls"
     xmlns:converter="using:PatChes.Converters"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
@@ -214,7 +215,7 @@
                         OptionsSource="{Binding DatasetOptions}"
                         Width="100">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:ValueLevelAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -237,7 +238,7 @@
                         OptionsSource="{Binding VariableOptions}"
                         Width="100">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:ValueLevelAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -310,7 +311,7 @@
                         OptionsSource="{Binding CodeListOptions}"
                         Width="220">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:ValueLevelAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -352,7 +353,7 @@
                         OptionsSource="{Binding MethodOptions}"
                         Width="220">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:ValueLevelAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -380,7 +381,7 @@
                         OptionsSource="{Binding CommentOptions}"
                         Width="220">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:ValueLevelAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -412,10 +413,11 @@
                 Grid.Row="0"
                 ItemsSource="{Binding ValueLevels}"
                 LeftFrozenColumnCount="3"
+                Margin="8,4"
+                RowHeight="32"
                 SelectionMode="Extended"
                 SelectionUnit="Cell"
-                Margin="8,4"
-                RowHeight="32">
+                x:Name="ValueLevelsGrid">
                 <customGrid:DataGrid.Styles>
                     <Style Selector="customGrid|DataGridRow">
                         <Setter Property="ContextMenu">
@@ -427,6 +429,7 @@
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteSelectedCommand}"
+                                    CommandParameter="{Binding #ValueLevelsGrid.SelectedItems}"
                                     Header="Delete Selected"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
@@ -455,7 +458,7 @@
                     </StackPanel>
                 </customGrid:DataGrid.SearchBarRightContent>
                 <customGrid:DataGrid.Columns>
-                    <customGrid:DataGridCheckBoxColumn Binding="{Binding IsSelected}" Header="" IsReadOnly="False" Width="40" />
+                    <customGrid:DataGridCheckBoxColumn IsReadOnly="False" Width="40" />
                     <customGrid:DataGridNumericUpDownColumn
                         Binding="{Binding Order}"
                         Header="Order"
@@ -470,7 +473,7 @@
                         OptionsSource="{Binding DatasetOptions}"
                         Width="100">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:ValueLevelAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -493,7 +496,7 @@
                         OptionsSource="{Binding VariableOptions}"
                         Width="100">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:ValueLevelAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -601,7 +604,7 @@
                         OptionsSource="{Binding CodeListOptions}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:ValueLevelAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -641,7 +644,7 @@
                         OptionsSource="{Binding MethodOptions}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:ValueLevelAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -690,7 +693,7 @@
                         OptionsSource="{Binding CommentOptions}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:ValueLevelAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"

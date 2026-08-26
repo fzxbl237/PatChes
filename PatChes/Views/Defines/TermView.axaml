@@ -8,6 +8,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
+    xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
     xmlns:controls="using:PatChes.Controls"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -128,7 +129,7 @@
                         OptionsSource="{Binding CodeListOptions}"
                         Width="200">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:CodeListAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:CodeListAutoCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -152,7 +153,7 @@
                         OptionsAsyncLoader="{Binding TermOptionsAsyncLoader}"
                         Width="250">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="dialogs:TermCompleteOption">
+                            <DataTemplate x:DataType="autoOption:TermCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -216,9 +217,10 @@
                 Grid.Row="0"
                 Grid.RowSpan="2"
                 ItemsSource="{Binding Terms}"
-                LeftFrozenColumnCount="2"
+                LeftFrozenColumnCount="4"
                 Margin="8,4"
                 RowHeight="32"
+                SelectionMode="Extended"
                 x:Name="TermsGrid">
                 <Interaction.Behaviors>
                     <EventTriggerBehavior EventName="PreparingCellForEdit">
@@ -241,6 +243,7 @@
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:TermViewModel)DataContext).DeleteSelectedCommand}"
+                                    CommandParameter="{Binding #TermsGrid.SelectedItems}"
                                     Header="Delete Selected"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
@@ -260,20 +263,10 @@
                             Content="Add New"
                             Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
                             Variant="Solid" />
-                        <atom:Button
-                            Color="Default"
-                            Command="{Binding PairCommand}"
-                            Content="Pair"
-                            Icon="{antd-icons:AntDesignIconProvider Kind=ApiOutlined}"
-                            Variant="Solid" />
                     </StackPanel>
                 </customGrid:DataGrid.SearchBarRightContent>
                 <customGrid:DataGrid.Columns>
-                    <customGrid:DataGridCheckBoxColumn
-                        Binding="{Binding IsSelected}"
-                        Header=""
-                        IsReadOnly="False"
-                        Width="40" />
+                    <customGrid:DataGridCheckBoxColumn IsReadOnly="False" Width="40" />
                     <customGrid:DataGridNumericUpDownColumn
                         Binding="{Binding Order}"
                         Header="Order"
@@ -288,7 +281,7 @@
                         OptionsSource="{Binding CodeListOptions}"
                         Width="200">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:CodeListAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:CodeListAutoCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
@@ -311,7 +304,7 @@
                         OptionsAsyncLoader="{Binding TermOptionsAsyncLoader}"
                         Width="250">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="dialogs:TermCompleteOption">
+                            <DataTemplate x:DataType="autoOption:TermCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"

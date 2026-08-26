@@ -18,6 +18,7 @@ using Avalonia.Threading;
 using PatChes.Constants;
 using PatChes.Extensions;
 using PatChes.Models;
+using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
@@ -440,9 +441,9 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteSelectedAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedVariables = _sourceCache.Items.Where(o => o.IsSelected).ToList();
+        var selectedVariables = selectedItems?.OfType<VariableDto>().ToList() ?? [];
         if (selectedVariables.Count == 0)
         {
             _messageService.Info("Please select at least one variable to delete.");
@@ -890,19 +891,4 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     {
         continuationCallback(true);
     }
-}
-
-public record VariableAutoCompleteOption : AutoCompleteOption
-{
-    public Method? Method { get; set; }
-    public Comment? Comment { get; set; }
-    public CodeList? CodeList { get; set; }
-    
-    public string? UniqueId { get; set; }
-    
-    public string? Name { get; set; }
-    
-    public string? Color { get; set; }
-    
-    public string? Tag { get; set; }
 }

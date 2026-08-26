@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using PatChes.Controls.DataGrid.Searching;
+using AtomCheckBox = AtomUI.Desktop.Controls.CheckBox;
 
 namespace PatChes.Controls.DataGrid;
 
@@ -156,6 +157,14 @@ public class DataGridCell : Control
         UpdateValidationIcon();
     }
 
+    internal void RefreshCheckBoxState()
+    {
+        if (Column is not DataGridCheckBoxColumn || _displayElement is not AtomCheckBox checkBox)
+            return;
+
+        checkBox.IsChecked = OwningRow?.OwningGrid?.IsItemSelected(DataItem) == true;
+    }
+
     public void ResetDisplay()
     {
         if (_border == null) return;
@@ -259,6 +268,8 @@ public class DataGridCell : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        if (e.Handled)
+            return;
         if (IsEditing)
         {
             if (Column is DataGridAutoCompleteColumn) return;
@@ -395,6 +406,7 @@ public class DataGridCell : Control
         double right = showVertical ? 0.5 : 0;
         double bottom = showHorizontal ? 0.5 : 0;
 
+        bool isRowSelected = OwningRow?.IsSelected == true;
         if (IsEditing)
         {
             _border.Background = new SolidColorBrush(Colors.White);
@@ -416,6 +428,21 @@ public class DataGridCell : Control
             _border.BorderBrush = new SolidColorBrush(Color.Parse("#0078D4"));
             _border.BorderThickness = OwningRow?.OwningGrid?.GetCellSelectionBorderThickness(this)
                 ?? new Thickness(0.5);
+        }
+        else if (isRowSelected)
+        {
+            _border.Background = ValidationSeverity switch
+            {
+                DataGridValidationSeverity.InValid or DataGridValidationSeverity.Error =>
+                    new SolidColorBrush(Color.Parse("#fab6b6")),
+                DataGridValidationSeverity.Warning =>
+                    new SolidColorBrush(Color.Parse("#f3d19e")),
+                DataGridValidationSeverity.Info =>
+                    new SolidColorBrush(Color.Parse("#EEF6FF")),
+                _ => new SolidColorBrush(Color.Parse("#D6EBFF")),
+            };
+            _border.BorderBrush = new SolidColorBrush(Color.Parse("#E8E8E8"));
+            _border.BorderThickness = new Thickness(0, 0, right, bottom);
         }
         else if (ValidationSeverity == DataGridValidationSeverity.InValid)
         {

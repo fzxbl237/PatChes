@@ -8,6 +8,8 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
+    xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
+    xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dto="using:PatChes.Models.Dto"
@@ -41,7 +43,7 @@
                     PlaceholderText="Select variable"
                     SelectedOption="{Binding SelectedVariable, Mode=TwoWay}">
                     <atom:Select.OptionTemplate>
-                        <DataTemplate x:DataType="vm:VariableOption">
+                        <DataTemplate x:DataType="selectOption:VariableOption">
                             <StackPanel Spacing="4">
                                 <atom:TextBlock Text="{Binding Header}" />
                                 <atom:TextBlock
@@ -150,7 +152,7 @@
                         OptionsAsyncLoader="{Binding TermOptionsAsyncLoader}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:TermCompleteOption">
+                            <DataTemplate x:DataType="autoOption:TermCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"

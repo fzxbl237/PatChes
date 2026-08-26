@@ -8,6 +8,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
+using AtomButton = AtomUI.Desktop.Controls.Button;
 using AtomCheckBox = AtomUI.Desktop.Controls.CheckBox;
 using AtomContextMenu = AtomUI.Desktop.Controls.ContextMenu;
 using AtomMenuItem = AtomUI.Desktop.Controls.MenuItem;
@@ -29,7 +30,9 @@ public class DataGridColumnHeader : Control
     private Border? _resizeIndicator;
     private Border? _filterButton;
     private DrawnGeometry? _filterIcon;
+    private AtomCheckBox? _headerCheckBox;
     private AtomFlyout? _filterFlyout;
+    private AtomFlyout? _columnChooserFlyout;
     private DataGridFilterPopup? _filterContent;
     private bool _isResizing;
     private double _resizeStartX;
@@ -79,7 +82,7 @@ public class DataGridColumnHeader : Control
 
         if (_filterButton != null)
         {
-            bool shouldShow = OwningColumn?.IsFilterable == true;
+            bool shouldShow = OwningColumn?.IsFilterable == true && OwningColumn is not DataGridCheckBoxColumn;
             _filterButton.IsVisible = shouldShow;
 
             double ix = finalSize.Width - FilterButtonWidth - IndicatorLineWidth - FilterButtonGap;
@@ -95,15 +98,30 @@ public class DataGridColumnHeader : Control
 
         _root = new Border { ClipToBounds = true, Background = new SolidColorBrush(Color.Parse("#F0F0F0")) };
 
-        _root.Child = new TextBlock
+        if (OwningColumn is DataGridCheckBoxColumn checkBoxColumn)
         {
-            Text = OwningColumn?.Header ?? "",
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            FontWeight = FontWeight.SemiBold,
-            FontSize = 13,
-            Foreground = new SolidColorBrush(Color.Parse("#333333")),
-            Margin = new Thickness(4, 0),
-        };
+            _headerCheckBox = new AtomCheckBox
+            {
+                IsThreeState = true,
+                IsChecked = checkBoxColumn.DataGridOwner?.GetCheckBoxColumnState(checkBoxColumn),
+                IsHitTestVisible = false,
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            };
+            _root.Child = _headerCheckBox;
+        }
+        else
+        {
+            _root.Child = new TextBlock
+            {
+                Text = OwningColumn?.Header ?? "",
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                FontWeight = FontWeight.SemiBold,
+                FontSize = 13,
+                Foreground = new SolidColorBrush(Color.Parse("#333333")),
+                Margin = new Thickness(4, 0),
+            };
+        }
 
         _resizeIndicator = new Border
         {
@@ -116,7 +134,7 @@ public class DataGridColumnHeader : Control
         {
             Background = FilterBgDefault,
             Cursor = new Cursor(StandardCursorType.Hand),
-            IsVisible = false,
+            IsVisible = OwningColumn is not DataGridCheckBoxColumn,
             CornerRadius = new CornerRadius(3),
             Margin = new Thickness(1, 2, 1, 2),
         };
@@ -157,6 +175,14 @@ public class DataGridColumnHeader : Control
             _root.Background = background;
     }
 
+    internal void SyncCheckBoxState()
+    {
+        if (_headerCheckBox == null || OwningColumn is not DataGridCheckBoxColumn checkBoxColumn)
+            return;
+
+        _headerCheckBox.IsChecked = checkBoxColumn.DataGridOwner?.GetCheckBoxColumnState(checkBoxColumn);
+    }
+
     /// <summary>
     /// Central icon state update. Rules:
     ///   filtered → funnel + dot, blue fill, always visible
@@ -166,6 +192,11 @@ public class DataGridColumnHeader : Control
     private void SyncFilterIcon()
     {
         if (_filterIcon == null || _filterButton == null) return;
+        if (OwningColumn is DataGridCheckBoxColumn)
+        {
+            _filterButton.IsVisible = false;
+            return;
+        }
 
         _filterButton.IsVisible = true;
 
@@ -226,6 +257,15 @@ public class DataGridColumnHeader : Control
         }
         else if (pt.Properties.IsLeftButtonPressed)
         {
+            if (OwningColumn is DataGridCheckBoxColumn checkBoxColumn)
+            {
+                checkBoxColumn.DataGridOwner?.SetCheckBoxColumnValues(
+                    checkBoxColumn,
+                    _headerCheckBox?.IsChecked != true);
+                e.Handled = true;
+                return;
+            }
+
             if (pos.X > w - FilterButtonWidth - IndicatorLineWidth - FilterButtonGap && OwningColumn.IsFilterable)
             {
                 ShowFilterPopup();
@@ -277,8 +317,9 @@ public class DataGridColumnHeader : Control
 
         var menu = new AtomContextMenu();
 
+        var target = grid.HeadersPresenter as Control ?? this;
         var chooserItem = new AtomMenuItem { Header = "列选择 (Column Chooser)" };
-        BuildColumnChooserSubmenu(chooserItem, grid);
+        chooserItem.Click += (_, _) => ShowColumnChooserFlyout(grid, target);
         menu.Items.Add(chooserItem);
 
         var clearAllItem = new AtomMenuItem
@@ -297,19 +338,28 @@ public class DataGridColumnHeader : Control
         // while BuildHeaders() rebuilds header instances when a column is toggled.
         // Pass the target explicitly: the parameterless Open() does not resolve PlacementTarget
         // for a menu created in code, and would throw ArgumentNullException.
-        var target = grid.HeadersPresenter as Control ?? this;
         menu.PlacementTarget = target;
         menu.Open(target);
     }
 
-    /// <summary>
-    /// Builds the "列选择" submenu: one checkable item per column (bound to its IsVisible)
-    /// plus Show All / Hide All. Marking the checkbox click Handled keeps the submenu open
-    /// so multiple columns can be toggled without the menu closing.
-    /// </summary>
-    private void BuildColumnChooserSubmenu(AtomMenuItem parent, DataGrid grid)
+    private void ShowColumnChooserFlyout(DataGrid grid, Control target)
     {
-        parent.Items.Clear();
+        var content = new StackPanel
+        {
+            Width = 220,
+            MaxHeight = 420,
+            Spacing = 6,
+            Margin = new Thickness(10),
+        };
+
+        content.Children.Add(new TextBlock
+        {
+            Text = "列选择",
+            FontSize = 15,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = new SolidColorBrush(Color.Parse("#1A1A1A")),
+            Margin = new Thickness(0, 0, 0, 4),
+        });
 
         foreach (var column in grid.Columns)
         {
@@ -340,20 +390,38 @@ public class DataGridColumnHeader : Control
                     column.IsVisible = isVisible;
                 }
             };
-            // Prevent the submenu from closing while toggling this column
-            checkBox.Click += (_, e) => e.Handled = true;
-
-            var item = new AtomMenuItem { Header = checkBox };
-            parent.Items.Add(item);
+            content.Children.Add(checkBox);
         }
 
-        var showAll = new AtomMenuItem { Header = "全部显示" };
+        var actionPanel = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Spacing = 6,
+            Margin = new Thickness(0, 6, 0, 0),
+        };
+        var showAll = new AtomButton { Content = "全部显示", MinWidth = 78 };
         showAll.Click += (_, _) => SetAllVisible(grid, true);
-        parent.Items.Add(showAll);
-
-        var hideAll = new AtomMenuItem { Header = "全部隐藏" };
+        var hideAll = new AtomButton { Content = "全部隐藏", MinWidth = 78 };
         hideAll.Click += (_, _) => SetAllVisible(grid, false);
-        parent.Items.Add(hideAll);
+        var close = new AtomButton { Content = "关闭", MinWidth = 58 };
+        close.Click += (_, _) => _columnChooserFlyout?.Hide();
+        actionPanel.Children.Add(showAll);
+        actionPanel.Children.Add(hideAll);
+        actionPanel.Children.Add(close);
+        content.Children.Add(actionPanel);
+
+        _columnChooserFlyout?.Hide();
+        _columnChooserFlyout = new AtomFlyout
+        {
+            Content = content,
+            RequestedPlacement = PlacementMode.BottomEdgeAlignedLeft,
+            IsArrowVisible = false,
+            IsLightDismissEnabled = true,
+            ShouldUseOverlayPopup = true,
+        };
+        _columnChooserFlyout.Closed += (_, _) => _columnChooserFlyout = null;
+        _columnChooserFlyout.ShowAt(target);
     }
 
     private static void SetAllVisible(DataGrid grid, bool visible)

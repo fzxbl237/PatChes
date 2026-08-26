@@ -49,6 +49,7 @@ public class DataGridPopupColumn : DataGridBoundColumn
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             Margin = new Thickness(4, 0),
             FontSize = FontSize,
+            Foreground = DataGridColumn.DefaultCellTextForeground,
         };
         if (Binding != null && dataItem != null)
         {

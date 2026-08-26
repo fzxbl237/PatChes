@@ -10,6 +10,7 @@ using Avalonia.Collections;
 using PatChes.Controls.DataGrid;
 using PatChes.Extensions;
 using PatChes.Models;
+using PatChes.Models.SelectOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Settings;
 using PatChes.Services;
@@ -311,14 +312,4 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
         CodeListDto.PropertyChanged -= CodeListDtoOnPropertyChanged;
         DialogHost.Close("Root",new DialogHostResult{Result = DialogButtonResult.Cancel} );
     }
-}
-
-public class CodeListOption :SelectOption
-{
-    public CodeListReference? CodeListReference { get; set; }
-}
-
-public class VariableOption : SelectOption
-{
-    public VariableDto Variable { get; set; } = null!;
 }

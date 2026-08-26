@@ -97,6 +97,7 @@
         </DataGrid>
             -->
             <customGrid:DataGrid
+                x:Name="DocumentsGrid"
                 Background="White"
                 BorderBrush="#D0D0D0"
                 BorderThickness="1"
@@ -106,7 +107,8 @@
                 ItemsSource="{Binding Documents}"
                 LeftFrozenColumnCount="1"
                 Margin="8,4"
-                RowHeight="32">
+                RowHeight="32"
+                SelectionMode="Extended">
                 <customGrid:DataGrid.Styles>
                     <Style Selector="customGrid|DataGridRow">
                         <Setter Property="ContextMenu">
@@ -123,6 +125,7 @@
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).DeleteSelectedCommand}"
+                                    CommandParameter="{Binding #DocumentsGrid.SelectedItems}"
                                     Header="Delete Selected"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
@@ -151,7 +154,7 @@
                     </StackPanel>
                 </customGrid:DataGrid.SearchBarRightContent>
                 <customGrid:DataGrid.Columns>
-                    <customGrid:DataGridCheckBoxColumn Binding="{Binding IsSelected}" Header="" IsReadOnly="False" Width="40" />
+                    <customGrid:DataGridCheckBoxColumn IsReadOnly="False" Width="40" />
                     <customGrid:DataGridTextColumn
                         Binding="{Binding UniqueId}"
                         Header="Id"

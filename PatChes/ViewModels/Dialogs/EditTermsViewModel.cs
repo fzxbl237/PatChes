@@ -14,6 +14,7 @@ using PatChes.Controls.DataGrid;
 using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.Dto;
+using PatChes.Models.SelectOption;
 using PatChes.Models.Enums;
 using PatChes.Models.Settings;
 using PatChes.Services;

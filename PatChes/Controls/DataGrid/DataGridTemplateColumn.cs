@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
@@ -29,6 +29,7 @@ public class DataGridTemplateColumn : DataGridColumn
             Text = dataItem?.ToString() ?? "",
             Margin = new Thickness(4, 0),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Foreground = DataGridColumn.DefaultCellTextForeground,
         };
     }
 

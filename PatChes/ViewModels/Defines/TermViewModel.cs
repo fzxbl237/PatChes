@@ -18,6 +18,7 @@ using Avalonia.Controls;
 using PatChes.Extensions;
 using PatChes.Controls.DataGrid;
 using PatChes.Models;
+using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Models.Settings;
@@ -41,10 +42,7 @@ namespace PatChes.ViewModels.Defines;
 public partial class TermViewModel:ConfirmNavigationViewModelBase
 {
     private readonly ITermService _termService;
-    private readonly ISqlSugarClient _sqlSugar;
     private readonly ICodeListService _codeListService;
-    private readonly ICommentService _commentService;
-    private readonly IIssueService _issueService;
     private readonly IDialogHostService _dialogHostService;
     private readonly IMessageService _messageService;
     private readonly ICurrentProjectService _currentProjectService;
@@ -87,10 +85,7 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
         ILookupStore lookupStore)
     {
         _termService = termService;
-        _sqlSugar = sqlSugar;
         _codeListService = codeListService;
-        _commentService = commentService;
-        _issueService = issueService;
         _dialogHostService = dialogHostService;
         _messageService = messageService;
         _currentProjectService = currentProjectService;
@@ -146,7 +141,8 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
 
     private void OnTermDtoPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is not TermDto termDto) return;
+        if (sender is not TermDto termDto || e.PropertyName == nameof(TermDto.IsSelected))
+            return;
 
         if (!HasChanges)
             HasChanges = true;
@@ -163,12 +159,23 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
                 HandleNameChanged(termDto);
                 break;
             case nameof(TermDto.DecodedValue):
-                UpdateDecodedValueConsistent();
+                UpdateDecodedValueConsistent(_sourceCache.Items);
                 break;
             case nameof(TermDto.Order):
                 _sourceCache.AddOrUpdate(termDto);
                 break;
+            case nameof(TermDto.DecodedValueConsistent):
+                HandleDecodedValueConsistentChanged(termDto);
+                break;
         }
+    }
+
+    private void HandleDecodedValueConsistentChanged(TermDto termDto)
+    {
+        Observable.StartAsync(async () =>
+        {
+            await _validator.ValidateDtoAsync(termDto, "DecodedValue");
+        });
     }
 
     private void HandleCodeListUniqueIdChanged(TermDto changeSender)
@@ -237,34 +244,28 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
             Detach(item);
     }
     
-    private void UpdateDecodedValueConsistent()
+    private void UpdateDecodedValueConsistent(IEnumerable<TermDto> list)
     {
-        _sourceCache.Edit(list =>
+        var dictionary = list
+            .Where(o=>!string.IsNullOrWhiteSpace(o.CodeListUniqueId))
+            .GroupBy(o=>o.CodeListUniqueId??string.Empty)
+            .ToDictionary(o=>o.Key,o=>o.ToList());
+        foreach (var dictionaryKey in dictionary.Keys)
         {
-            var dictionary = list.Items
-                .Where(o=>!string.IsNullOrWhiteSpace(o.CodeListUniqueId))
-                .GroupBy(o=>o.CodeListUniqueId??string.Empty)
-                .ToDictionary(o=>o.Key,o=>o.ToList());
-            foreach (var dictionaryKey in dictionary.Keys)
+            var count = dictionary[dictionaryKey].Count;
+            var countNoEmpty = dictionary[dictionaryKey].Count(o => !string.IsNullOrWhiteSpace(o.DecodedValue));
+            bool isConsistent = countNoEmpty==0 || countNoEmpty==count;
+            foreach (var termDto in dictionary[dictionaryKey])
             {
-                var count = dictionary[dictionaryKey].Count;
-                var countNoEmpty = dictionary[dictionaryKey].Count(o => !string.IsNullOrWhiteSpace(o.DecodedValue));
-                bool isConsistent = countNoEmpty==0 || countNoEmpty==count;
-                foreach (var termDto in dictionary[dictionaryKey])
+                //todo: need update
+                if (termDto.DecodedValueConsistent != isConsistent)
                 {
-                    //todo: need update
-                    if (termDto.DecodedValueConsistent != isConsistent)
-                    {
-                        termDto.DecodedValueConsistent = isConsistent;
-                        _validator.ValidateDtoAsync(termDto,"DecodedValue").AwaitWithOpt();
-                        list.AddOrUpdate(termDto);
-                    }
-                    // termDto.DecodedValueConsistent = isConsistent;
-                    // _validator.ValidateDtoAsync(termDto,"DecodedValue").Await();
-                    // list.AddOrUpdate(termDto);
+                    termDto.DecodedValueConsistent = isConsistent;
+                    //_validator.ValidateDtoAsync(termDto,"DecodedValue").AwaitWithOpt();
+                    //list.AddOrUpdate(termDto);
                 }
             }
-        });
+        }
     }
     
     
@@ -288,11 +289,17 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
     public async Task LoadTermsAsync()
     {
         var list =await _termService.GetAllTermDtosAsync();
+        UpdateDecodedValueConsistent(list);
+        foreach (var termDto in list)
+        {
+            await _validator.ValidateDtoAsync(termDto);
+        }
         _sourceCache.Edit(o =>
         {
             o.Clear();
             o.AddOrUpdate(list);
         });
+
     }
 
     private void RebuildCodeListLookups(IReadOnlyCollection<CodeList> codeLists)
@@ -340,14 +347,14 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
             o.Remove(termDto);
         });
         MarkNameDuplicates();
-        UpdateDecodedValueConsistent();
+        UpdateDecodedValueConsistent(_sourceCache.Items);
         _messageService.Success("Term deleted successfully.");
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteSelectedAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedTerms = _sourceCache.Items.Where(o => o.IsSelected).ToList();
+        var selectedTerms = selectedItems?.OfType<TermDto>().ToList() ?? [];
         if (selectedTerms.Count == 0)
         {
             _messageService.Info("Please select at least one term to delete.");
@@ -370,7 +377,7 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
 
         _sourceCache.Remove(selectedTerms);
         MarkNameDuplicates();
-        UpdateDecodedValueConsistent();
+        UpdateDecodedValueConsistent(_sourceCache.Items);
         _messageService.Success($"{selectedTerms.Count} term(s) deleted successfully.");
     }
     
@@ -452,17 +459,6 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
         }
     }
 
-    [RelayCommand]
-    private async Task Pair()
-    {
-        var result = await _dialogHostService.ShowDialogAsync("PairTermsDialog", new DialogParameters());
-        if (result.Result == DialogButtonResult.Yes)
-        {
-            await LoadTermsAsync();
-            _messageService.Success("Terms paired successfully.");
-        }
-    }
-    
     private void MarkNameDuplicates()
     {
         _sourceCache.Items.MarkDuplicates(
@@ -495,10 +491,4 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
         DetachAll();
         return Task.CompletedTask;
     }
-}
-
-
-public record CodeListAutoCompleteOption : AutoCompleteOption
-{
-    public CodeList? CodeList { get; set; }
 }

@@ -21,6 +21,7 @@
         ParagraphRows="10"
         VerticalAlignment="Stretch">
         <customGrid:DataGrid
+            x:Name="IssuesGrid"
             Background="White"
             BorderBrush="#D0D0D0"
             BorderThickness="1"
@@ -29,13 +30,15 @@
             ItemsSource="{Binding Issues}"
             LeftFrozenColumnCount="2"
             Margin="8,4"
-            RowHeight="32">
+            RowHeight="32"
+            SelectionMode="Extended">
             <customGrid:DataGrid.Styles>
                 <Style Selector="customGrid|DataGridRow">
                     <Setter Property="ContextMenu">
                         <atom:ContextMenu>
                             <atom:MenuItem
                                 Command="{Binding #Root.((vm:IssueViewModel)DataContext).DeleteSelectedCommand}"
+                                CommandParameter="{Binding #IssuesGrid.SelectedItems}"
                                 Header="Delete Selected"
                                 Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                         </atom:ContextMenu>
@@ -53,7 +56,7 @@
                 </StackPanel>
             </customGrid:DataGrid.SearchBarRightContent>
             <customGrid:DataGrid.Columns>
-                <customGrid:DataGridCheckBoxColumn Binding="{Binding IsSelected}" Header="" IsReadOnly="False" Width="40" />
+                <customGrid:DataGridCheckBoxColumn IsReadOnly="False" Width="40" />
                 <customGrid:DataGridTagColumn Binding="{Binding Severity}" ColorConverter="{x:Static converters:IssueSeverityTagColorConverter.Instance}" Header="Severity" Width="110" />
                 <customGrid:DataGridTextColumn Binding="{Binding EntityType}" Header="Entity" IsReadOnly="True" Width="150" />
                 <customGrid:DataGridTextColumn Binding="{Binding EntityId}" Header="Entity Id" IsReadOnly="True" Width="100" />

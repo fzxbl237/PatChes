@@ -8,6 +8,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
+    xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="using:PatChes.Models"
@@ -99,7 +100,7 @@
                         OptionsSource="{Binding Variables}"
                         SelectedOption="{Binding SelectedVariable, Mode=TwoWay}">
                         <atom:Select.OptionTemplate>
-                            <DataTemplate x:DataType="vm:VariableOption">
+                            <DataTemplate x:DataType="selectOption:VariableOption">
                                 <StackPanel Spacing="4">
                                     <atom:TextBlock Text="{Binding Header}" />
                                     <atom:TextBlock
@@ -133,7 +134,7 @@
                         </atom:Select.Styles>
                         <atom:Select.OptionTemplate>
                             <DataTemplate>
-                                <StackPanel Spacing="6" x:DataType="vm:CodeListOption">
+                                <StackPanel Spacing="6" x:DataType="selectOption:CodeListOption">
                                     <StackPanel
                                         Orientation="Horizontal"
                                         Spacing="5"

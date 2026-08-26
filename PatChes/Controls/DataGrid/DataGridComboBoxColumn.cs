@@ -48,6 +48,7 @@ public class DataGridComboBoxColumn : DataGridBoundColumn
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 4, 0),
             FontSize = FontSize,
+            Foreground = Foreground ?? DataGridColumn.DefaultCellTextForeground,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
         if (Foreground != null)

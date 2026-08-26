@@ -13,6 +13,7 @@ using Avalonia.Collections;
 using PatChes.Constants;
 using PatChes.Extensions;
 using PatChes.Models;
+using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
@@ -316,9 +317,9 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteSelectedAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedDatasets = _sourceCache.Items.Where(o => o.IsSelected).ToList();
+        var selectedDatasets = selectedItems?.OfType<DatasetDto>().ToList() ?? [];
         if (selectedDatasets.Count == 0)
         {
             _messageService.Info("Please select at least one dataset to delete.");
@@ -544,9 +545,4 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     {
         continuationCallback(true);
     }
-}
-
-public record DatasetAutoCompleteOption : AutoCompleteOption
-{
-    public Comment? Comment { get; set; }
 }

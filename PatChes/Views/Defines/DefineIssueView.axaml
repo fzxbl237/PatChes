@@ -21,6 +21,7 @@
         ParagraphRows="10"
         VerticalAlignment="Stretch">
         <customGrid:DataGrid
+            x:Name="DefineIssuesGrid"
             Background="White"
             BorderBrush="#D0D0D0"
             BorderThickness="1"
@@ -36,6 +37,7 @@
                         <atom:ContextMenu>
                             <atom:MenuItem
                                 Command="{Binding #Root.((vm:DefineIssueViewModel)DataContext).DeleteSelectedCommand}"
+                                CommandParameter="{Binding #DefineIssuesGrid.SelectedItems}"
                                 Header="Delete Selected"
                                 Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                         </atom:ContextMenu>
@@ -59,7 +61,7 @@
                 </StackPanel>
             </customGrid:DataGrid.SearchBarRightContent>
             <customGrid:DataGrid.Columns>
-                <customGrid:DataGridCheckBoxColumn Binding="{Binding IsSelected}" Header="" IsReadOnly="False" Width="40" />
+                <customGrid:DataGridCheckBoxColumn IsReadOnly="False" Width="40" />
                 <customGrid:DataGridTextColumn Binding="{Binding Domain}" Header="Domain" IsReadOnly="True" Width="120" />
                 <customGrid:DataGridTextColumn Binding="{Binding Record}" Header="Record" IsReadOnly="True" Width="120" />
                 <customGrid:DataGridTextColumn Binding="{Binding Count}" Header="Count" IsReadOnly="True" Width="90" />

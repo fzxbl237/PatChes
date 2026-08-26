@@ -252,9 +252,9 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     }
     
     [RelayCommand]
-    private async Task MergeSelectedCodeListsAsync()
+    private async Task MergeSelectedCodeListsAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedCodeLists = CodeLists.Where(o => o.IsSelected).ToList();
+        var selectedCodeLists = selectedItems?.OfType<CodeListDto>().ToList() ?? [];
         if (selectedCodeLists.Count < 2)
         {
             _messageService.Error("Please select at least two code lists to merge.");
@@ -347,9 +347,9 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteSelectedAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedCodeLists = _sourceCache.Items.Where(o => o.IsSelected).ToList();
+        var selectedCodeLists = selectedItems?.OfType<CodeListDto>().ToList() ?? [];
         if (selectedCodeLists.Count == 0)
         {
             _messageService.Info("Please select at least one code list to delete.");

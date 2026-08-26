@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using AtomUI.Controls.Utils;
 using AtomUI.Desktop.Controls;
 using PatChes.Models;
+using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Settings;
 using PatChes.Services.Interface;
 using P21.Validator.Api.Options;
@@ -77,12 +78,4 @@ public class TermOptionsAsyncLoader(ISqlSugarClient sqlSugar, ICodeListService? 
 
         return new CompleteOptionsLoadResult { Data = data };
     }
-}
-
-public record TermCompleteOption : AutoCompleteOption
-{
-    public string? Synonyms { get; set; }
-    public CodeListTerm? CodeListTerm { get; set; }
-    public TermStd? TermStd { get; set; }
-    public bool SynonymsIsEmpty { get; set; }
 }

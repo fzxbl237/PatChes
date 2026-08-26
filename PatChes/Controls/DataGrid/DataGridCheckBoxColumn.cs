@@ -27,13 +27,7 @@ public class DataGridCheckBoxColumn : DataGridBoundColumn
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
             IsHitTestVisible = false,
         };
-        if (Binding != null && dataItem != null)
-        {
-            var b = CloneBinding(Binding);
-            if (b is Binding binding) binding.Mode = BindingMode.OneWay;
-            cb.Bind(AtomCheckBox.IsCheckedProperty, b);
-        }
-
+        cb.IsChecked = cell.OwningRow?.OwningGrid?.IsItemSelected(dataItem) == true;
         return cb;
     }
 

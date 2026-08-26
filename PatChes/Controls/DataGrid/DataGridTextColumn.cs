@@ -15,23 +15,29 @@ public class DataGridTextColumn : DataGridBoundColumn
     public static readonly StyledProperty<double> FontSizeProperty =
         AvaloniaProperty.Register<DataGridTextColumn, double>(nameof(FontSize), 13);
     public static readonly StyledProperty<IBrush?> ForegroundProperty =
-        AvaloniaProperty.Register<DataGridTextColumn, IBrush?>(nameof(Foreground));
+        AvaloniaProperty.Register<DataGridTextColumn, IBrush?>(
+            nameof(Foreground), DataGridColumn.DefaultCellTextForeground);
     public static readonly StyledProperty<bool> ShowToolTipProperty =
         AvaloniaProperty.Register<DataGridTextColumn, bool>(nameof(ShowToolTip));
+    public static readonly StyledProperty<TextTrimming> TextTrimmingProperty =
+        AvaloniaProperty.Register<DataGridTextColumn, TextTrimming>(nameof(TextTrimming), TextTrimming.WordEllipsis);
 
     public FontWeight FontWeight { get => GetValue(FontWeightProperty); set => SetValue(FontWeightProperty, value); }
     public double FontSize { get => GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); }
     public IBrush? Foreground { get => GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
     public bool ShowToolTip { get => GetValue(ShowToolTipProperty); set => SetValue(ShowToolTipProperty, value); }
+    public TextTrimming TextTrimming { get => GetValue(TextTrimmingProperty); set => SetValue(TextTrimmingProperty, value); }
 
     public DataGridTextColumn() { BindingTarget = TextBox.TextProperty; }
 
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {
+        var trimming = this.TextTrimming;
         var tb = new TextBlock
         {
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
             Margin = new Thickness(4, 0), FontWeight = FontWeight, FontSize = FontSize,
+            TextTrimming = trimming,
         };
         if (Foreground != null) tb.Foreground = Foreground;
         if (Binding != null && dataItem != null)

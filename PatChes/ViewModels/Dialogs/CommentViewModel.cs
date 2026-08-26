@@ -8,6 +8,7 @@ using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using PatChes.Extensions;
 using PatChes.Models;
+using PatChes.Models.SelectOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
@@ -143,10 +144,4 @@ public partial class CommentViewModel(
     {
         DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
-}
-
-public class CommentDocumentSelectOption : SelectOption
-{
-    public string? Title { get; set; }
-    public Document? Document { get; set; }
 }

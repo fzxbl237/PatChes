@@ -14,6 +14,7 @@ using Avalonia.Collections;
 using Avalonia.Controls;
 using PatChes.Extensions;
 using PatChes.Models;
+using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
@@ -324,9 +325,9 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteSelectedAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedComments = _sourceCache.Items.Where(o => o.IsSelected).ToList();
+        var selectedComments = selectedItems?.OfType<CommentDto>().ToList() ?? [];
         if (selectedComments.Count == 0)
         {
             _messageService.Info("Please select at least one comment to delete.");

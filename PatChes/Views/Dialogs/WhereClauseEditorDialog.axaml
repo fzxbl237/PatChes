@@ -8,6 +8,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
+    xmlns:autoCompleteOption="clr-namespace:PatChes.Models.AutoCompleteOption"
     xmlns:controls="clr-namespace:PatChes.Controls"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -91,7 +92,7 @@
                     OptionsSource="{Binding #Root.((vm:WhereClauseEditorViewModel)DataContext).VariableOptions}"
                     Width="320">
                     <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                        <DataTemplate x:DataType="defines:ValueLevelAutoCompleteOption">
+                        <DataTemplate x:DataType="autoCompleteOption:ValueLevelAutoCompleteOption">
                             <StackPanel Margin="0,2" Spacing="5">
                                 <atom:TextBlock
                                     HorizontalAlignment="Left"

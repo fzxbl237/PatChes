@@ -6,6 +6,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -16,7 +17,9 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using AtomLineEdit = AtomUI.Desktop.Controls.LineEdit;
+using AtomButton = AtomUI.Desktop.Controls.Button;
 using AtomIconButton = AtomUI.Desktop.Controls.IconButton;
 using AtomUI.Icons.AntDesign;
 using Avalonia.Threading;
@@ -57,6 +60,9 @@ public class DataGrid : TemplatedControl
     private bool _updatingScrollBars;
     private readonly List<DataGridRow> _realizedRows = new();
     private readonly List<DataGridRow> _rowPool = new();
+    private readonly HashSet<object> _selectedItems = new(ReferenceEqualityComparer.Instance);
+    private readonly ObservableCollection<object> _selectedItemsCollection = new();
+    private readonly ReadOnlyObservableCollection<object> _selectedItemsView;
     private const int MaxRowPoolSize = 128;
     private DataGridRow? _currentRow;
     private DataGridCell? _currentCell;
@@ -116,7 +122,17 @@ public class DataGrid : TemplatedControl
     private const int SearchDebounceMilliseconds = 200;
     private TextBlock? _searchCountText;
     private Border? _searchBarBorder;
+    private AtomLineEdit? _replaceFindTextBox;
+    private AtomLineEdit? _replaceTextBox;
+    private TextBlock? _replaceStatusText;
+    private Window? _replaceDialog;
+    private bool _replaceMode;
+    private readonly List<ReplaceCellTarget> _replaceScope = new();
+    private int _replaceCurrentIndex;
     private bool _usesExternalSearchModel;
+
+    private sealed record ReplaceCellTarget(object Item, int ColumnIndex);
+    private sealed record ReplaceMatch(ReplaceCellTarget Target, PropertyInfo Property, string Text);
 
     public static readonly StyledProperty<bool> IsSearchBarVisibleProperty =
         AvaloniaProperty.Register<DataGrid, bool>(nameof(IsSearchBarVisible), true);
@@ -137,6 +153,10 @@ public class DataGrid : TemplatedControl
         AvaloniaProperty.Register<DataGrid, IEnumerable?>(nameof(ItemsSource));
     public static readonly StyledProperty<object?> SelectedItemProperty =
         AvaloniaProperty.Register<DataGrid, object?>(nameof(SelectedItem));
+    public static readonly StyledProperty<object?> ScrollIntoViewItemProperty =
+        AvaloniaProperty.Register<DataGrid, object?>(nameof(ScrollIntoViewItem));
+    public static readonly StyledProperty<bool> SelectScrollIntoViewItemProperty =
+        AvaloniaProperty.Register<DataGrid, bool>(nameof(SelectScrollIntoViewItem));
     public static readonly StyledProperty<int> SelectedIndexProperty =
         AvaloniaProperty.Register<DataGrid, int>(nameof(SelectedIndex), -1);
     public static readonly StyledProperty<double> RowHeightProperty =
@@ -145,7 +165,7 @@ public class DataGrid : TemplatedControl
         AvaloniaProperty.Register<DataGrid, double>(nameof(ColumnHeaderHeight), 30);
     public static readonly StyledProperty<IBrush?> HeaderBackgroundProperty =
         AvaloniaProperty.Register<DataGrid, IBrush?>(nameof(HeaderBackground),
-            new SolidColorBrush(Color.Parse("#F0F0F0")));
+            new SolidColorBrush(Color.Parse("#fafafb")));
     public static readonly StyledProperty<IBrush?> RowBackgroundProperty =
         AvaloniaProperty.Register<DataGrid, IBrush?>(nameof(RowBackground),
             new SolidColorBrush(Colors.White));
@@ -174,6 +194,8 @@ public class DataGrid : TemplatedControl
 
     public IEnumerable? ItemsSource { get => GetValue(ItemsSourceProperty); set => SetValue(ItemsSourceProperty, value); }
     public object? SelectedItem { get => GetValue(SelectedItemProperty); set => SetValue(SelectedItemProperty, value); }
+    public object? ScrollIntoViewItem { get => GetValue(ScrollIntoViewItemProperty); set => SetValue(ScrollIntoViewItemProperty, value); }
+    public bool SelectScrollIntoViewItem { get => GetValue(SelectScrollIntoViewItemProperty); set => SetValue(SelectScrollIntoViewItemProperty, value); }
     public int SelectedIndex { get => GetValue(SelectedIndexProperty); set => SetValue(SelectedIndexProperty, value); }
     public double RowHeight { get => GetValue(RowHeightProperty); set => SetValue(RowHeightProperty, value); }
     public double ColumnHeaderHeight { get => GetValue(ColumnHeaderHeightProperty); set => SetValue(ColumnHeaderHeightProperty, value); }
@@ -191,6 +213,7 @@ public class DataGrid : TemplatedControl
     public IDataTemplate? RowDragFeedbackTemplate { get => GetValue(RowDragFeedbackTemplateProperty); set => SetValue(RowDragFeedbackTemplateProperty, value); }
 
     public ObservableCollection<DataGridColumn> Columns { get; } = new();
+    public IReadOnlyList<object> SelectedItems => _selectedItemsView;
     public IReadOnlyCollection<DataGridCellPosition> SelectedCells => _selectedCells;
     public DataGridRow? CurrentRow => _currentRow;
     internal DataGridRow? DragPreviewRow => _dragPreviewRow;
@@ -254,7 +277,9 @@ public class DataGrid : TemplatedControl
 
     public DataGrid()
     {
+        _selectedItemsView = new ReadOnlyObservableCollection<object>(_selectedItemsCollection);
         Columns.CollectionChanged += OnColumnsChanged;
+        AddHandler(InputElement.PointerPressedEvent, OnPointerPressedRouted, RoutingStrategies.Tunnel, handledEventsToo: true);
         PointerMoved += OnCellSelectionPointerMoved;
         PointerReleased += OnCellSelectionPointerReleased;
     }
@@ -263,6 +288,22 @@ public class DataGrid : TemplatedControl
     {
         base.OnApplyTemplate(e);
         EnsureDefaultVisualTree();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        SubscribeCollectionChanged();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (_subscribedSource != null)
+        {
+            _subscribedSource.CollectionChanged -= OnItemsSourceCollectionChanged;
+            _subscribedSource = null;
+        }
+        base.OnDetachedFromVisualTree(e);
     }
 
     private Border BuildSearchBar()
@@ -391,7 +432,335 @@ public class DataGrid : TemplatedControl
         if (!IsSearchBarVisible)
         {
             _searchModel?.Clear();
+            _replaceMode = false;
+            _replaceScope.Clear();
+            _replaceCurrentIndex = 0;
         }
+    }
+
+    private void OpenFindBar(bool replaceMode)
+    {
+        IsSearchBarVisible = true;
+        _searchTextBox?.Focus();
+    }
+
+    private async void OpenReplaceDialog()
+    {
+        if (_replaceDialog != null)
+        {
+            _replaceDialog.Activate();
+            return;
+        }
+
+        var owner = TopLevel.GetTopLevel(this) as Window;
+        if (owner == null)
+            return;
+
+        CommitEdit();
+        _replaceMode = true;
+        CaptureReplaceScope();
+
+        _replaceFindTextBox = new AtomLineEdit
+        {
+            PlaceholderText = "查找内容",
+            MinWidth = 280,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+        };
+        _replaceTextBox = new AtomLineEdit
+        {
+            PlaceholderText = "替换为",
+            MinWidth = 280,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            IsAllowClear = true,
+        };
+        _replaceStatusText = new TextBlock
+        {
+            Foreground = new SolidColorBrush(Color.Parse("#666666")),
+            Margin = new Thickness(0, 4, 0, 0),
+        };
+
+        _replaceFindTextBox.TextChanged += (_, _) => UpdateReplaceStatus();
+        _replaceFindTextBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                ReplaceCurrentMatch();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                _replaceDialog?.Close();
+                e.Handled = true;
+            }
+        };
+        _replaceTextBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                ReplaceAllMatches();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                _replaceDialog?.Close();
+                e.Handled = true;
+            }
+        };
+
+        var replaceButton = new AtomButton { Content = "替换", MinWidth = 84 };
+        replaceButton.Click += (_, _) => ReplaceCurrentMatch();
+        var replaceAllButton = new AtomButton { Content = "全部替换", MinWidth = 84 };
+        replaceAllButton.Click += (_, _) => ReplaceAllMatches();
+        var closeButton = new AtomButton { Content = "关闭", MinWidth = 84 };
+        closeButton.Click += (_, _) => _replaceDialog?.Close();
+
+        var form = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            RowSpacing = 8,
+            ColumnSpacing = 10,
+            Margin = new Thickness(18),
+        };
+        AddReplaceDialogRow(form, 0, "查找：", _replaceFindTextBox);
+        AddReplaceDialogRow(form, 1, "替换：", _replaceTextBox);
+        Grid.SetRow(_replaceStatusText, 2);
+        Grid.SetColumn(_replaceStatusText, 1);
+        form.Children.Add(_replaceStatusText);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Spacing = 8,
+        };
+        buttons.Children.Add(replaceButton);
+        buttons.Children.Add(replaceAllButton);
+        buttons.Children.Add(closeButton);
+        Grid.SetRow(buttons, 3);
+        Grid.SetColumn(buttons, 1);
+        form.Children.Add(buttons);
+
+        var dialog = new Window
+        {
+            Title = "查找和替换",
+            Width = 440,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new Border
+            {
+                Background = new SolidColorBrush(Colors.White),
+                Child = form,
+            },
+        };
+        _replaceDialog = dialog;
+        dialog.Closed += (_, _) =>
+        {
+            _replaceDialog = null;
+            _replaceFindTextBox = null;
+            _replaceTextBox = null;
+            _replaceStatusText = null;
+            _replaceMode = false;
+            _replaceScope.Clear();
+            _replaceCurrentIndex = 0;
+        };
+        dialog.Opened += (_, _) =>
+        {
+            _replaceFindTextBox?.Focus();
+            UpdateReplaceStatus();
+        };
+
+        try
+        {
+            await dialog.ShowDialog(owner);
+        }
+        catch (InvalidOperationException)
+        {
+            dialog.Close();
+        }
+    }
+
+    private static void AddReplaceDialogRow(Grid form, int row, string label, Control editor)
+    {
+        var labelControl = new TextBlock
+        {
+            Text = label,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        };
+        Grid.SetRow(labelControl, row);
+        Grid.SetColumn(labelControl, 0);
+        form.Children.Add(labelControl);
+        Grid.SetRow(editor, row);
+        Grid.SetColumn(editor, 1);
+        form.Children.Add(editor);
+    }
+
+    private void CloseFindBar()
+    {
+        IsSearchBarVisible = false;
+        if (_searchTextBox != null) _searchTextBox.Text = string.Empty;
+        if (_replaceTextBox != null) _replaceTextBox.Text = string.Empty;
+    }
+
+    private void CaptureReplaceScope()
+    {
+        _replaceScope.Clear();
+        _replaceCurrentIndex = 0;
+        if (SelectionUnit != DataGridSelectionUnit.Cell || _selectedCells.Count == 0)
+            return;
+
+        var items = GetItemsList();
+        foreach (var position in _selectedCells.OrderBy(p => p.RowIndex).ThenBy(p => p.ColumnIndex))
+        {
+            if (position.RowIndex < 0 || position.RowIndex >= items.Count ||
+                position.ColumnIndex < 0 || position.ColumnIndex >= Columns.Count)
+                continue;
+            _replaceScope.Add(new ReplaceCellTarget(items[position.RowIndex], position.ColumnIndex));
+        }
+    }
+
+    private List<ReplaceMatch> GetReplaceMatches()
+    {
+        var query = _replaceFindTextBox?.Text;
+        if (string.IsNullOrEmpty(query) || _replaceScope.Count == 0)
+            return new List<ReplaceMatch>();
+
+        var result = new List<ReplaceMatch>();
+        foreach (var target in _replaceScope)
+        {
+            if (target.ColumnIndex < 0 || target.ColumnIndex >= Columns.Count)
+                continue;
+            var column = Columns[target.ColumnIndex];
+            if (column.IsReadOnly || column is not DataGridBoundColumn boundColumn ||
+                string.IsNullOrWhiteSpace(boundColumn.BindingPath))
+                continue;
+
+            var property = target.Item.GetType().GetProperty(boundColumn.BindingPath);
+            if (property?.CanRead != true || property.PropertyType == typeof(bool))
+                continue;
+            var text = property.GetValue(target.Item)?.ToString();
+            if (string.IsNullOrEmpty(text))
+                continue;
+            if (text.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                result.Add(new ReplaceMatch(target, property, text));
+        }
+        return result;
+    }
+
+    private void UpdateReplaceStatus()
+    {
+        if (!_replaceMode || _replaceStatusText == null)
+            return;
+        var matches = GetReplaceMatches();
+        _replaceCurrentIndex = matches.Count == 0 ? 0 : Math.Clamp(_replaceCurrentIndex, 0, matches.Count - 1);
+        _replaceStatusText.Text = matches.Count == 0 ? "0 个匹配" : $"{matches.Count} 个匹配";
+    }
+
+    private void ReplaceCurrentMatch()
+    {
+        if (!_replaceMode) return;
+        CommitEdit();
+        var matches = GetReplaceMatches();
+        if (matches.Count == 0)
+        {
+            UpdateReplaceStatus();
+            return;
+        }
+
+        var match = matches[Math.Clamp(_replaceCurrentIndex, 0, matches.Count - 1)];
+        var query = _replaceFindTextBox?.Text ?? string.Empty;
+        var replacement = _replaceTextBox?.Text ?? string.Empty;
+        var index = match.Text.IndexOf(query, StringComparison.CurrentCultureIgnoreCase);
+        if (index >= 0 && TrySetReplacementValue(match, index, query.Length, replacement))
+        {
+            RefreshReplacedCell(match.Target);
+            _replaceCurrentIndex = (_replaceCurrentIndex + 1) % matches.Count;
+            RefreshSearchResults();
+        }
+        UpdateReplaceStatus();
+    }
+
+    private void ReplaceAllMatches()
+    {
+        if (!_replaceMode) return;
+        CommitEdit();
+        var matches = GetReplaceMatches();
+        if (matches.Count == 0)
+        {
+            UpdateReplaceStatus();
+            return;
+        }
+
+        var query = _replaceFindTextBox?.Text ?? string.Empty;
+        var replacement = _replaceTextBox?.Text ?? string.Empty;
+        var replaced = 0;
+        foreach (var match in matches)
+        {
+            var updated = ReplaceText(match.Text, query, replacement, out var count);
+            if (count == 0 || !TrySetBoundValue(match.Target.Item, match.Property, updated))
+                continue;
+            replaced += count;
+            RefreshReplacedCell(match.Target);
+        }
+
+        _replaceCurrentIndex = 0;
+        RefreshSearchResults();
+        if (_replaceStatusText != null)
+            _replaceStatusText.Text = $"已替换 {replaced} 处";
+    }
+
+    private bool TrySetReplacementValue(ReplaceMatch match, int index, int length, string replacement)
+    {
+        var updated = match.Text.Remove(index, length).Insert(index, replacement);
+        return TrySetBoundValue(match.Target.Item, match.Property, updated);
+    }
+
+    private static string ReplaceText(string text, string query, string replacement, out int count)
+    {
+        count = 0;
+        if (string.IsNullOrEmpty(query)) return text;
+        var builder = new System.Text.StringBuilder();
+        var start = 0;
+        while (start < text.Length)
+        {
+            var index = text.IndexOf(query, start, StringComparison.CurrentCultureIgnoreCase);
+            if (index < 0) break;
+            builder.Append(text, start, index - start);
+            builder.Append(replacement);
+            start = index + query.Length;
+            count++;
+        }
+        if (count == 0) return text;
+        builder.Append(text, start, text.Length - start);
+        return builder.ToString();
+    }
+
+    private static bool TrySetBoundValue(object item, PropertyInfo property, string text)
+    {
+        if (property.CanWrite != true) return false;
+        if (!TryConvertClipboardValue(text, property.PropertyType, out var converted))
+            return false;
+        if (Equals(property.GetValue(item), converted)) return false;
+        property.SetValue(item, converted);
+        return true;
+    }
+
+    private void RefreshReplacedCell(ReplaceCellTarget target)
+    {
+        var cell = _realizedRows
+            .Where(row => ReferenceEquals(row.DataContext, target.Item))
+            .SelectMany(row => row.Cells)
+            .FirstOrDefault(candidate => Columns.IndexOf(candidate.Column!) == target.ColumnIndex);
+        cell?.ResetDisplay();
+    }
+
+    private void RefreshSearchResults()
+    {
+        InvalidateItemsCache();
+        UpdateViewport();
+        _searchAdapter?.RefreshResults();
     }
 
     private void OnSearchTextChanged(object? sender, TextChangedEventArgs e)
@@ -447,8 +816,7 @@ public class DataGrid : TemplatedControl
         }
         else if (e.Key == Key.Escape)
         {
-            _searchModel.Clear();
-            if (_searchTextBox != null) _searchTextBox.Text = string.Empty;
+            CloseFindBar();
             e.Handled = true;
         }
     }
@@ -553,7 +921,7 @@ public class DataGrid : TemplatedControl
         {
             ClipToBounds = true,
             BorderBrush = new SolidColorBrush(Color.Parse("#D0D0D0")),
-            BorderThickness = new Thickness(0, 1, 0, 1),
+            BorderThickness = new Thickness(0, 0.5, 0, 0.5),
             Background = HeaderBackground,
             ZIndex = 10,
         };
@@ -870,7 +1238,7 @@ public class DataGrid : TemplatedControl
             {
                 Width = RowDragHandleWidth,
                 Height = ColumnHeaderHeight,
-                Background = HeaderBackground ?? new SolidColorBrush(Color.Parse("#F0F0F0")),
+                Background = HeaderBackground ?? new SolidColorBrush(Color.Parse("#fafafb")),
                 IsHitTestVisible = false,
             });
         }
@@ -897,6 +1265,15 @@ public class DataGrid : TemplatedControl
                 _headersPresenter.Children.Add(header);
             }
         }
+        if (_headerClipper != null)
+        {
+            bool hasVisibleHeader = Columns.Any(column =>
+                column.IsVisible && !string.IsNullOrWhiteSpace(column.Header?.ToString()));
+            _headerClipper.BorderThickness = hasVisibleHeader
+                ? new Thickness(0, 0.5, 0, 0.5)
+                : new Thickness(0, 0, 0, 0.5);
+        }
+
         _headersPresenter.InvalidateMeasure();
         _headersPresenter.InvalidateArrange();
     }
@@ -934,7 +1311,11 @@ public class DataGrid : TemplatedControl
         UpdateStarColumnWidths(GetViewportWidth());
         BuildHeaders();
         foreach (var row in _realizedRows)
+        {
             row.UpdateCells();
+            row.InvalidateMeasure();
+            row.InvalidateArrange();
+        }
         _headersPresenter?.InvalidateMeasure();
         _headersPresenter?.InvalidateArrange();
         _scrollPanel?.InvalidateMeasure();
@@ -1075,7 +1456,10 @@ public class DataGrid : TemplatedControl
         {
             cell.DataItem = item;
             if (cell.Column != null)
+            {
                 cell.Width = cell.Column.GetEffectiveWidth();
+                cell.ResetDisplay();
+            }
         }
     }
 
@@ -1226,40 +1610,34 @@ public class DataGrid : TemplatedControl
 
     private void OnRowPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (SelectionUnit == DataGridSelectionUnit.Cell)
+        if (sender is not DataGridRow row)
             return;
-        if (sender is not DataGridRow row) return;
-        var pos = e.GetPosition(row);
-        var pt = e.GetCurrentPoint(this);
-        if (!pt.Properties.IsLeftButtonPressed) return;
 
-        DataGridCell? cell = HitTestCell(row, pos.X);
+        var cell = HitTestCell(row, e.GetPosition(row).X);
+        HandlePointerSelection(row, cell, e);
+    }
+
+    private void HandlePointerSelection(DataGridRow row, DataGridCell? cell, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            return;
+
+        var modifiers = e.KeyModifiers;
+        var isShift = modifiers.HasFlag(KeyModifiers.Shift);
+        var isCtrl = modifiers.HasFlag(KeyModifiers.Control);
+        var isCheckBox = cell?.Column is DataGridCheckBoxColumn;
+
         if (_isEditing && cell != null && cell != _currentCell)
             CommitEdit();
 
-        var modifiers = e.KeyModifiers;
-        bool isShift = modifiers.HasFlag(KeyModifiers.Shift);
-        bool isCtrl = modifiers.HasFlag(KeyModifiers.Control);
-        bool isCheckBox = cell?.Column is DataGridCheckBoxColumn;
-
-        if (isCheckBox)
+        if (!isCheckBox && SelectionUnit == DataGridSelectionUnit.Cell)
         {
-            if (isShift)
-            {
-                if (_selectionAnchorIndex < 0)
-                    _selectionAnchorIndex = _currentRow?.Index ?? row.Index;
-                SelectRange(_selectionAnchorIndex, row.Index);
-            }
-            else
-            {
-                SetRowSelection(row, clearOthers: !isCtrl);
-                _selectionAnchorIndex = row.Index;
-                SelectedIndex = row.Index;
-                SelectedItem = row.DataContext;
-                ToggleCheckBoxValue(cell!);
-            }
+            HandleCellSelection(cell!, e);
+            e.Handled = true;
+            return;
         }
-        else if (isShift)
+
+        if (isShift)
         {
             if (_selectionAnchorIndex < 0)
                 _selectionAnchorIndex = _currentRow?.Index ?? row.Index;
@@ -1267,13 +1645,12 @@ public class DataGrid : TemplatedControl
         }
         else if (isCtrl)
         {
-            SetItemSelected(row.DataContext, !IsItemSelected(row.DataContext));
-            row.IsSelected = IsItemSelected(row.DataContext);
+            SetRowSelection(row, clearOthers: false, selected: !IsItemSelected(row.DataContext));
             _selectionAnchorIndex = row.Index;
         }
         else
         {
-            SetRowSelection(row, clearOthers: true);
+            SetRowSelection(row, clearOthers: true, selected: true);
             _selectionAnchorIndex = row.Index;
         }
 
@@ -1284,14 +1661,59 @@ public class DataGrid : TemplatedControl
 
         if (cell != null)
         {
-            if (_currentCell != null && _currentCell != cell) _currentCell.IsSelected = false;
+            if (_currentCell != null && _currentCell != cell)
+                _currentCell.IsSelected = false;
             ClearPendingCurrentCellRestore();
             cell.IsSelected = true;
             _currentCell = cell;
         }
 
         SelectionChanged?.Invoke(this, EventArgs.Empty);
+
+        if (SelectionUnit == DataGridSelectionUnit.Cell && cell != null)
+            HandleCellSelection(cell, e);
+
         e.Handled = true;
+    }
+
+    private void HandleCellSelection(DataGridCell cell, PointerPressedEventArgs e)
+    {
+        var rowIndex = cell.OwningRow!.Index;
+        var columnIndex = Columns.IndexOf(cell.Column!);
+        if (rowIndex < 0 || columnIndex < 0)
+            return;
+
+        var position = new DataGridCellPosition(rowIndex, columnIndex);
+        var modifiers = e.KeyModifiers;
+        var isCtrl = modifiers.HasFlag(KeyModifiers.Control);
+        var isShift = modifiers.HasFlag(KeyModifiers.Shift);
+        var anchor = _cellSelectionAnchor ?? position;
+
+        if (isShift)
+        {
+            ApplyCellSelectionRange(anchor, position, append: isCtrl);
+        }
+        else if (isCtrl)
+        {
+            ToggleCellSelection(position);
+            _cellSelectionAnchor = position;
+        }
+        else
+        {
+            ApplyCellSelectionRange(position, position, append: false);
+            _cellSelectionAnchor = position;
+        }
+
+        _currentRow = cell.OwningRow;
+        SelectedIndex = rowIndex;
+        SelectedItem = cell.DataItem;
+        ClearPendingCurrentCellRestore();
+        _currentCell = cell;
+        _isCellSelectionDragging = true;
+        _cellSelectionDidDrag = false;
+        _cellSelectionAppend = isCtrl;
+        _cellSelectionStartPoint = e.GetPosition(this);
+        _cellSelectionPointer = e.Pointer;
     }
 
     internal bool TryBeginRowDrag(DataGridRow row, PointerPressedEventArgs e)
@@ -1675,46 +2097,125 @@ public class DataGrid : TemplatedControl
         _rowDropIndex = -1;
     }
 
-    private void ToggleCheckBoxValue(DataGridCell cell)
+    internal bool? GetCheckBoxColumnState(DataGridCheckBoxColumn column)
     {
-        if (cell.Column is not DataGridCheckBoxColumn cbCol || cbCol.Binding == null || cell.DataItem == null) return;
-        var binding = cbCol.Binding;
-        if (binding is not Binding b) return;
-        var prop = cell.DataItem.GetType().GetProperty(b.Path);
-        if (prop == null || !prop.CanWrite) return;
-        var current = prop.GetValue(cell.DataItem);
-        bool newVal = current is bool bv ? !bv : true;
-        prop.SetValue(cell.DataItem, newVal);
-        cell.ResetDisplay();
+        var items = GetItemsList();
+        if (items.Count == 0)
+            return false;
+
+        var selectedCount = items.Cast<object>().Count(item => _selectedItems.Contains(item));
+        return selectedCount == 0 ? false : selectedCount == items.Count ? true : null;
     }
 
-    private static bool IsItemSelected(object? item)
+    internal void SetCheckBoxColumnValues(DataGridCheckBoxColumn column, bool isChecked)
     {
-        if (item == null) return false;
-        var property = item.GetType().GetProperty("IsSelected");
-        return property?.GetValue(item) is bool selected && selected;
-    }
-
-    private static void SetItemSelected(object? item, bool selected)
-    {
-        if (item == null) return;
-        var property = item.GetType().GetProperty("IsSelected");
-        if (property?.CanWrite == true && property.PropertyType == typeof(bool))
-            property.SetValue(item, selected);
-    }
-
-    private void SetRowSelection(DataGridRow row, bool clearOthers)
-    {
-        if (clearOthers)
+        var items = GetItemsList().Cast<object>().ToList();
+        if (isChecked)
         {
-            foreach (var item in GetItemsList())
-                SetItemSelected(item, false);
-            foreach (var realizedRow in _realizedRows)
-                realizedRow.IsSelected = false;
+            foreach (var item in items)
+                _selectedItems.Add(item);
+        }
+        else
+        {
+            foreach (var item in items)
+                _selectedItems.Remove(item);
         }
 
-        SetItemSelected(row.DataContext, true);
-        row.IsSelected = true;
+        SyncSelectedItemsCollection();
+        RefreshRealizedRowSelection();
+        RefreshCheckBoxColumnHeaders(column);
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void RefreshCheckBoxColumnHeaders(DataGridCheckBoxColumn column)
+    {
+        if (_headersPresenter == null)
+            return;
+
+        foreach (var header in _headersPresenter.Children.OfType<DataGridColumnHeader>())
+        {
+            if (ReferenceEquals(header.OwningColumn, column))
+                header.SyncCheckBoxState();
+        }
+    }
+
+    private void RefreshAllCheckBoxColumnHeaders()
+    {
+        if (_headersPresenter == null)
+            return;
+
+        foreach (var header in _headersPresenter.Children.OfType<DataGridColumnHeader>())
+        {
+            if (header.OwningColumn is DataGridCheckBoxColumn)
+                header.SyncCheckBoxState();
+        }
+    }
+
+    internal bool IsItemSelected(object? item)
+    {
+        return item != null && _selectedItems.Contains(item);
+    }
+
+    private void SyncSelectedItemsCollection()
+    {
+        for (var index = _selectedItemsCollection.Count - 1; index >= 0; index--)
+        {
+            if (!_selectedItems.Contains(_selectedItemsCollection[index]))
+                _selectedItemsCollection.RemoveAt(index);
+        }
+
+        foreach (var item in ItemsSource?.Cast<object>() ?? Enumerable.Empty<object>())
+        {
+            if (_selectedItems.Contains(item) && !_selectedItemsCollection.Contains(item))
+                _selectedItemsCollection.Add(item);
+        }
+    }
+
+    private void PruneSelectedItems()
+    {
+        var sourceItems = ItemsSource?.Cast<object>().ToHashSet(ReferenceEqualityComparer.Instance)
+            ?? new HashSet<object>(ReferenceEqualityComparer.Instance);
+        _selectedItems.RemoveWhere(item => !sourceItems.Contains(item));
+        SyncSelectedItemsCollection();
+    }
+
+    private void RefreshRealizedRowSelection()
+    {
+        foreach (var realizedRow in _realizedRows)
+        {
+            realizedRow.IsSelected = IsItemSelected(realizedRow.DataContext);
+            foreach (var cell in realizedRow.Cells)
+                cell.RefreshCheckBoxState();
+        }
+    }
+
+    private void SetRowSelection(DataGridRow row, bool clearOthers, bool selected = true)
+    {
+        if (clearOthers)
+            _selectedItems.Clear();
+
+        if (row.DataContext != null)
+        {
+            if (selected)
+                _selectedItems.Add(row.DataContext);
+            else
+                _selectedItems.Remove(row.DataContext);
+        }
+
+        SyncSelectedItemsCollection();
+        RefreshRealizedRowSelection();
+        RefreshAllCheckBoxColumnHeaders();
+    }
+
+    private void SelectItem(object item)
+    {
+        _selectedItems.Clear();
+        _selectedItems.Add(item);
+        SyncSelectedItemsCollection();
+        RefreshRealizedRowSelection();
+        RefreshAllCheckBoxColumnHeaders();
+        SelectedItem = item;
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void SelectRange(int firstIndex, int lastIndex)
@@ -1724,13 +2225,13 @@ public class DataGrid : TemplatedControl
         int start = Math.Clamp(Math.Min(firstIndex, lastIndex), 0, items.Count - 1);
         int end = Math.Clamp(Math.Max(firstIndex, lastIndex), 0, items.Count - 1);
 
-        foreach (var item in items)
-            SetItemSelected(item, false);
+        _selectedItems.Clear();
         for (int i = start; i <= end; i++)
-            SetItemSelected(items[i], true);
+            _selectedItems.Add(items[i]);
 
-        foreach (var realizedRow in _realizedRows)
-            realizedRow.IsSelected = IsItemSelected(realizedRow.DataContext);
+        SyncSelectedItemsCollection();
+        RefreshRealizedRowSelection();
+        RefreshAllCheckBoxColumnHeaders();
     }
 
     private DataGridCell? HitTestCell(DataGridRow row, double x)
@@ -1746,56 +2247,10 @@ public class DataGrid : TemplatedControl
 
     public void OnCellPressed(DataGridCell cell, PointerPressedEventArgs e)
     {
-        if (SelectionUnit != DataGridSelectionUnit.Cell ||
-            !e.GetCurrentPoint(cell).Properties.IsLeftButtonPressed ||
-            cell.OwningRow == null)
-        {
-            return;
-        }
-
-        var rowIndex = cell.OwningRow.Index;
-        var columnIndex = Columns.IndexOf(cell.Column!);
-        if (rowIndex < 0 || columnIndex < 0)
+        if (cell.OwningRow == null || !e.GetCurrentPoint(cell).Properties.IsLeftButtonPressed)
             return;
 
-        if (_isEditing && !ReferenceEquals(cell, _currentCell))
-            CommitEdit();
-
-        var position = new DataGridCellPosition(rowIndex, columnIndex);
-        var modifiers = e.KeyModifiers;
-        var isExtended = SelectionMode == DataGridSelectionMode.Extended;
-        var isCtrl = isExtended && modifiers.HasFlag(KeyModifiers.Control);
-        var isShift = isExtended && modifiers.HasFlag(KeyModifiers.Shift);
-        var anchor = _cellSelectionAnchor ?? position;
-
-        if (isShift)
-        {
-            ApplyCellSelectionRange(anchor, position, append: isCtrl);
-        }
-        else if (isCtrl)
-        {
-            ToggleCellSelection(position);
-            _cellSelectionAnchor = position;
-        }
-        else
-        {
-            ApplyCellSelectionRange(position, position, append: false);
-            _cellSelectionAnchor = position;
-        }
-
-        _currentRow = cell.OwningRow;
-        SelectedIndex = rowIndex;
-        SelectedItem = cell.DataItem;
-        ClearPendingCurrentCellRestore();
-        _currentCell = cell;
-        if (cell.Column is DataGridCheckBoxColumn && !isShift && !isCtrl)
-            ToggleCheckBoxValue(cell);
-
-        _isCellSelectionDragging = true;
-        _cellSelectionDidDrag = false;
-        _cellSelectionAppend = isCtrl;
-        _cellSelectionStartPoint = e.GetPosition(this);
-        _cellSelectionPointer = e.Pointer;
+        HandlePointerSelection(cell.OwningRow, cell, e);
     }
 
     private void OnCellSelectionPointerMoved(object? sender, PointerEventArgs e)
@@ -1868,6 +2323,32 @@ public class DataGrid : TemplatedControl
         }
     }
 
+    private bool IsScrollBarEvent(object? source)
+    {
+        var visual = source as Visual;
+        while (visual != null && !ReferenceEquals(visual, this))
+        {
+            if (visual is ScrollBar)
+                return true;
+            visual = visual.GetVisualParent();
+        }
+
+        return false;
+    }
+
+    private DataGridCell? FindCellFromEventSource(object? source)
+    {
+        var visual = source as Visual;
+        while (visual != null && !ReferenceEquals(visual, this))
+        {
+            if (visual is DataGridCell cell)
+                return cell;
+            visual = visual.GetVisualParent();
+        }
+
+        return null;
+    }
+
     private DataGridCell? FindCellAtPoint(Point point)
     {
         foreach (var row in _realizedRows)
@@ -1886,6 +2367,32 @@ public class DataGrid : TemplatedControl
                     return cell;
             }
         }
+        return null;
+    }
+
+    private DataGridRow? FindRowFromEventSource(object? source)
+    {
+        var visual = source as Visual;
+        while (visual != null && !ReferenceEquals(visual, this))
+        {
+            if (visual is DataGridRow row)
+                return row;
+            visual = visual.GetVisualParent();
+        }
+
+        return null;
+    }
+
+    private DataGridRow? FindRowAtPoint(Point point)
+    {
+        foreach (var row in _realizedRows)
+        {
+            var rowOrigin = row.TranslatePoint(default, this);
+            if (rowOrigin is { } rowPoint &&
+                point.Y >= rowPoint.Y && point.Y < rowPoint.Y + row.Bounds.Height)
+                return row;
+        }
+
         return null;
     }
 
@@ -2326,13 +2833,15 @@ public class DataGrid : TemplatedControl
                 if (_currentCell?.Column is { IsReadOnly: false }) { BeginEdit(_currentCell); e.Handled = true; }
                 break;
             case Key.F when e.KeyModifiers.HasFlag(KeyModifiers.Control):
-                IsSearchBarVisible = !IsSearchBarVisible;
-                if (IsSearchBarVisible && _searchTextBox != null) _searchTextBox.Focus();
+                OpenFindBar(false);
                 e.Handled = true;
                 break;
-            case Key.Escape when IsSearchBarVisible && _searchTextBox?.IsFocused == true:
-                IsSearchBarVisible = false;
-                _searchTextBox.Text = string.Empty;
+            case Key.H when e.KeyModifiers.HasFlag(KeyModifiers.Control):
+                OpenReplaceDialog();
+                e.Handled = true;
+                break;
+            case Key.Escape when IsSearchBarVisible:
+                CloseFindBar();
                 e.Handled = true;
                 break;
             case Key.Up: Navigate(0, -1); e.Handled = true; break;
@@ -2421,7 +2930,57 @@ public class DataGrid : TemplatedControl
         _verticalOffset = Math.Clamp(_verticalOffset, 0, maxV);
     }
 
-    protected override void OnPointerPressed(PointerPressedEventArgs e) { base.OnPointerPressed(e); Focus(); }
+    public void ScrollIntoView(object? item)
+    {
+        if (item == null)
+            return;
+
+        void Scroll()
+        {
+            var items = GetItemsList();
+            var index = items.IndexOf(item);
+            if (index < 0) return;
+
+            UpdateScrollBars();
+            EnsureRowVisible(index);
+            UpdateScrollBars();
+            UpdateViewport();
+            if (SelectScrollIntoViewItem)
+                SelectItem(item);
+        }
+
+        Scroll();
+        Dispatcher.UIThread.Post(Scroll, DispatcherPriority.Loaded);
+    }
+
+    private void ScrollToFirstSelectedItem(IEnumerable<object>? candidates)
+    {
+        var item = candidates?.FirstOrDefault(IsItemSelected)
+            ?? (candidates == null ? GetItemsList().Cast<object>().FirstOrDefault(IsItemSelected) : null);
+        if (item != null)
+            ScrollIntoView(item);
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        Focus();
+    }
+
+    private void OnPointerPressedRouted(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || IsScrollBarEvent(e.Source))
+            return;
+
+        var point = e.GetPosition(this);
+        var sourceCell = FindCellFromEventSource(e.Source);
+        var cell = sourceCell ?? FindCellAtPoint(point);
+        var row = cell?.OwningRow ?? FindRowFromEventSource(e.Source) ?? FindRowAtPoint(point);
+        if (row == null || e.Source is DataGridRowDragHandle)
+            return;
+
+        HandlePointerSelection(row, cell, e);
+    }
 
     private INotifyCollectionChanged? _subscribedSource;
     private bool _searchRefreshQueued;
@@ -2444,12 +3003,17 @@ public class DataGrid : TemplatedControl
 
     private void OnItemsSourceCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        var newItems = e.NewItems?.Cast<object>().ToList();
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
+            PruneSelectedItems();
+            RefreshAllCheckBoxColumnHeaders();
             InvalidateItemsCache();
             UpdateStatusBar();
             UpdateScrollBars();
             UpdateViewport();
+            ScrollToFirstSelectedItem(newItems ?? (e.Action == NotifyCollectionChangedAction.Reset ? GetItemsList().Cast<object>() : null));
+            ScrollIntoView(ScrollIntoViewItem);
 
             if (_searchRefreshQueued || _searchAdapter == null) return;
             _searchRefreshQueued = true;
@@ -2483,11 +3047,28 @@ public class DataGrid : TemplatedControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ItemsSourceProperty) { InvalidateItemsCache(); UpdateStatusBar(); RefreshRows(); }
+        if (change.Property == ItemsSourceProperty)
+        {
+            _selectedItems.Clear();
+            _selectedItemsCollection.Clear();
+            InvalidateItemsCache();
+            UpdateStatusBar();
+            RefreshRows();
+            ScrollToFirstSelectedItem(GetItemsList().Cast<object>());
+            ScrollIntoView(ScrollIntoViewItem);
+        }
+        else if (change.Property == ScrollIntoViewItemProperty)
+        {
+            ScrollIntoView(ScrollIntoViewItem);
+        }
         else if (change.Property == SearchModelProperty)
         {
             _usesExternalSearchModel = SearchModel != null;
             AttachSearchModel(SearchModel ?? new SearchModel { HighlightMode = SearchHighlightMode });
+        }
+        else if (change.Property == IsSearchBarVisibleProperty)
+        {
+            UpdateSearchBarVisibility();
         }
         else if (change.Property == SelectionUnitProperty)
         {

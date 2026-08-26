@@ -8,6 +8,8 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
+    xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
+    xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:controls="using:PatChes.Controls"
     xmlns:converter="using:PatChes.Converters"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
@@ -98,7 +100,7 @@
                     OptionsSource="{Binding DocumentOptions}"
                     Width="200">
                     <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                        <DataTemplate x:DataType="vm:DocumentAutoCompleteOption">
+                        <DataTemplate x:DataType="autoOption:DocumentAutoCompleteOption">
                             <StackPanel Margin="0,5">
                                 <atom:TextBlock
                                     HorizontalAlignment="Left"
@@ -125,6 +127,7 @@
         </DataGrid>
             -->
             <customGrid:DataGrid
+                x:Name="CommentsGrid"
                 Background="White"
                 BorderBrush="#D0D0D0"
                 BorderThickness="1"
@@ -134,7 +137,8 @@
                 ItemsSource="{Binding Comments}"
                 LeftFrozenColumnCount="1"
                 Margin="8,4"
-                RowHeight="32">
+                RowHeight="32"
+                SelectionMode="Extended">
                 <customGrid:DataGrid.Styles>
                     <Style Selector="customGrid|DataGridRow">
                         <Setter Property="ContextMenu">
@@ -156,6 +160,7 @@
                                     Icon="{antd-icons:AntDesignIconProvider Kind=LinkOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:CommentsViewModel)DataContext).DeleteSelectedCommand}"
+                                    CommandParameter="{Binding #CommentsGrid.SelectedItems}"
                                     Header="Delete Selected"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
@@ -178,7 +183,7 @@
                     </StackPanel>
                 </customGrid:DataGrid.SearchBarRightContent>
                 <customGrid:DataGrid.Columns>
-                    <customGrid:DataGridCheckBoxColumn Binding="{Binding IsSelected}" Header="" IsReadOnly="False" Width="40" />
+                    <customGrid:DataGridCheckBoxColumn IsReadOnly="False" Width="40" />
                     <customGrid:DataGridTextColumn
                         Binding="{Binding UniqueId}"
                         Header="Id"
@@ -196,7 +201,7 @@
                         OptionsSource="{Binding DocumentOptions}"
                         Width="200">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:DocumentAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:DocumentAutoCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"

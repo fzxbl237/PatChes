@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using AtomUI;
 using AtomUI.Controls;
@@ -71,27 +72,78 @@ public partial class App : Application
         });
     }
 
-    private static string ResolveFilesDatabasePath()
-    {
-        var baseDirectoryPath = System.IO.Path.Combine(AppContext.BaseDirectory, "cdisc_files.db");
-        if (HasProjectFiles(baseDirectoryPath))
-            return baseDirectoryPath;
+    private static readonly string[] DatabaseFileNames =
+    [
+        "PatChes.db",
+        "cdisc_setting.db",
+        "cdisc_files.db"
+    ];
 
-        var workingDirectoryPath = System.IO.Path.Combine(Environment.CurrentDirectory, "cdisc_files.db");
-        if (!string.Equals(baseDirectoryPath, workingDirectoryPath, StringComparison.OrdinalIgnoreCase) &&
-            HasProjectFiles(workingDirectoryPath))
+    private static string GetUserDataDirectory()
+    {
+        return System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            "PatChes");
+    }
+
+    private static string GetDatabasePath(string databaseFileName)
+    {
+        return System.IO.Path.Combine(GetUserDataDirectory(), databaseFileName);
+    }
+
+    private static void MigrateDatabasesToUserDirectory()
+    {
+        var userDataDirectory = GetUserDataDirectory();
+        System.IO.Directory.CreateDirectory(userDataDirectory);
+
+        foreach (var databaseFileName in DatabaseFileNames)
         {
-            return workingDirectoryPath;
+            var destinationPath = System.IO.Path.Combine(userDataDirectory, databaseFileName);
+            if (System.IO.File.Exists(destinationPath))
+                continue;
+
+            var sourcePath = FindLegacyDatabasePath(databaseFileName);
+            if (sourcePath == null)
+                continue;
+
+            try
+            {
+                System.IO.File.Move(sourcePath, destinationPath);
+                MoveDatabaseSidecar(sourcePath, destinationPath, "-wal");
+                MoveDatabaseSidecar(sourcePath, destinationPath, "-shm");
+                MoveDatabaseSidecar(sourcePath, destinationPath, "-journal");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new InvalidOperationException(
+                    $"无法将数据库迁移到用户数据目录：{destinationPath}", ex);
+            }
+        }
+    }
+
+    private static string? FindLegacyDatabasePath(string databaseFileName)
+    {
+        var candidates = new[]
+        {
+            System.IO.Path.Combine(AppContext.BaseDirectory, databaseFileName),
+            System.IO.Path.Combine(Environment.CurrentDirectory, databaseFileName)
+        }
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Where(System.IO.File.Exists)
+        .ToList();
+
+        if (databaseFileName == "cdisc_files.db")
+        {
+            var projectFilesDatabase = candidates.FirstOrDefault(HasProjectFiles);
+            if (projectFilesDatabase != null)
+                return projectFilesDatabase;
         }
 
-        return baseDirectoryPath;
+        return candidates.FirstOrDefault();
     }
 
     private static bool HasProjectFiles(string databasePath)
     {
-        if (!System.IO.File.Exists(databasePath))
-            return false;
-
         try
         {
             using var database = new LiteDatabase($"Filename={databasePath};Connection=shared");
@@ -101,6 +153,14 @@ public partial class App : Application
         {
             return false;
         }
+    }
+
+    private static void MoveDatabaseSidecar(string sourcePath, string destinationPath, string suffix)
+    {
+        var sourceSidecarPath = sourcePath + suffix;
+        var destinationSidecarPath = destinationPath + suffix;
+        if (System.IO.File.Exists(sourceSidecarPath) && !System.IO.File.Exists(destinationSidecarPath))
+            System.IO.File.Move(sourceSidecarPath, destinationSidecarPath);
     }
 
     private static void FixHasErrorsDefault(ISqlSugarClient sqlSugar)
@@ -236,6 +296,7 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         base.OnFrameworkInitializationCompleted();
+        MigrateDatabasesToUserDirectory();
 
         var services = new ServiceCollection();
         services.AddNavigationSupport(new NavigationOptions
@@ -279,8 +340,6 @@ public partial class App : Application
         RegisterDialog<EditKeyVariablesDialog, EditKeyVariablesViewModel>(services, "EditKeyVariables");
         RegisterDialog<CodeListDialog, CodeListDialogViewModel>(services, "CodeListDialog");
         RegisterDialog<EditTermsDialog, EditTermsViewModel>(services, "EditTermsDialog");
-        RegisterDialog<TermsDialog, TermsViewModel>(services, "TermsDialog");
-        RegisterDialog<PairTermsDialog, PairTermsViewModel>(services, "PairTermsDialog");
         RegisterDialog<UnsavedChangesDialog, UnsavedChangesViewModel>(services, "UnsavedChangesDialog");
         RegisterDialog<ConfirmDialog, ConfirmViewModel>(services, "ConfirmDialog");
         RegisterDialog<MergeCodeListsDialog, MergeCodeListsViewModel>(services, "MergeCodeListsDialog");
@@ -292,8 +351,8 @@ public partial class App : Application
         services.AddSingleton<ISqlSugarClient>(_ =>
         {
             var sqlSugar = new SqlSugarClient([
-                new ConnectionConfig { ConfigId = "project", DbType = SqlSugar.DbType.Sqlite, ConnectionString = "DataSource=PatChes.db", IsAutoCloseConnection = true, InitKeyType = InitKeyType.Attribute },
-                new ConnectionConfig { ConfigId = "setting", DbType = SqlSugar.DbType.Sqlite, ConnectionString = "DataSource=cdisc_setting.db", IsAutoCloseConnection = true }
+                new ConnectionConfig { ConfigId = "project", DbType = SqlSugar.DbType.Sqlite, ConnectionString = $"DataSource={GetDatabasePath("PatChes.db")}", IsAutoCloseConnection = true, InitKeyType = InitKeyType.Attribute },
+                new ConnectionConfig { ConfigId = "setting", DbType = SqlSugar.DbType.Sqlite, ConnectionString = $"DataSource={GetDatabasePath("cdisc_setting.db")}", IsAutoCloseConnection = true }
             ]);
             var sqlSugarProject = sqlSugar.GetConnection("project");
             sqlSugarProject.CodeFirst.InitTables<Project, Document, Dataset, Variable>();
@@ -308,7 +367,7 @@ public partial class App : Application
             FixHasErrorsDefault(sqlSugar);
             return sqlSugar;
         });
-        var filesDatabasePath = ResolveFilesDatabasePath();
+        var filesDatabasePath = GetDatabasePath("cdisc_files.db");
         services.AddSingleton<ILiteDatabase>(_ => new LiteDatabase($"Filename={filesDatabasePath};Connection=shared"));
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<ICurrentProjectService, CurrentProjectService>();
@@ -341,7 +400,6 @@ public partial class App : Application
         services.AddTransient<IValidator<MethodDto>, MethodValidator>();
         services.AddTransient<IValidator<ValueLevelDto>, ValueLevelValidator>();
         services.AddTransient<IValidator<DictionaryDto>, DictionaryValidator>();
-        services.AddTransient<PairCodeListValidator>();
         services.AddTransient<FormMethodValidator>();
         services.AddTransient<FormValueLevelValidator>();
         services.AddTransient<FormProjectValidator>();

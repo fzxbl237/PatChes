@@ -13,6 +13,7 @@ using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using PatChes.Extensions;
 using PatChes.Models;
+using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
@@ -152,7 +153,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (sender is not ValueLevelDto valueLevelDto || string.IsNullOrWhiteSpace(e.PropertyName))
             return;
 
-        if (e.PropertyName == nameof(ValueLevelDto.HasChanged))
+        if (e.PropertyName is nameof(ValueLevelDto.HasChanged) or nameof(ValueLevelDto.IsSelected))
             return;
 
         Observable.StartAsync(async () =>
@@ -449,7 +450,8 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                 CodeListUniqueId = targetEntity.CodeListUniqueId,
                 Origin = targetEntity.Origin,
                 Source = targetEntity.Source,
-                WhereClauseExist = true
+                WhereClauseExist = true,
+                IsSelected = true
             };
 
             generated.Add(valueLevel);
@@ -476,7 +478,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private void AddValueLevel()
+    private async Task AddValueLevelAsync()
     {
         var currentProject = _currentProjectService.CurrentProject;
         if (currentProject == null)
@@ -486,12 +488,13 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         {
             ProjectId = currentProject.Id,
             CdiscDataType = _currentProjectService.CdiscDataType,
-            Order = GetNextOrder()
+            Order = 1
         };
 
         RegisterValueLevelDtoPropertyChanged(valueLevel);
+        await _validator.ValidateDtoAsync(valueLevel);
         _sourceCache.AddOrUpdate(valueLevel);
-        MarkDuplicates();
+        //MarkDuplicates();
         HasChanges = true;
     }
     
@@ -515,9 +518,9 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteSelectedAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedValueLevels = _sourceCache.Items.Where(o => o.IsSelected).ToList();
+        var selectedValueLevels = selectedItems?.OfType<ValueLevelDto>().ToList() ?? [];
         if (selectedValueLevels.Count == 0)
         {
             _messageService.Info("Please select at least one value level to delete.");
@@ -1002,14 +1005,4 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         return valueLevel => (!IsErrorOnly || valueLevel.HasErrors) && searchFilter(valueLevel);
     }
 
-   
-}
-
-public record ValueLevelAutoCompleteOption : AutoCompleteOption
-{
-    public Dataset? Dataset { get; set; }
-    public Variable? Variable { get; set; }
-    public CodeList? CodeList { get; set; }
-    public Method? Method { get; set; }
-    public Comment? Comment { get; set; }
 }

@@ -6,6 +6,7 @@
     x:DataType="vm:CommentViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
+    xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dialogs="using:PatChes.ViewModels.Dialogs"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -70,7 +71,7 @@
                     OptionsSource="{Binding DocumentOptions}"
                     SelectedOption="{Binding SelectedDocumentOption, Mode=TwoWay}">
                     <atom:Select.OptionTemplate>
-                        <DataTemplate x:DataType="dialogs:CommentDocumentSelectOption">
+                        <DataTemplate x:DataType="selectOption:CommentDocumentSelectOption">
                             <StackPanel Margin="0,5">
                                 <atom:TextBlock
                                     HorizontalAlignment="Left"

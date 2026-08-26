@@ -1,4 +1,4 @@
-using AsyncNavigation;
+﻿using AsyncNavigation;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -268,9 +268,9 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteSelectedAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedDocuments = _allDocuments.Where(o => o.IsSelected).ToList();
+        var selectedDocuments = selectedItems?.OfType<DocumentDto>().ToList() ?? [];
         if (selectedDocuments.Count == 0)
         {
             _messageService.Info("Please select at least one document to delete.");
@@ -378,9 +378,4 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
     //     }
     // }
 
-}
-
-public record DocumentAutoCompleteOption : AutoCompleteOption
-{
-    public Document? Document { get; set; }
 }

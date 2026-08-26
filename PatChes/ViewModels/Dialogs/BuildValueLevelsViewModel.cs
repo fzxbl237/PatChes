@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DialogHostAvalonia;
 using PatChes.Models.Dto;
+using PatChes.Models.SelectOption;
 using PatChes.Services;
 using PatChes.Services.Interface;
 using AsyncNavigation.Abstractions;

@@ -29,6 +29,7 @@ public class DataGridDynamicColumn : DataGridBoundColumn
         {
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(4, 0),
+            Foreground = DataGridColumn.DefaultCellTextForeground,
         };
 
         if (Binding != null && dataItem != null)

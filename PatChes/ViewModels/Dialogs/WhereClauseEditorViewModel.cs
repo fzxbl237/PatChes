@@ -17,6 +17,7 @@ using Avalonia.Data;
 using PatChes.Controls.DataGrid;
 using PatChes.Extensions;
 using PatChes.Models;
+using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;

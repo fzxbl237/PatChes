@@ -8,6 +8,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
+    xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
     xmlns:controls="using:PatChes.Controls.DataGrid"
     xmlns:converter="using:PatChes.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -30,6 +31,7 @@
         <Grid RowDefinitions="*,50">
 
             <controls:DataGrid
+                x:Name="DatasetsGrid"
                 Background="White"
                 BorderBrush="#D0D0D0"
                 BorderThickness="1"
@@ -38,7 +40,8 @@
                 ItemsSource="{Binding Datasets}"
                 LeftFrozenColumnCount="2"
                 Margin="8,4"
-                RowHeight="32">
+                RowHeight="32"
+                SelectionMode="Extended">
                 <controls:DataGrid.Styles>
                     <Style Selector="controls|DataGridRow">
                         <Setter Property="ContextMenu">
@@ -56,6 +59,7 @@
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).DeleteSelectedCommand}"
+                                    CommandParameter="{Binding #DatasetsGrid.SelectedItems}"
                                     Header="Delete Selected"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
@@ -80,7 +84,7 @@
                     </StackPanel>
                 </controls:DataGrid.SearchBarRightContent>
                 <controls:DataGrid.Columns>
-                    <controls:DataGridCheckBoxColumn Binding="{Binding IsSelected}" Header="" IsReadOnly="False" Width="40" />
+                    <controls:DataGridCheckBoxColumn IsReadOnly="False" Width="40" />
                     <controls:DataGridTextColumn
                         Binding="{Binding Name}"
                         Header="Name"
@@ -172,7 +176,7 @@
                         OptionsSource="{Binding CommentOptions}"
                         Width="220">
                         <controls:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="vm:DatasetAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:DatasetAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"

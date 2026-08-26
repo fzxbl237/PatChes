@@ -6,6 +6,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 
 namespace PatChes.Controls.DataGrid;
 
@@ -15,6 +16,9 @@ namespace PatChes.Controls.DataGrid;
 /// </summary>
 public abstract class DataGridColumn : AvaloniaObject
 {
+    internal static readonly IBrush DefaultCellTextForeground =
+        new SolidColorBrush(Color.Parse("#181D1F"));
+
     public static readonly StyledProperty<string?> HeaderProperty =
         AvaloniaProperty.Register<DataGridColumn, string?>(nameof(Header));
     public static readonly StyledProperty<GridLength> WidthProperty =

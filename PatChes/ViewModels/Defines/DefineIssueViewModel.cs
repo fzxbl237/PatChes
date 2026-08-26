@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using AtomUI.Desktop.Controls;
@@ -81,9 +82,9 @@ public partial class DefineIssueViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteSelectedAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedIds = Issues.Where(issue => issue.IsSelected).Select(issue => issue.Id).ToList();
+        var selectedIds = selectedItems?.OfType<DefineIssueDto>().Select(issue => issue.Id).ToList() ?? [];
         if (selectedIds.Count == 0)
         {
             _messageService.Info("Please select at least one issue to delete.");

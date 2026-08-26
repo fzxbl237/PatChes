@@ -4,10 +4,11 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Window = AtomUI.Desktop.Controls.Window;
 
 namespace PatChes.Views;
 
-public partial class DefinePreviewWindow : Controls.Window
+public partial class DefinePreviewWindow : Window
 {
     private string? _html;
     private NativeWebView? _webView;

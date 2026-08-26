@@ -14,6 +14,7 @@ using Avalonia.Collections;
 using Avalonia.Controls;
 using PatChes.Extensions;
 using PatChes.Models;
+using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
@@ -48,6 +49,9 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
     [ObservableProperty]
     private string? _searchText;
+
+    [ObservableProperty]
+    private MethodDto? _scrollTarget;
 
     [ObservableProperty]
     private bool _isErrorOnly;
@@ -112,7 +116,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         if (sender is not MethodDto methodDto || string.IsNullOrWhiteSpace(e.PropertyName))
             return;
 
-        if (e.PropertyName == nameof(MethodDto.HasChanged))
+        if (e.PropertyName is nameof(MethodDto.HasChanged) or nameof(MethodDto.IsSelected))
             return;
 
         Observable.StartAsync(async () =>
@@ -303,6 +307,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         RegisterMethodDtoPropertyChanged(methodDto);
         _sourceCache.AddOrUpdate(methodDto);
         MarkDuplicates();
+        ScrollTarget = methodDto;
         //HasChanges = true;
     }
 
@@ -366,9 +371,9 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteSelectedAsync()
+    private async Task DeleteSelectedAsync(IReadOnlyList<object>? selectedItems)
     {
-        var selectedMethods = _sourceCache.Items.Where(o => o.IsSelected).ToList();
+        var selectedMethods = selectedItems?.OfType<MethodDto>().ToList() ?? [];
         if (selectedMethods.Count == 0)
         {
             _messageService.Info("Please select at least one method to delete.");
