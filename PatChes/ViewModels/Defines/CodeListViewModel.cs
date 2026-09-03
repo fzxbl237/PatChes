@@ -42,6 +42,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     private readonly IVariableService _variableService;
     private readonly IMapper _mapper;
     private readonly IValidator<CodeListDto> _validator;
+    private readonly ILookupStore _lookupStore;
     public AvaloniaList<string> Yns { get; set; } = ["Yes", "No"]; 
     public AvaloniaList<string> DataTypes { get; set; } = ["text", "integer", "float","datetime","date","time",
         "partialDate","partialTime","partialDateTime","incompleteDatetime","durationDatetime","intervalDatetime"];
@@ -62,6 +63,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     
 
     [ObservableProperty] private string? _searchText;
+    [ObservableProperty] private CodeListDto? _scrollTarget;
     [ObservableProperty] private bool _isErrorOnly;
     
     [ObservableProperty] private bool _hasChanges;
@@ -92,6 +94,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
         _variableService = variableService;
         _mapper = mapper;
         _validator = validator;
+        _lookupStore = lookupStore;
 
         var filter = this.WhenValueChanged(t => t.SearchText)
             .Throttle(TimeSpan.FromMilliseconds(250))
@@ -217,11 +220,10 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     private void HandleCommentUniqueIdChanged(CodeListDto codeListDto)
     {
         var changeValue = codeListDto.CommentUniqueId;
-        var first = Comments.FirstOrDefault(o => o.UniqueId == changeValue);
-        if (first != null)
+        if (_lookupStore.CommentsByUniqueId.TryGetValue(changeValue ?? string.Empty, out var comment))
         {
-            codeListDto.CommentId = first.Id;
-            codeListDto.Comment = first;
+            codeListDto.CommentId = comment.Id;
+            codeListDto.Comment = comment;
         }
 
         if (string.IsNullOrWhiteSpace(changeValue))
@@ -245,12 +247,6 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
         }));
     }
 
-    public async Task LoadTerminologies()
-    {
-        var terminologies = await _codeListService.GetTerminologiesAsync();
-        Terminologies.AddRange(terminologies);
-    }
-    
     [RelayCommand]
     private async Task MergeSelectedCodeListsAsync(IReadOnlyList<object>? selectedItems)
     {
@@ -323,7 +319,8 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
 
         await _codeListService.UpdateCodeListWithTermsAsync(updatedCodeList);
         codeList.Terms = updatedCodeList.Terms;
-        _sourceCache.AddOrUpdate(codeList);
+        await _validator.ValidateDtoAsync(updatedCodeList);
+        _sourceCache.AddOrUpdate(updatedCodeList);
         _messageService.Success("Terms updated successfully.");
     }
 
@@ -465,6 +462,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
         entity.PropertyChanged += CodeListDtoOnPropertyChanged;
         _sourceCache.Edit(o => o.AddOrUpdate(entity));
         MarkDuplicates();
+        ScrollTarget = entity;
         _messageService.Success("Code list created and linked to the variable successfully.");
     }
 
@@ -496,14 +494,19 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
         //     //LoadCodeLists(_currentProjectService.CurrentProject.Id,CdiscDataType).Await();
         //     //LoadComments().Await();
         // }
-        //LoadTerminologies().Await();
-        return Task.CompletedTask;
+                return Task.CompletedTask;
     }
 
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
     {
-        continuationCallback(true);
+        ContinueNavigationAfterUnsavedChanges(
+            navigationContext,
+            continuationCallback,
+            _dialogHostService,
+            HasChanges,
+            () => SaveCommand.ExecuteAsync(null),
+            () => DiscardCommand.ExecuteAsync(null));
     }
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
@@ -519,5 +522,4 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
         _messageService.Success("Code lists saved successfully.");
         return Task.CompletedTask;
     }
-    
-}
+    }

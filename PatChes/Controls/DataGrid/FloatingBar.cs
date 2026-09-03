@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -6,6 +6,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace PatChes.Controls.DataGrid;
 
@@ -15,6 +16,9 @@ namespace PatChes.Controls.DataGrid;
 /// </summary>
 public static class FloatingBar
 {
+    internal static readonly AttachedProperty<bool> IsPopupElementProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("IsFloatingBarPopup", typeof(FloatingBar));
+
     public static readonly AttachedProperty<IDataTemplate?> FloatingBarTemplateProperty =
         AvaloniaProperty.RegisterAttached<DataGridColumn, IDataTemplate?>(
             "FloatingBarTemplate",
@@ -28,6 +32,29 @@ public static class FloatingBar
     public static void SetFloatingBarTemplate(AvaloniaObject column, IDataTemplate? value)
     {
         column.SetValue(FloatingBarTemplateProperty, value);
+    }
+
+    internal static bool TryUpdateRow(DataGridColumn column, Control displayElement, object? row)
+    {
+        if (GetFloatingBarTemplate(column) is null)
+            return true;
+
+        return row is not null && displayElement is FloatingBarHost host && host.TryUpdateRow(row);
+    }
+
+    internal static bool IsPopupSource(object? source)
+    {
+        var visual = source as Visual;
+        while (visual != null)
+        {
+            if (visual.GetValue(IsPopupElementProperty) ||
+                visual is PopupRoot ||
+                visual is OverlayPopupHost)
+                return true;
+            visual = visual.GetVisualParent();
+        }
+
+        return false;
     }
 
     internal static Control Build(DataGridColumn column, DataGridCell cell, Control cellContent, object row)
@@ -59,7 +86,7 @@ internal sealed class FloatingBarHost : Panel
     private const int RowOverlapPixels = 6;
     private static FloatingBarHost? s_activeHost;
 
-    private readonly object _row;
+    private object _row;
     private readonly IDataTemplate _template;
     private readonly DataGridCell _cell;
     private readonly DispatcherTimer _hideTimer;
@@ -76,12 +103,28 @@ internal sealed class FloatingBarHost : Panel
         _hideTimer.Tick += OnHideTimerTick;
     }
 
+    internal bool TryUpdateRow(object row)
+    {
+        if (ReferenceEquals(_row, row))
+            return true;
+
+        ForceClose();
+        if (_popup != null)
+        {
+            Children.Remove(_popup);
+            _popup.Child = null;
+            _popup = null;
+        }
+
+        _row = row;
+        return true;
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         _cell.PointerEntered += OnCellPointerEntered;
         _cell.PointerExited += OnCellPointerExited;
-        EnsurePopup();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -121,6 +164,7 @@ internal sealed class FloatingBarHost : Panel
         if (content is null)
             return;
 
+        content.SetValue(FloatingBar.IsPopupElementProperty, true);
         WirePopupPointerHandlers(content);
         _popup = new Popup
         {
@@ -131,6 +175,7 @@ internal sealed class FloatingBarHost : Panel
             ShouldUseOverlayLayer = true,
             Child = content
         };
+        _popup.SetValue(FloatingBar.IsPopupElementProperty, true);
         WirePopupPointerHandlers(_popup);
         Children.Add(_popup);
     }

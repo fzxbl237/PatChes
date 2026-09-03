@@ -208,6 +208,8 @@ public class DataGridRow : Control
 
     public void UpdateCells()
     {
+        var grid = OwningGrid;
+
         // Remove only previously-built cells, keep the persistent horizontal line
         foreach (var cell in _cells)
         {
@@ -215,12 +217,12 @@ public class DataGridRow : Control
             VisualChildren.Remove(cell);
         }
         _cells.Clear();
-        if (OwningGrid == null || DataContext == null)
+        if (grid == null || DataContext == null)
             return;
 
-        var columns = OwningGrid.Columns;
-        int leftFrozen = Math.Min(OwningGrid.LeftFrozenColumnCount, columns.Count);
-        int rightFrozen = Math.Min(OwningGrid.RightFrozenColumnCount, columns.Count);
+        var columns = grid.Columns;
+        int leftFrozen = Math.Min(grid.LeftFrozenColumnCount, columns.Count);
+        int rightFrozen = Math.Min(grid.RightFrozenColumnCount, columns.Count);
         int totalCount = columns.Count;
 
         for (int ci = 0; ci < columns.Count; ci++)
@@ -230,7 +232,6 @@ public class DataGridRow : Control
             {
                 var column = columns[ci];
                 var cell = new DataGridCell { Column = column, DataItem = DataContext, OwningRow = this, Width = column.GetEffectiveWidth() };
-                cell.ContentControl = column.GenerateElement(cell, DataContext);
                 cell.EnsureBuilt();
                 _cells.Add(cell); LogicalChildren.Add(cell); VisualChildren.Add(cell);
             }
@@ -242,7 +243,6 @@ public class DataGridRow : Control
             {
                 var column = columns[ci];
                 var cell = new DataGridCell { Column = column, DataItem = DataContext, OwningRow = this, Width = column.GetEffectiveWidth() };
-                cell.ContentControl = column.GenerateElement(cell, DataContext);
                 cell.EnsureBuilt();
                 _cells.Add(cell); LogicalChildren.Add(cell); VisualChildren.Add(cell);
             }

@@ -10,12 +10,9 @@ namespace PatChes.Services.Interface;
 public interface ICodeListService
 {
     Task<List<CodeListDto>> GetAllCodeListDtosAsync();
-    Task<List<CodeListDto>> GetAllCodeListDtosWithoutErorrAsync();
-    Task<List<CodeList>> GetAllCodeListsWithoutErorrAsync();
+    Task<List<CodeListDto>> GetAllCodeListDtosWithoutErrorAsync();
+    Task<List<CodeList>> GetAllCodeListsWithoutErrorAsync();
     Task<List<CodeList>> GetAllCodeListsAsync();
-    
-    Task<CodeListStd> GetCodeListStdAsync(string version,string codeListCode);
-    
     Task<Dictionary<string, string>> ConfirmCodeListReferenceAsync(CodeListDto codeListDto);
 
     Task<bool> DeleteCodeListAsync(CodeListDto codeListDto, bool clearReferences = true);
@@ -30,8 +27,6 @@ public interface ICodeListService
 
     Task MergeCodeListsAsync(CodeListDto mergedCodeList, List<int> sourceCodeListIds);
 
-    Task<List<string?>> GetTerminologiesAsync();
-    
     Task<int> SaveCodeListsAsync(List<CodeListDto> codeLists);
     
     // Task<bool> VariableHasCodeListAsync(string? variableName);

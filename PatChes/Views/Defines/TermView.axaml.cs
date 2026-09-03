@@ -21,6 +21,9 @@ public partial class TermView : UserControl, IActivatableView, IView
         {
             if (DataContext is TermViewModel vm)
             {
+                disposables.Add(vm.RegisterActiveProjectRefresh(
+                    () => vm.ExecuteLoadingAsync(vm.LoadTermsAsync)));
+
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     await vm.ExecuteLoadingAsync(async () =>

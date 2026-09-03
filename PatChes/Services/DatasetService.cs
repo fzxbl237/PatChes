@@ -14,7 +14,7 @@ using SqlSugar;
 namespace PatChes.Services;
 
 public class DatasetService(
-    ISqlSugarClient sqlSugar,
+    SqlSugarScope sqlSugar,
     IMapper mapper,
     IIssueService issueService,
     ICurrentProjectService currentProjectService,
@@ -34,16 +34,6 @@ public class DatasetService(
             },true).ToListAsync();
         //await issueService.RestoreIssuesAsync(dtos.Cast<BaseDto>(), nameof(DatasetDto), dto => dto.Id);
         return list;
-    }
-
-    public async Task<List<Dataset>> GetAllDatasetsWithoutErorrAsync()
-    {
-        var projectId = currentProjectService.CurrentProject?.Id ?? 0;
-        var dataType = currentProjectService.CdiscDataType;
-
-        return await sqlSugar.Queryable<Dataset>()
-            .Includes(o=>o.Comment)
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && !x.HasErrors).ToListAsync();
     }
 
     public async Task<List<Dataset>> GetAllDatasetsWithoutErrorAsync()
@@ -73,8 +63,8 @@ public class DatasetService(
     public async Task<List<Dataset>> GetStandardDatasetsAsync()
     {
         var dataType = currentProjectService.CdiscDataType;
-        return await sqlSugar.Queryable<Dataset>()
-            .Where(o => o.ProjectId == 0 && o.CdiscDataType == dataType)
+        return await sqlSugar.AsTenant().QueryableWithAttr<DatasetTemplate>()
+            .Where(o => o.CdiscDataType == dataType)
             .Select(o => new Dataset
             {
                 Name = o.Name,
@@ -95,9 +85,8 @@ public class DatasetService(
             .Select(o => o.Name)
             .ToListAsync();
 
-        return await sqlSugar.Queryable<Dataset>()
-            .Where(o => o.ProjectId == 0 &&
-                        o.CdiscDataType == dataType &&
+        return await sqlSugar.AsTenant().QueryableWithAttr<DatasetTemplate>()
+            .Where(o => o.CdiscDataType == dataType &&
                         !string.IsNullOrWhiteSpace(o.Name) &&
                         !existingDatasetNames.Contains(o.Name))
             .Select(o => o.Name)
@@ -190,21 +179,6 @@ public class DatasetService(
                                  && x.Name == datasetName) ;
     }
 
-    public async Task<List<DatasetDto>> GetAllDatasetDtosWithoutErorrAsync()
-    {
-        var projectId = currentProjectService.CurrentProject?.Id ?? 0;
-        var dataType = currentProjectService.CdiscDataType;
-
-        return await sqlSugar.Queryable<Dataset>()
-            .Includes(o=>o.Comment)
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && !x.HasErrors)
-            .Select(o => new DatasetDto
-            {
-                Comment = o.Comment
-            }, true)
-            .ToListAsync();
-    }
-
     public async Task<List<DatasetDto>> GetAllDatasetDtosWithoutErrorAsync()
     {
         var projectId = currentProjectService.CurrentProject?.Id ?? 0;
@@ -261,68 +235,136 @@ public class DatasetService(
 
     public async Task<bool> DeleteDatasetAsync(DatasetDto datasetDto)
     {
-        var result = await sqlSugar.DeleteNav(mapper.Map<Dataset>(datasetDto))
-            .Include(o => o.Variables)
-            .ExecuteCommandAsync();
-        await lookupStore.RefreshAsync(LookupKind.Dataset);
-        return result;
+        if (datasetDto.Id <= 0)
+            return false;
+
+        var projectId = datasetDto.ProjectId > 0
+            ? datasetDto.ProjectId
+            : currentProjectService.CurrentProject?.Id ?? 0;
+        if (projectId <= 0)
+            return false;
+
+        var projectDb = sqlSugar.GetConnectionScope("project");
+        await projectDb.Ado.BeginTranAsync();
+        try
+        {
+            var valueLevelIds = await projectDb.Queryable<ValueLevel>()
+                .Where(o => o.ProjectId == projectId && o.DatasetId == datasetDto.Id)
+                .Select(o => o.Id)
+                .ToListAsync();
+            var variableIds = await projectDb.Queryable<Variable>()
+                .Where(o => o.ProjectId == projectId && o.DatasetId == datasetDto.Id)
+                .Select(o => o.Id)
+                .ToListAsync();
+
+            if (valueLevelIds.Count > 0)
+            {
+                await projectDb.Deleteable<Issue>()
+                    .Where(o => o.ProjectId == projectId &&
+                                o.CdiscDataType == datasetDto.CdiscDataType &&
+                                o.EntityType == nameof(ValueLevel) &&
+                                valueLevelIds.Contains(o.EntityId))
+                    .ExecuteCommandAsync();
+                await projectDb.Deleteable<WhereClause>()
+                    .Where(o => valueLevelIds.Contains(o.ValueLevelId))
+                    .ExecuteCommandAsync();
+                await projectDb.Deleteable<ValueLevel>()
+                    .Where(o => valueLevelIds.Contains(o.Id))
+                    .ExecuteCommandAsync();
+            }
+
+            if (variableIds.Count > 0)
+            {
+                await projectDb.Deleteable<Issue>()
+                    .Where(o => o.ProjectId == projectId &&
+                                o.CdiscDataType == datasetDto.CdiscDataType &&
+                                o.EntityType == nameof(Variable) &&
+                                variableIds.Contains(o.EntityId))
+                    .ExecuteCommandAsync();
+                await projectDb.Deleteable<Variable>()
+                    .Where(o => variableIds.Contains(o.Id))
+                    .ExecuteCommandAsync();
+            }
+
+            await projectDb.Deleteable<Issue>()
+                .Where(o => o.ProjectId == projectId &&
+                            o.CdiscDataType == datasetDto.CdiscDataType &&
+                            o.EntityType == nameof(DatasetDto) &&
+                            o.EntityId == datasetDto.Id)
+                .ExecuteCommandAsync();
+            var deleted = await projectDb.Deleteable<Dataset>()
+                .Where(o => o.ProjectId == projectId &&
+                            o.CdiscDataType == datasetDto.CdiscDataType &&
+                            o.Id == datasetDto.Id)
+                .ExecuteCommandAsync();
+
+            await projectDb.Ado.CommitTranAsync();
+            await lookupStore.RefreshAsync(LookupKind.Dataset);
+            return deleted > 0;
+        }
+        catch
+        {
+            await projectDb.Ado.RollbackTranAsync();
+            throw;
+        }
     }
 
     public async Task<bool> DeleteDatasetsByProjectIdAsync(int projectId)
     {
-        await sqlSugar.Ado.BeginTranAsync();
+        var projectDb = sqlSugar.GetConnectionScope("project");
+        await projectDb.Ado.BeginTranAsync();
         try
         {
-            var valueLevelIds = await sqlSugar.Queryable<ValueLevel>()
+            var valueLevelIds = await projectDb.Queryable<ValueLevel>()
                 .Where(o => o.ProjectId == projectId)
                 .Select(o => o.Id)
                 .ToListAsync();
 
-            await sqlSugar.Deleteable<Issue>()
+            await projectDb.Deleteable<Issue>()
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
             if (valueLevelIds.Count > 0)
             {
-                await sqlSugar.Deleteable<WhereClause>()
+                await projectDb.Deleteable<WhereClause>()
                     .Where(o => valueLevelIds.Contains(o.ValueLevelId))
                     .ExecuteCommandAsync();
             }
 
-            await sqlSugar.Deleteable<ValueLevel>()
+            await projectDb.Deleteable<ValueLevel>()
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
-            await sqlSugar.Deleteable<Term>()
+            await projectDb.Deleteable<Term>()
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
-            await sqlSugar.Deleteable<Variable>()
+            await projectDb.Deleteable<Variable>()
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
-            await sqlSugar.Deleteable<CodeList>()
+            await projectDb.Deleteable<CodeList>()
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
-            await sqlSugar.Deleteable<Dataset>()
+            await projectDb.Deleteable<Dataset>()
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
-            await sqlSugar.Deleteable<Method>()
+            await projectDb.Deleteable<Method>()
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
-            await sqlSugar.Deleteable<Comment>()
+            await projectDb.Deleteable<Comment>()
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
-            await sqlSugar.Deleteable<Document>()
+            await projectDb.Deleteable<Document>()
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
-            await sqlSugar.Deleteable<Dictionary>()
+            await projectDb.Deleteable<Dictionary>()
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
 
-            await sqlSugar.Ado.CommitTranAsync();
+            await projectDb.Ado.CommitTranAsync();
             await lookupStore.RefreshAllAsync();
             return true;
         }
         catch
         {
-            await sqlSugar.Ado.RollbackTranAsync();
+            await projectDb.Ado.RollbackTranAsync();
             throw;
         }
     }

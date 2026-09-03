@@ -1,4 +1,4 @@
-using AsyncNavigation.Abstractions;
+﻿using AsyncNavigation.Abstractions;
 using Avalonia;
 using Avalonia.Controls;
 using System.Threading.Tasks;
@@ -19,6 +19,9 @@ public partial class CommentsView : UserControl, IActivatableView, IView
         {
             if (DataContext is CommentsViewModel vm)
             {
+                disposables.Add(vm.RegisterActiveProjectRefresh(
+                    () => vm.ExecuteLoadingAsync(vm.LoadDataAsync)));
+
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     await vm.ExecuteLoadingAsync(async () =>

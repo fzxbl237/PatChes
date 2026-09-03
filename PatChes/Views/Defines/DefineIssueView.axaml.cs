@@ -17,6 +17,9 @@ public partial class DefineIssueView : UserControl, IActivatableView, IView
         {
             if (DataContext is DefineIssueViewModel vm)
             {
+                disposables.Add(vm.RegisterActiveProjectRefresh(
+                    () => vm.ExecuteLoadingAsync(vm.LoadDataAsync)));
+
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     await vm.ExecuteLoadingAsync(vm.LoadDataAsync);

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Frozen;
 using System.Threading.Tasks;
 using PatChes.Models;
 using DynamicData;
@@ -23,6 +24,12 @@ public interface ILookupStore
     IObservable<IChangeSet<Dictionary, int>> Dictionaries { get; }
     IObservable<IChangeSet<Dataset, int>> Datasets { get; }
     IObservable<IChangeSet<Document, int>> Documents { get; }
+
+    FrozenDictionary<string, Comment> CommentsByUniqueId { get; }
+    FrozenDictionary<string, Method> MethodsByUniqueId { get; }
+    FrozenDictionary<string, CodeList> CodeListsByUniqueId { get; }
+    FrozenDictionary<string, Dictionary> DictionariesByUniqueId { get; }
+    FrozenDictionary<string, Document> DocumentsByUniqueId { get; }
 
     Task RefreshAsync(LookupKind kind);
     Task RefreshAllAsync();

@@ -1,5 +1,8 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using AtomUI.Controls;
 using AtomUI.Controls.Primitives;
@@ -13,6 +16,7 @@ using AtomUI.Theme.DesignTokens;
 using AtomUI.Theme.Schema;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using PatChes.Diagnostics;
 using PatChes.Extensions;
 using PatChes.Messages;
 using PatChes.Models;
@@ -47,6 +51,24 @@ public partial class MainWindowViewModel : ObservableObject
     
     public ThemeConfig NavMenuConfig { get; }
 
+    public string DisplayVersion => $"v{Version}";
+
+    private static string Version
+    {
+        get
+        {
+            var assembly = typeof(MainWindowViewModel).Assembly;
+            var metadataVersion = assembly
+                .GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(attribute => attribute.Key == "PatChesVersion")
+                ?.Value;
+
+            return !string.IsNullOrWhiteSpace(metadataVersion)
+                ? metadataVersion
+                : assembly.GetName().Version?.ToString(3) ?? string.Empty;
+        }
+    }
+
     public MainWindowViewModel(
         IRegionManager regionManager,
         IProjectService projectService,
@@ -59,9 +81,15 @@ public partial class MainWindowViewModel : ObservableObject
         _settingsService = settingsService;
         WeakReferenceMessenger.Default.Register<ProjectChangedMessage>(this, (_, message) =>
         {
-            message.Reply(RefreshProjectsAsync());
+            ProjectSwitchDiagnostics.Write("ProjectChangedMessage.received", "starting refresh");
+            var refreshTask = RefreshProjectsAsync();
+            message.Reply(refreshTask);
+            ProjectSwitchDiagnostics.Write("ProjectChangedMessage.replied", $"task status={refreshTask.Status}");
         });
-        LoadProjects().AwaitWithOpt();
+        ProjectSwitchDiagnostics.Write("LoadProjects.start", "constructor scheduled initial refresh");
+        LoadProjects().AwaitWithOpt(
+            () => ProjectSwitchDiagnostics.Write("LoadProjects.completed", "initial refresh completed"),
+            exception => ProjectSwitchDiagnostics.Write("LoadProjects.failed", $"{exception.GetType().Name}: {exception.Message}"));
         NavMenuConfig = BuildControlConfig(ControlAlgorithmMode.Global);
     }
     
@@ -99,47 +127,71 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnCurrentProjectChanged(Project? value)
     {
+        ProjectSwitchDiagnostics.Write("CurrentProject.changed", $"value={ProjectSwitchDiagnostics.Describe(value)}");
+        ProjectSwitchDiagnostics.Write("CurrentProjectService.write.start", $"value={ProjectSwitchDiagnostics.Describe(value)}");
         _currentProjectService.CurrentProject = value;
-        
+        ProjectSwitchDiagnostics.Write("CurrentProjectService.write.end", $"serviceValue={ProjectSwitchDiagnostics.Describe(_currentProjectService.CurrentProject)}");
+
         if (value?.Id != null)
         {
-            _settingsService.SetAsync(CurrentProjectIdKey, value.Id).AwaitWithOpt();
-            _settingsService.SaveAsync().AwaitWithOpt();
+            ProjectSwitchDiagnostics.Write("Settings.Set.start", $"key={CurrentProjectIdKey},value={value.Id}");
+            _settingsService.SetAsync(CurrentProjectIdKey, value.Id).AwaitWithOpt(
+                () => ProjectSwitchDiagnostics.Write("Settings.Set.completed", $"value={value.Id}"),
+                exception => ProjectSwitchDiagnostics.Write("Settings.Set.failed", $"value={value.Id},{exception.GetType().Name}: {exception.Message}"));
+            ProjectSwitchDiagnostics.Write("Settings.Save.start", $"value={value.Id}");
+            _settingsService.SaveAsync().AwaitWithOpt(
+                () => ProjectSwitchDiagnostics.Write("Settings.Save.completed", $"value={value.Id}"),
+                exception => ProjectSwitchDiagnostics.Write("Settings.Save.failed", $"value={value.Id},{exception.GetType().Name}: {exception.Message}"));
         }
     }
 
     private async Task LoadProjects()
     {
+        ProjectSwitchDiagnostics.Write("LoadProjects.enter", "refreshing projects");
         await RefreshProjectsAsync();
+        ProjectSwitchDiagnostics.Write("LoadProjects.exit", "refresh completed");
     }
 
     private async Task<bool> RefreshProjectsAsync()
     {
+        ProjectSwitchDiagnostics.Write("RefreshProjects.start", $"countBefore={Projects.Count},current={ProjectSwitchDiagnostics.Describe(CurrentProject)}");
         Projects.Clear();
-        Projects.AddRange(await _projectService.GetAllProjectsAsync());
+        ProjectSwitchDiagnostics.Write("RefreshProjects.cleared", "project list cleared");
+        var projects = await _projectService.GetAllProjectsAsync();
+        ProjectSwitchDiagnostics.Write("RefreshProjects.loaded", $"loadedCount={projects.Count}");
+        Projects.AddRange(projects);
+        ProjectSwitchDiagnostics.Write("RefreshProjects.added", $"countAfter={Projects.Count}");
 
         await SetCurrentProjectFromSettingsAsync();
+        ProjectSwitchDiagnostics.Write("RefreshProjects.end", $"current={ProjectSwitchDiagnostics.Describe(CurrentProject)}");
 
         return true;
     }
 
     private async Task SetCurrentProjectFromSettingsAsync()
     {
+        ProjectSwitchDiagnostics.Write("RefreshProjects.selectFromSettings.start", "reading saved project id");
         var savedProjectId = await _settingsService.GetAsync<int?>(CurrentProjectIdKey);
+        ProjectSwitchDiagnostics.Write("RefreshProjects.selectFromSettings.loaded", $"savedProjectId={savedProjectId?.ToString() ?? "<null>"}");
         
         if (savedProjectId.HasValue)
         {
             var project = Projects.FirstOrDefault(p => p.Id == savedProjectId.Value);
+            ProjectSwitchDiagnostics.Write("RefreshProjects.selectFromSettings.match", $"project={ProjectSwitchDiagnostics.Describe(project)}");
             if (project != null)
             {
+                ProjectSwitchDiagnostics.Write("CurrentProject.assignment.start", $"source=settings,value={ProjectSwitchDiagnostics.Describe(project)}");
                 CurrentProject = project;
+                ProjectSwitchDiagnostics.Write("CurrentProject.assignment.end", $"value={ProjectSwitchDiagnostics.Describe(CurrentProject)}");
                 return;
             }
         }
         
         if (Projects.Count > 0)
         {
+            ProjectSwitchDiagnostics.Write("CurrentProject.assignment.start", $"source=first,value={ProjectSwitchDiagnostics.Describe(Projects[0])}");
             CurrentProject = Projects[0];
+            ProjectSwitchDiagnostics.Write("CurrentProject.assignment.end", $"value={ProjectSwitchDiagnostics.Describe(CurrentProject)}");
         }
     }
 

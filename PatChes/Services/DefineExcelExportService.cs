@@ -65,6 +65,8 @@ public class DefineExcelExportService(
             .OrderBy(x => x.UniqueId)
             .ToListAsync();
 
+        FillMissingValueLevelCodeListUniqueIds(valueLevels, codeLists);
+
         await Task.Run(() =>
         {
             using var workbook = new XLWorkbook();
@@ -330,5 +332,26 @@ public class DefineExcelExportService(
     {
         return typeof(TEnum).GetField(value.ToString())?
             .GetCustomAttribute<DescriptionAttribute>()?.Description ?? value.ToString();
+    }
+
+    private static void FillMissingValueLevelCodeListUniqueIds(
+        IEnumerable<ValueLevel> valueLevels,
+        IReadOnlyList<CodeList> codeLists)
+    {
+        var uniqueIdById = codeLists
+            .Where(codeList => codeList.Id > 0 && !string.IsNullOrWhiteSpace(codeList.UniqueId))
+            .GroupBy(codeList => codeList.Id)
+            .ToDictionary(group => group.Key, group => group.First().UniqueId);
+
+        foreach (var valueLevel in valueLevels)
+        {
+            if (!string.IsNullOrWhiteSpace(valueLevel.CodeListUniqueId))
+                continue;
+
+            if (valueLevel.CodeListId > 0 && uniqueIdById.TryGetValue(valueLevel.CodeListId, out var uniqueId))
+                valueLevel.CodeListUniqueId = uniqueId;
+            else if (valueLevel.CodeList != null)
+                valueLevel.CodeListUniqueId = valueLevel.CodeList.UniqueId;
+        }
     }
 }

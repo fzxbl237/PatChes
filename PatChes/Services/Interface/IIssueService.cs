@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using PatChes.Controls.DataGrid;
 using PatChes.Models.Dto;
@@ -16,6 +17,13 @@ public interface IIssueService
 
     Task RestoreErrorsAsync<TDto>(TDto dto, string entityType, int entityId, int projectId, CdiscDataType cdiscDataType)
         where TDto : BaseDto;
+
+    Task RestoreErrorsAsync<TDto>(IReadOnlyList<TDto> dtos, string entityType, Func<TDto, int> entityIdSelector)
+        where TDto : BaseDto;
+
+    Task SyncErrorDictionariesAsync(
+        IReadOnlyList<(BaseDto Dto, int EntityId)> items,
+        string entityType);
 
     Task<List<IssueDto>> GetIssuesAsync(string entityType, int entityId, int projectId, CdiscDataType cdiscDataType);
 

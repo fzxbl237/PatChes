@@ -47,7 +47,7 @@ public class CommentService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServ
         return comments;
     }
 
-    public async Task<List<CommentDto>> GetAllCommentDtosWithoutErorrAsync()
+    public async Task<List<CommentDto>> GetAllCommentDtosWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<Comment>()
@@ -62,7 +62,7 @@ public class CommentService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServ
         return await sqlSugar.Queryable<Comment>().AnyAsync(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.UniqueId == commentUniqueId);
     }
 
-    public async Task<List<Comment>> GetAllCommentsWithoutErorrAsync()
+    public async Task<List<Comment>> GetAllCommentsWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<Comment>()

@@ -1,8 +1,9 @@
-# .NET / C#
+﻿# .NET / C#
 ## Build outputs
 bin/
 obj/
 out/
+.build-verify/
 *.exe
 *.dll
 *.pdb

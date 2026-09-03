@@ -86,7 +86,7 @@ public partial class CommentViewModel(
 
     private async Task LoadDocuments()
     {
-        var documents = await documentService.GetAllDocumentsWithoutErorrAsync();
+        var documents = await documentService.GetAllDocumentsWithoutErrorAsync();
         _frozenDocumentDictionary = documents
             .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
             .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);

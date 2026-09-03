@@ -1,6 +1,5 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using PatChes.Models.Enums;
-using MiniExcelLibs.Attributes;
 using SqlSugar;
 
 namespace PatChes.Models;
@@ -47,49 +46,4 @@ public class CodeList
     public CdiscDataType CdiscDataType { get; set; }
     
     public int ProjectId { get; set; }
-}
-
-[TenantAttribute("project")]
-[SugarTable("CodeListStd")]
-[SugarIndex("unique_id",nameof(UniqueId),OrderByType.Asc,nameof(Terminology),OrderByType.Desc,true)]
-public class CodeListStd
-{
-    [SugarColumn(IsPrimaryKey = true, IsIdentity = true)]
-    [ExcelIgnore]
-    public int Id { get; set; }
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("CDISC Submission Value")]
-    public string? UniqueId { get; set; }
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("Codelist Extensible (Yes/No)")]
-    public string?  Extensible {get;set;}
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("Codelist Name")]
-    public string? Name { get; set; }
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("Code")]
-    public string? Code { get; set; }
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("CDISC Synonym(s)")]
-    public string? Synonyms { get; set; }
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("CDISC Definition")]
-    public string? Definitions { get; set; }
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("NCI Preferred Term")]
-    public string? PreferredTerm {get;set;}
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelIgnore]
-    public string? Terminology { get; set; }
-    
-    [Navigate(NavigateType.OneToMany, nameof(TermStd.CodeListId))]
-    public List<TermStd>?  TermStds { get; set; }
 }

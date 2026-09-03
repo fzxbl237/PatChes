@@ -19,6 +19,14 @@ public partial class CodeListView : UserControl, IActivatableView, IView
         {
             if (DataContext is CodeListViewModel vm)
             {
+                disposables.Add(vm.RegisterActiveProjectRefresh(async () =>
+                {
+                    await vm.ExecuteLoadingAsync(async () =>
+                    {
+                        await vm.LoadCodeLists();
+                    });
+                }));
+
                 // ʹ�� Post �ӳٵ� Dispatcher ����ʱִ�У��� TabStrip ���������
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
@@ -26,7 +34,6 @@ public partial class CodeListView : UserControl, IActivatableView, IView
                     {
                         await Task.Delay(250); // �����ӳ�ȷ��������ʼ
                         await vm.LoadCodeLists();
-                        await vm.LoadTerminologies();
                     });
 
                 }, DispatcherPriority.Background);

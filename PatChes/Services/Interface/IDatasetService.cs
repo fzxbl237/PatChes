@@ -7,8 +7,6 @@ namespace PatChes.Services.Interface;
 public interface IDatasetService
 {
     Task<List<DatasetDto>> GetAllDatasetsAsync();
-    Task<List<DatasetDto>> GetAllDatasetDtosWithoutErorrAsync();
-    Task<List<Dataset>> GetAllDatasetsWithoutErorrAsync();
     Task<List<Dataset>> GetAllDatasetsWithoutErrorAsync();
     Task<List<string?>> GetDatasetNamesAsync();
     Task<List<string?>> GetAvailableDatasetNamesAsync();

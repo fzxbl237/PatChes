@@ -10,17 +10,19 @@ namespace PatChes.Services.Interface;
 public interface IVariableService
 {
     Task<List<VariableDto>> GetAllVariableDtosAsync();
-    Task<List<VariableDto>> GetAllVariableDtosWithoutErorrAsync();
-    Task<List<Variable>> GetAllVariablesWithoutErorrAsync();
+    Task<List<VariableDto>> GetAllVariableDtosWithoutErrorAsync();
+    Task<List<Variable>> GetAllVariablesWithoutErrorAsync();
     
     Task<List<Variable>> GetAllVariablesByDatasetIdAsync(int datasetId);
-    Task<List<Variable>> GetAllVariablesByDatasetIdWithoutErorrAsync(int datasetId);
+    Task<List<Variable>> GetAllVariablesByDatasetIdWithoutErrorAsync(int datasetId);
     
     Task<Variable?> GetVariableByDatasetIdAndVariableNameWithoutError(int datasetId, string? variableName);
     Task<Variable?> GetStandardVariableByDatasetAndVariableNameAsync(string? datasetName, string? variableName, CdiscDataType cdiscDataType);
     
     Task<List<VariableDto>> GetAvailableVariablesAsync(string? datasetName);
     Task<List<VariableTemplate>> GetAvailableSettingVariableTemplatesAsync();
+    Task<IReadOnlyDictionary<TemplateVariableKey, TemplateVariableDefinition>>
+        GetTemplateVariableDefinitionsAsync(CdiscDataType cdiscDataType);
     Task<int> ImportSettingVariablesAsync(IReadOnlyList<int> templateVariableIds);
     
     Task<List<Variable>> LinkMethodToMatchingVariablesAsync(Method method, string matchMode, string matchText);

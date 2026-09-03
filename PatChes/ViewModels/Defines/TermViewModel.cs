@@ -1,6 +1,5 @@
 ﻿using AsyncNavigation;
 using System;
-using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -47,6 +46,7 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
     private readonly IMessageService _messageService;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IValidator<TermDto> _validator;
+    private readonly ILookupStore _lookupStore;
     
     // [ObservableProperty]
     // private AvaloniaList<Comment> _comments = [];
@@ -55,9 +55,8 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
     [ObservableProperty]
     private AvaloniaList<IAutoCompleteOption> _codeListOptions = [];
     
-    private FrozenDictionary<string,CodeList>? _codeListDictionary;
-
     [ObservableProperty] private string? _searchText;
+    [ObservableProperty] private TermDto? _scrollTarget;
     [ObservableProperty] private bool _isErrorOnly;
     
     [ObservableProperty] private bool _hasChanges;
@@ -90,7 +89,8 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
         _messageService = messageService;
         _currentProjectService = currentProjectService;
         _validator = validator;
-        TermOptionsAsyncLoader = new TermOptionsAsyncLoader(sqlSugar, codeListService);
+        _lookupStore = lookupStore;
+        TermOptionsAsyncLoader = new TermOptionsAsyncLoader(codeListService);
 
         var filter = this.WhenValueChanged(t => t.SearchText)
             .Throttle(TimeSpan.FromMilliseconds(250))
@@ -181,9 +181,9 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
     private void HandleCodeListUniqueIdChanged(TermDto changeSender)
     {
         var changeValue = changeSender.CodeListUniqueId;
-        if (!string.IsNullOrWhiteSpace(changeValue) && _codeListDictionary!=null)
+        if (!string.IsNullOrWhiteSpace(changeValue))
         {
-            _codeListDictionary.TryGetValue(changeValue, out CodeList? codeList);
+            _lookupStore.CodeListsByUniqueId.TryGetValue(changeValue, out CodeList? codeList);
             if (codeList != null)
             {
                 changeSender.CodeList = codeList;
@@ -304,10 +304,6 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
 
     private void RebuildCodeListLookups(IReadOnlyCollection<CodeList> codeLists)
     {
-        _codeListDictionary = codeLists
-            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-            .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
-
         CodeListOptions.Clear();
         CodeListOptions.AddRange(codeLists.Select(codeList => new CodeListAutoCompleteOption
         {
@@ -384,15 +380,18 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
     [RelayCommand]
     private async Task AddTermAsync()
     {
-        var termDto = new TermDto()
+        if (_currentProjectService.CurrentProject == null)
+            return;
+
+        var termDto = await _termService.InsertTermAsync(new TermDto
         {
             Order = 1,
-            ProjectId = _currentProjectService.CurrentProject?.Id??0,
+            ProjectId = _currentProjectService.CurrentProject.Id,
             CdiscDataType = _currentProjectService.CdiscDataType
-        };
+        });
         await _validator.ValidateDtoAsync(termDto);
         _sourceCache.AddOrUpdate(termDto);
-        HasChanges = true;
+        ScrollTarget = termDto;
     }
     
     [RelayCommand]
@@ -422,7 +421,6 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
 
         TermOptionsAsyncLoader.CodeListCode = termDto.CodeList?.Code;
         TermOptionsAsyncLoader.CodeListReference = null;
-        TermOptionsAsyncLoader.CodeListStd = null;
     }
 
     [RelayCommand]
@@ -478,17 +476,22 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
     {
-        continuationCallback(true);
+        ContinueNavigationAfterUnsavedChanges(
+            navigationContext,
+            continuationCallback,
+            _dialogHostService,
+            HasChanges,
+            () => SaveCommand.ExecuteAsync(null),
+            () => DiscardCommand.ExecuteAsync(null));
     }
 
-    public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
+    public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
         if(HasChanges)
         {
-            _termService.SaveTermsAsync(Terms.ToList()).AwaitWithOpt();
+            await _termService.SaveTermsAsync(Terms.ToList());
             _messageService.Success("Terms saved successfully.");
         }
         DetachAll();
-        return Task.CompletedTask;
     }
 }

@@ -189,7 +189,7 @@ public class DataGridColumnHeader : Control
     ///   hovered  → funnel (no dot), highlight background
     ///   default  → funnel (no dot), gray, no highlight, always visible
     /// </summary>
-    private void SyncFilterIcon()
+    internal void SyncFilterIcon()
     {
         if (_filterIcon == null || _filterButton == null) return;
         if (OwningColumn is DataGridCheckBoxColumn)
@@ -327,11 +327,7 @@ public class DataGridColumnHeader : Control
             Header = "取消所有筛选",
             IsEnabled = hasFilter,
         };
-        clearAllItem.Click += (_, _) =>
-        {
-            foreach (var col in grid.Columns.ToList())
-                col.ClearFilter();
-        };
+        clearAllItem.Click += (_, _) => grid.ClearAllFilters();
         menu.Items.Add(clearAllItem);
 
         // Anchor to the stable headers presenter (not this header) so the menu stays open

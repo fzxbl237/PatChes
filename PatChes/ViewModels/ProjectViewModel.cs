@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Threading.Tasks;
+using PatChes.Diagnostics;
 using PatChes.Models.Dto;
 using PatChes.Services;
 using PatChes.Messages;
@@ -43,7 +44,9 @@ public partial class ProjectViewModel : ViewModelBase
     {
         await _projectService.DeleteProjectAsync(project);
         Projects.Remove(project);
+        ProjectSwitchDiagnostics.Write("ProjectChangedMessage.send.start", "operation=delete");
         await WeakReferenceMessenger.Default.Send(new ProjectChangedMessage());
+        ProjectSwitchDiagnostics.Write("ProjectChangedMessage.send.completed", "operation=delete");
         _messageService.Success("ɾ���ɹ�");
     }
 
@@ -64,7 +67,9 @@ public partial class ProjectViewModel : ViewModelBase
         var updatedProject = result.Parameters.GetValue<ProjectDto>("Project");
         
         await _projectService.UpdateProjectAsync(updatedProject);
+        ProjectSwitchDiagnostics.Write("ProjectChangedMessage.send.start", "operation=modify");
         await WeakReferenceMessenger.Default.Send(new ProjectChangedMessage());
+        ProjectSwitchDiagnostics.Write("ProjectChangedMessage.send.completed", "operation=modify");
         _messageService.Success("���³ɹ�");
     }
     
@@ -88,7 +93,9 @@ public partial class ProjectViewModel : ViewModelBase
         }
 
         await _projectService.InsertProjectAsync(project);
+        ProjectSwitchDiagnostics.Write("ProjectChangedMessage.send.start", "operation=add");
         await WeakReferenceMessenger.Default.Send(new ProjectChangedMessage());
+        ProjectSwitchDiagnostics.Write("ProjectChangedMessage.send.completed", "operation=add");
         _messageService.Success("�����ɹ�");
     }
 }

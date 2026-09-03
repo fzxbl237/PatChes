@@ -43,6 +43,9 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
     private string? _searchText;
 
     [ObservableProperty]
+    private DictionaryDto? _scrollTarget;
+
+    [ObservableProperty]
     private bool _isErrorOnly;
 
     [ObservableProperty]
@@ -170,6 +173,7 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         RegisterDictionaryDtoPropertyChanged(dictionary);
         _messageService.Success("Dictionary added successfully.");
         await LoadDictionaries();
+        ScrollTarget = Dictionarys.FirstOrDefault(item => item.UniqueId == dictionary.UniqueId);
     }
 
     [RelayCommand]
@@ -272,7 +276,13 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
     {
-        continuationCallback(true);
+        ContinueNavigationAfterUnsavedChanges(
+            navigationContext,
+            continuationCallback,
+            _dialogHostService,
+            HasChanges,
+            () => SaveCommand.ExecuteAsync(null),
+            () => DiscardCommand.ExecuteAsync(null));
     }
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)

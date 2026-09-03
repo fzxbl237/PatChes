@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using CancellationToken = System.Threading.CancellationToken;
+using CancellationTokenSource = System.Threading.CancellationTokenSource;
 using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using Avalonia.Controls;
@@ -17,12 +19,11 @@ using PatChes.Services;
 using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using PatChes.Messages;
 using Dm.util;
 using LiteDB;
-using P21.Validator.Api.Options;
-using P21.Validator.Data;
 using Mapster;
-using P21.Validator.Api.Models;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using AsyncNavigation;
@@ -44,18 +45,41 @@ public partial class FileViewModel : ViewModelBase
     private readonly IDialogHostService _dialogHostService;
     private readonly IDatasetService _datasetService;
     private readonly IMethodService _methodService;
+    private readonly ILookupStore _lookupStore;
+    private readonly ISdtmXptImportService _sdtmXptImportService;
     private readonly ILiteCollection<ProjectFile> _files;
+    private CancellationTokenSource? _sdtmImportCancellationTokenSource;
     private readonly Dictionary<string, Variable?> _standardVariableCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, VariableCodeList?> _variableCodeListCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, CodeListReference?> _codeListReferenceCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, List<CodeListTerm>> _codeListTermsCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Dictionary<string, CodeListTerm>> _codeListTermIndexCache = new(StringComparer.OrdinalIgnoreCase);
+    private SdtmImportStandardSnapshot? _sdtmImportStandardSnapshot;
+
+    private sealed class SdtmImportStandardSnapshot
+    {
+        public Dictionary<string, Dataset> Datasets { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Variable> Variables { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, VariableCodeList?> VariableCodeLists { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, CodeListReference?> CodeListReferences { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, List<CodeListTerm>> CodeListTerms { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Dictionary<string, CodeListTerm>> CodeListTermIndex { get; } = new(StringComparer.OrdinalIgnoreCase);
+    }
 
     [ObservableProperty]
     private Project? _currentProject;
 
     [ObservableProperty]
     private ProjectFileType _selectedFileType = ProjectFileType.Protocol;
+
+    [ObservableProperty]
+    private bool _isSdtmImporting;
+
+    [ObservableProperty]
+    private int _sdtmImportProgress;
+
+    [ObservableProperty]
+    private string? _sdtmImportProgressText;
 
     partial void OnSelectedFileTypeChanged(ProjectFileType value)
     {
@@ -75,7 +99,9 @@ public partial class FileViewModel : ViewModelBase
         ICurrentProjectService currentProjectService,
         IDialogHostService dialogHostService,
         IDatasetService datasetService,
-        IMethodService methodService)
+        IMethodService methodService,
+        ILookupStore lookupStore,
+        ISdtmXptImportService sdtmXptImportService)
     {
         _liteDatabase = liteDatabase;
         _sqlSugar = sqlSugar;
@@ -86,6 +112,8 @@ public partial class FileViewModel : ViewModelBase
         _dialogHostService = dialogHostService;
         _datasetService = datasetService;
         _methodService = methodService;
+        _lookupStore = lookupStore;
+        _sdtmXptImportService = sdtmXptImportService;
         _files = _liteDatabase.GetCollection<ProjectFile>("project_files");
         _files.EnsureIndex(x => x.ProjectId);
         _files.EnsureIndex(x => x.FileType);
@@ -179,6 +207,12 @@ public partial class FileViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void CancelSdtmImport()
+    {
+        _sdtmImportCancellationTokenSource?.Cancel();
+    }
+
+    [RelayCommand]
     private async Task LoadStandardSdtmDatasets()
     {
         if (CurrentProject == null || CurrentProject.Id == 0)
@@ -193,55 +227,203 @@ public partial class FileViewModel : ViewModelBase
             return;
         }
 
-        ClearSdtmImportCaches();
-        var (datasets, codeLists, parsedFiles) = await BuildSdtmImportAsync(CurrentProject.Id, Files.ToList());
-        var (finalCodeLists, codeListDictionary) = await BuildFinalCodeListsAsync(codeLists, CurrentProject.Id);
-        LinkCodeListsToVariables(datasets, finalCodeLists, codeListDictionary);
+        _sdtmImportCancellationTokenSource?.Dispose();
+        _sdtmImportCancellationTokenSource = new CancellationTokenSource();
+        var cancellationTokenSource = _sdtmImportCancellationTokenSource;
+        var cancellationToken = cancellationTokenSource.Token;
+        var transactionActive = false;
+        IsSdtmImporting = true;
+        SdtmImportProgress = 0;
+        SdtmImportProgressText = "Preparing SDTM import";
+        try
+        {
+            ClearSdtmImportCaches();
+            var (datasets, codeLists, parsedFiles) = await BuildSdtmImportAsync(
+                CurrentProject.Id,
+                Files.ToList(),
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
-        var acrfAnnotations = LoadAcrfFreeTextAnnotations(CurrentProject.Id);
-        ApplyVariablePages(datasets, acrfAnnotations);
-        await _datasetService.InsertDatasetsAsync(datasets);
-        await _methodService.InitializeTemplateMethodsAsync(
-            datasets.SelectMany(dataset => dataset.Variables ?? []).ToList());
+            var (finalCodeLists, codeListDictionary) = await BuildFinalCodeListsAsync(codeLists, CurrentProject.Id);
+            cancellationToken.ThrowIfCancellationRequested();
+            LinkCodeListsToVariables(datasets, finalCodeLists, codeListDictionary);
 
-        var valueLevels = await BuildSdtmValueLevelsAsync(parsedFiles, CurrentProject.Id);
-        ApplyValueLevelPages(valueLevels, acrfAnnotations);
-        if (valueLevels.Count > 0)
-            await _sqlSugar.Insertable(valueLevels).ExecuteCommandAsync();
+            var acrfAnnotations = LoadAcrfFreeTextAnnotations(CurrentProject.Id);
+            ApplyVariablePages(datasets, acrfAnnotations);
 
-        _messageService.Success($"Loaded {datasets.Count} dataset(s) and {valueLevels.Count} value level(s) from SDTM XPT files");
+            await _sqlSugar.Ado.BeginTranAsync();
+            transactionActive = true;
+            await _datasetService.InsertDatasetsAsync(datasets);
+            cancellationToken.ThrowIfCancellationRequested();
+            await _methodService.InitializeTemplateMethodsAsync(
+                datasets.SelectMany(dataset => dataset.Variables ?? []).ToList());
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var valueLevels = await BuildSdtmValueLevelsAsync(parsedFiles, CurrentProject.Id, cancellationToken);
+            ApplyValueLevelPages(valueLevels, acrfAnnotations);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (valueLevels.Count > 0)
+                await _sqlSugar.Insertable(valueLevels).ExecuteCommandAsync();
+
+            cancellationToken.ThrowIfCancellationRequested();
+            await _sqlSugar.Ado.CommitTranAsync();
+            transactionActive = false;
+            await _lookupStore.RefreshAllAsync();
+
+            WeakReferenceMessenger.Default.Send(
+                new DefineDataChangedMessage(DefineDataChangeReason.DataRebuilt));
+            SdtmImportProgress = 100;
+            SdtmImportProgressText = "SDTM import completed";
+            _messageService.Success($"Loaded {datasets.Count} dataset(s) and {valueLevels.Count} value level(s) from SDTM XPT files");
+        }
+        catch (OperationCanceledException)
+        {
+            await RollbackSdtmImportAsync(transactionActive);
+            SdtmImportProgressText = "SDTM import cancelled";
+            _messageService.Info("SDTM import was cancelled.");
+        }
+        catch
+        {
+            await RollbackSdtmImportAsync(transactionActive);
+            throw;
+        }
+        finally
+        {
+            IsSdtmImporting = false;
+            cancellationTokenSource.Dispose();
+            _sdtmImportCancellationTokenSource = null;
+        }
     }
 
-    private async Task<(List<Dataset> Datasets, List<CodeList> CodeLists, List<ParsedSdtmFile> ParsedFiles)> BuildSdtmImportAsync(
+    private async Task<(List<Dataset> Datasets, List<CodeList> CodeLists, List<SdtmXptImportResult> ParsedFiles)> BuildSdtmImportAsync(
         int projectId,
-        List<ProjectFile> files)
+        List<ProjectFile> files,
+        CancellationToken cancellationToken)
     {
         List<Dataset> datasets = [];
         List<CodeList> codeLists = [];
-        List<ParsedSdtmFile> parsedFiles = [];
+        List<SdtmXptImportResult> parsedFiles = [];
 
         foreach (var file in files)
         {
-            var parsedFile = await Task.Run(() => ParseStandardSdtmFile(file));
-            if (parsedFile == null)
-                continue;
+            cancellationToken.ThrowIfCancellationRequested();
+            var progress = new Progress<SdtmXptImportProgress>(value =>
+            {
+                SdtmImportProgress = value.Percentage;
+                SdtmImportProgressText = $"{value.FileName}: {value.RecordsProcessed:N0} records ({value.Percentage}%)";
+            });
+            var parsedFile = await _sdtmXptImportService.ImportAsync(
+                file,
+                new SdtmXptImportOptions(IncludeCodeListVariables: true, CollectValueLevelKeys: true),
+                progress,
+                cancellationToken);
+            if (parsedFile != null)
+                parsedFiles.Add(parsedFile);
+        }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        _sdtmImportStandardSnapshot = await LoadSdtmImportStandardSnapshotAsync(cancellationToken);
+        foreach (var parsedFile in parsedFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             var dataset = await BuildDatasetAsync(parsedFile, projectId, codeLists);
             datasets.Add(dataset);
-            parsedFiles.Add(parsedFile);
         }
 
         return (datasets, codeLists, parsedFiles);
     }
 
+    private async Task<SdtmImportStandardSnapshot> LoadSdtmImportStandardSnapshotAsync(
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var datasetTemplates = await _sqlSugar.AsTenant()
+            .QueryableWithAttr<DatasetTemplate>()
+            .ToListAsync();
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var variableTemplates = await _sqlSugar.AsTenant()
+            .QueryableWithAttr<VariableTemplate>()
+            .Where(template => template.CdiscDataType == CdiscDataType.Sdtm)
+            .Select<Variable>()
+            .ToListAsync();
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var variableCodeLists = await _sqlSugar.AsTenant()
+            .QueryableWithAttr<VariableCodeList>()
+            .ToListAsync();
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var codeListReferences = await _sqlSugar.AsTenant()
+            .QueryableWithAttr<CodeListReference>()
+            .ToListAsync();
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var codeListTerms = await _sqlSugar.AsTenant()
+            .QueryableWithAttr<CodeListTerm>()
+            .ToListAsync();
+
+        var snapshot = new SdtmImportStandardSnapshot();
+        foreach (var template in datasetTemplates.Where(template =>
+                     template.CdiscDataType == CdiscDataType.Sdtm &&
+                     !string.IsNullOrWhiteSpace(template.Name)))
+        {
+            snapshot.Datasets[template.Name!] = template.Adapt<Dataset>();
+        }
+
+        foreach (var variable in variableTemplates.Where(variable =>
+                     !string.IsNullOrWhiteSpace(variable.DatasetName) &&
+                     !string.IsNullOrWhiteSpace(variable.VariableName)))
+        {
+            snapshot.Variables[$"{variable.DatasetName}|{variable.VariableName}"] = variable;
+        }
+
+        foreach (var variableCodeList in variableCodeLists.Where(variableCodeList =>
+                     !string.IsNullOrWhiteSpace(variableCodeList.VariableName)))
+        {
+            snapshot.VariableCodeLists[variableCodeList.VariableName!] = variableCodeList;
+        }
+
+        foreach (var reference in codeListReferences.Where(reference =>
+                     !string.IsNullOrWhiteSpace(reference.CodeListRef)))
+        {
+            snapshot.CodeListReferences[reference.CodeListRef!] = reference;
+        }
+
+        foreach (var group in codeListTerms
+                     .Where(term => !string.IsNullOrWhiteSpace(term.CodeListRef))
+                     .GroupBy(term => term.CodeListRef!, StringComparer.OrdinalIgnoreCase))
+        {
+            var terms = group.ToList();
+            snapshot.CodeListTerms[group.Key] = terms;
+            snapshot.CodeListTermIndex[group.Key] = terms
+                .Where(term => !string.IsNullOrWhiteSpace(term.CodeValue))
+                .GroupBy(term => term.CodeValue!, StringComparer.Ordinal)
+                .ToDictionary(grouped => grouped.Key, grouped => grouped.First(), StringComparer.Ordinal);
+        }
+
+        foreach (var pair in snapshot.Variables)
+            _standardVariableCache[pair.Key] = pair.Value;
+        foreach (var pair in snapshot.VariableCodeLists)
+            _variableCodeListCache[pair.Key] = pair.Value;
+        foreach (var pair in snapshot.CodeListReferences)
+            _codeListReferenceCache[pair.Key] = pair.Value;
+        foreach (var pair in snapshot.CodeListTerms)
+            _codeListTermsCache[pair.Key] = pair.Value;
+        foreach (var pair in snapshot.CodeListTermIndex)
+            _codeListTermIndexCache[pair.Key] = pair.Value;
+
+        return snapshot;
+    }
+
     private async Task<Dataset> BuildDatasetAsync(
-        ParsedSdtmFile parsedFile,
+        SdtmXptImportResult parsedFile,
         int projectId,
         List<CodeList> codeLists)
     {
         var name = parsedFile.Name;
-        string queryName = name.StartsWith("SUPP")?"SUPPQUAL":name;
-        var datasetStd = await _datasetService.GetStandardSdtmDatasetByNameAsync(queryName);
+        string queryName = name.StartsWith("SUPP") ? "SUPPQUAL" : name;
+        var datasetStd = _sdtmImportStandardSnapshot?.Datasets.GetValueOrDefault(queryName);
         var dataset = new Dataset
         {
             Name = name,
@@ -250,7 +432,7 @@ public partial class FileViewModel : ViewModelBase
             Structure = datasetStd?.Structure,
             KeyVariables = datasetStd?.KeyVariables,
             Standard = datasetStd?.Standard,
-            HasNoData = parsedFile.HasRecordsAfterRead ? "No" : "Yes",
+            HasNoData = parsedFile.RecordCount > 0 ? "No" : "Yes",
             Repeating = datasetStd?.Repeating,
             ReferenceData = datasetStd?.ReferenceData,
             ProjectId = projectId,
@@ -258,7 +440,7 @@ public partial class FileViewModel : ViewModelBase
         };
 
         List<Variable> variables = [];
-        foreach (var parsedVariable in parsedFile.Variables)
+        foreach (var parsedVariable in parsedFile.Variables.Values.OrderBy(variable => variable.Order))
         {
             var variable = await BuildVariableAsync(name, parsedVariable, projectId);
             var codeList = await BuildCodeListAsync(name, parsedVariable, variable, projectId);
@@ -299,7 +481,7 @@ public partial class FileViewModel : ViewModelBase
 
     private async Task<Variable> BuildVariableAsync(
         string datasetName,
-        ParsedSdtmVariable parsedVariable,
+        SdtmXptVariable parsedVariable,
         int projectId)
     {
         var variableName = parsedVariable.Name;
@@ -332,7 +514,7 @@ public partial class FileViewModel : ViewModelBase
 
     private async Task<CodeList?> BuildCodeListAsync(
         string datasetName,
-        ParsedSdtmVariable parsedVariable,
+        SdtmXptVariable parsedVariable,
         Variable variable,
         int projectId)
     {
@@ -344,10 +526,7 @@ public partial class FileViewModel : ViewModelBase
         }
 
         var codeListRefName = codeListRef.CodeListRef;
-        var entries = parsedVariable.Entries
-            ?.Where(o => !string.IsNullOrWhiteSpace(o))
-            .Distinct()
-            .ToList();
+        var entries = parsedVariable.DistinctValues;
         var refName = codeListRefName?.Split(".").LastOrDefault();
         var codeListReference = await GetCachedCodeListReferenceAsync(codeListRefName);
         var codeList = new CodeList
@@ -383,16 +562,19 @@ public partial class FileViewModel : ViewModelBase
         return codeList;
     }
 
-    private async Task<List<Term>> BuildTermsAsync(
+    private Task<List<Term>> BuildTermsAsync(
         string? codeListRefName,
         IEnumerable<string?>? entries,
         int projectId)
     {
+        _codeListTermIndexCache.TryGetValue(codeListRefName ?? string.Empty, out var termIndex);
         List<Term> terms = [];
         var termOrder = 1;
         foreach (var dataEntry in entries ?? [])
         {
-            var codeListTerm = await GetCachedCodeListTermAsync(codeListRefName, dataEntry);
+            var codeListTerm = !string.IsNullOrWhiteSpace(dataEntry) && termIndex != null
+                ? termIndex.GetValueOrDefault(dataEntry)
+                : null;
             terms.Add(new Term
             {
                 Order = termOrder++,
@@ -404,7 +586,7 @@ public partial class FileViewModel : ViewModelBase
             });
         }
 
-        return terms;
+        return Task.FromResult(terms);
     }
 
     private async Task<(List<CodeList> FinalCodeLists, Dictionary<string, string?> CodeListDictionary)>
@@ -616,6 +798,12 @@ public partial class FileViewModel : ViewModelBase
         var key = $"{datasetName}|{variableName}";
         if (_standardVariableCache.TryGetValue(key, out var cached))
             return cached;
+        if (_sdtmImportStandardSnapshot != null)
+        {
+            cached = _sdtmImportStandardSnapshot.Variables.GetValueOrDefault(key);
+            _standardVariableCache[key] = cached;
+            return cached;
+        }
 
         var standardVariable = await _variableService.GetStandardVariableByDatasetAndVariableNameAsync(
             datasetName,
@@ -629,6 +817,12 @@ public partial class FileViewModel : ViewModelBase
     {
         if (_variableCodeListCache.TryGetValue(variableName, out var cached))
             return cached;
+        if (_sdtmImportStandardSnapshot != null)
+        {
+            cached = _sdtmImportStandardSnapshot.VariableCodeLists.GetValueOrDefault(variableName);
+            _variableCodeListCache[variableName] = cached;
+            return cached;
+        }
 
         var codeListRef = await _codeListService.GetCodeListRefByVariableAsync(variableName);
         _variableCodeListCache[variableName] = codeListRef;
@@ -641,6 +835,12 @@ public partial class FileViewModel : ViewModelBase
             return null;
         if (_codeListReferenceCache.TryGetValue(codeListOid, out var cached))
             return cached;
+        if (_sdtmImportStandardSnapshot != null)
+        {
+            cached = _sdtmImportStandardSnapshot.CodeListReferences.GetValueOrDefault(codeListOid);
+            _codeListReferenceCache[codeListOid] = cached;
+            return cached;
+        }
 
         var codeListReference = await _codeListService.GetCodeListReferenceByOidAsync(codeListOid);
         _codeListReferenceCache[codeListOid] = codeListReference;
@@ -653,6 +853,14 @@ public partial class FileViewModel : ViewModelBase
             return [];
         if (_codeListTermsCache.TryGetValue(codeListOid, out var cached))
             return cached;
+        if (_sdtmImportStandardSnapshot != null)
+        {
+            cached = _sdtmImportStandardSnapshot.CodeListTerms.GetValueOrDefault(codeListOid) ?? [];
+            _codeListTermsCache[codeListOid] = cached;
+            _codeListTermIndexCache[codeListOid] = _sdtmImportStandardSnapshot.CodeListTermIndex
+                .GetValueOrDefault(codeListOid) ?? new Dictionary<string, CodeListTerm>(StringComparer.Ordinal);
+            return cached;
+        }
 
         var codeListTerms = await _codeListService.GetCodeListTermsAsync(codeListOid);
         _codeListTermsCache[codeListOid] = codeListTerms;
@@ -679,6 +887,7 @@ public partial class FileViewModel : ViewModelBase
         _codeListReferenceCache.Clear();
         _codeListTermsCache.Clear();
         _codeListTermIndexCache.Clear();
+        _sdtmImportStandardSnapshot = null;
     }
 
     private List<AcrfFreeTextAnnotation> LoadAcrfFreeTextAnnotations(int projectId)
@@ -745,7 +954,9 @@ public partial class FileViewModel : ViewModelBase
             if (condition == null)
                 continue;
 
-            var pattern = BuildValueLevelConditionPattern(condition.Value.Field, condition.Value.Value);
+            var pattern = string.Equals(condition.Value.Field, "QNAM", StringComparison.OrdinalIgnoreCase)
+                ? BuildSupplementalQualifierAnnotationPattern(condition.Value.Value, valueLevel.Dataset)
+                : BuildValueLevelConditionPattern(condition.Value.Field, condition.Value.Value);
             valueLevel.Pages = FormatAnnotationPages(
                 annotations.Where(annotation => Regex.IsMatch(annotation.Content, pattern, RegexOptions.IgnoreCase)));
         }
@@ -775,6 +986,20 @@ public partial class FileViewModel : ViewModelBase
             @"\s+",
             Regex.Split(value.Trim(), @"\s+").Select(Regex.Escape));
         return $"(?<![\\p{{L}}\\p{{N}}_]){Regex.Escape(field)}\\s*=\\s*{valuePattern}(?![\\p{{L}}\\p{{N}}_])";
+    }
+
+    private static string BuildSupplementalQualifierAnnotationPattern(string qualifier, string? dataset)
+    {
+        var supplementalDataset = dataset?.Trim();
+        if (string.IsNullOrWhiteSpace(supplementalDataset))
+            return "(?!)";
+        if (!supplementalDataset.StartsWith("SUPP", StringComparison.OrdinalIgnoreCase))
+            supplementalDataset = "SUPP" + supplementalDataset;
+
+        var qualifierPattern = string.Join(
+            @"\s+",
+            Regex.Split(qualifier.Trim(), @"\s+").Select(Regex.Escape));
+        return $"(?<![\\p{{L}}\\p{{N}}_]){qualifierPattern}\\s+in\\s+{Regex.Escape(supplementalDataset)}(?![\\p{{L}}\\p{{N}}_])";
     }
 
     private static string? FormatAnnotationPages(IEnumerable<AcrfFreeTextAnnotation> annotations)
@@ -834,361 +1059,117 @@ public partial class FileViewModel : ViewModelBase
             }
         }
     }
-    private async Task<List<ValueLevel>> BuildSdtmValueLevelsAsync(
-        IReadOnlyCollection<ParsedSdtmFile> parsedFiles,
-        int projectId)
+    private async Task RollbackSdtmImportAsync(bool transactionActive)
     {
-        var datasetNames = parsedFiles.Select(o => o.Name).ToList();
+        if (!transactionActive)
+            return;
+
+        try
+        {
+            await _sqlSugar.Ado.RollbackTranAsync();
+        }
+        finally
+        {
+            await _lookupStore.RefreshAllAsync();
+        }
+    }
+
+    private async Task<List<ValueLevel>> BuildSdtmValueLevelsAsync(
+        IReadOnlyCollection<SdtmXptImportResult> parsedFiles,
+        int projectId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var datasetNames = parsedFiles.Select(file => file.Name).ToList();
         if (datasetNames.Count == 0)
             return [];
 
         var datasets = await _sqlSugar.Queryable<Dataset>()
-            .Where(o => o.ProjectId == projectId
-                        && o.CdiscDataType == CdiscDataType.Sdtm
-                        && datasetNames.Contains(o.Name))
-            .OrderByDescending(o => o.Id)
+            .Where(dataset => dataset.ProjectId == projectId
+                              && dataset.CdiscDataType == CdiscDataType.Sdtm
+                              && datasetNames.Contains(dataset.Name))
+            .OrderByDescending(dataset => dataset.Id)
             .ToListAsync();
         var datasetByName = datasets
-            .Where(o => !string.IsNullOrWhiteSpace(o.Name))
-            .GroupBy(o => o.Name!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(o => o.Key, o => o.First(), StringComparer.OrdinalIgnoreCase);
+            .Where(dataset => !string.IsNullOrWhiteSpace(dataset.Name))
+            .GroupBy(dataset => dataset.Name!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
         var variables = await _sqlSugar.Queryable<Variable>()
-            .Where(o => o.ProjectId == projectId && o.CdiscDataType == CdiscDataType.Sdtm)
-            .OrderByDescending(o => o.Id)
+            .Where(variable => variable.ProjectId == projectId && variable.CdiscDataType == CdiscDataType.Sdtm)
+            .OrderByDescending(variable => variable.Id)
             .ToListAsync();
         var variableByDatasetAndName = variables
-            .Where(o => !string.IsNullOrWhiteSpace(o.DatasetName) && !string.IsNullOrWhiteSpace(o.VariableName))
-            .GroupBy(o => $"{o.DatasetName}.{o.VariableName}", StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(o => o.Key, o => o.First(), StringComparer.OrdinalIgnoreCase);
+            .Where(variable => !string.IsNullOrWhiteSpace(variable.DatasetName)
+                               && !string.IsNullOrWhiteSpace(variable.VariableName))
+            .GroupBy(variable => $"{variable.DatasetName}.{variable.VariableName}", StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
         var codeLists = await _sqlSugar.Queryable<CodeList>()
-            .Where(o => o.ProjectId == projectId && o.CdiscDataType == CdiscDataType.Sdtm)
-            .OrderByDescending(o => o.Id)
+            .Where(codeList => codeList.ProjectId == projectId && codeList.CdiscDataType == CdiscDataType.Sdtm)
+            .OrderByDescending(codeList => codeList.Id)
             .ToListAsync();
         var codeListByUniqueId = codeLists
-            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-            .GroupBy(o => o.UniqueId!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(o => o.Key, o => o.First(), StringComparer.OrdinalIgnoreCase);
+            .Where(codeList => !string.IsNullOrWhiteSpace(codeList.UniqueId))
+            .GroupBy(codeList => codeList.UniqueId!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
         List<ValueLevel> valueLevels = [];
         foreach (var parsedFile in parsedFiles)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!datasetByName.TryGetValue(parsedFile.Name, out var dataset))
                 continue;
 
-            var variablesByName = parsedFile.Variables
-                .GroupBy(o => o.Name, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(o => o.Key, o => o.Last(), StringComparer.OrdinalIgnoreCase);
-            if (parsedFile.Name.StartsWith("SUPP", StringComparison.OrdinalIgnoreCase))
-            {
-                valueLevels.AddRange(BuildSuppValueLevels(
-                    parsedFile,
-                    dataset,
-                    variablesByName,
-                    variableByDatasetAndName,
-                    codeListByUniqueId,
-                    projectId));
-                continue;
-            }
-
-            if (parsedFile.Name.Equals("TS", StringComparison.OrdinalIgnoreCase))
-            {
-                valueLevels.AddRange(await BuildTsValueLevelsAsync(
-                    parsedFile,
-                    dataset,
-                    variablesByName,
-                    variableByDatasetAndName,
-                    codeListByUniqueId,
-                    codeLists,
-                    projectId));
-                continue;
-            }
-
-            var testCodeName = $"{parsedFile.Name}TESTCD";
-            if (!variablesByName.TryGetValue(testCodeName, out var testCodeVariable))
-                continue;
-
-            variablesByName.TryGetValue($"{parsedFile.Name}TEST", out var testVariable);
-            variablesByName.TryGetValue($"{parsedFile.Name}CAT", out var categoryVariable);
-            variablesByName.TryGetValue($"{parsedFile.Name}SCAT", out var subcategoryVariable);
-
-            var contexts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var recordCount = testCodeVariable.Entries?.Count ?? 0;
-            for (var index = 0; index < recordCount; index++)
-            {
-                var testCode = GetSdtmEntry(testCodeVariable, index);
-                if (string.IsNullOrWhiteSpace(testCode))
-                    continue;
-
-                var category = categoryVariable == null ? null : GetSdtmEntry(categoryVariable, index);
-                var subcategory = subcategoryVariable == null ? null : GetSdtmEntry(subcategoryVariable, index);
-                var whereClause = BuildSdtmValueLevelWhereClause(
-                    testCodeName,
-                    testCode,
-                    categoryVariable?.Name,
-                    category,
-                    subcategoryVariable?.Name,
-                    subcategory);
-                contexts.TryAdd(whereClause, testVariable == null ? testCode : GetSdtmEntry(testVariable, index) ?? testCode);
-            }
-
             var orderByVariable = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            foreach (var suffix in SdtmValueLevelVariableSuffixes)
+            foreach (var key in parsedFile.ValueLevelKeys)
             {
-                var variableName = $"{parsedFile.Name}{suffix}";
-                if (!variablesByName.TryGetValue(variableName, out _)
-                    || !variableByDatasetAndName.TryGetValue($"{parsedFile.Name}.{variableName}", out var variable))
-                {
-                    continue;
-                }
-
-                foreach (var context in contexts)
-                {
-                    var order = orderByVariable.GetValueOrDefault(variableName) + 1;
-                    orderByVariable[variableName] = order;
-                    codeListByUniqueId.TryGetValue(variable.CodeListUniqueId ?? string.Empty, out var codeList);
-                    valueLevels.Add(new ValueLevel
-                    {
-                        Order = order,
-                        Dataset = parsedFile.Name,
-                        DatasetId = dataset.Id,
-                        Variable = variableName,
-                        VariableId = variable.Id,
-                        WhereClause = context.Key,
-                        Label = context.Value,
-                        Type = variable.DataType,
-                        Length = IsDateTimeDataType(variable.DataType) ? null : variable.Length,
-                        Digits = variable.SignificantDigits,
-                        Format = IsDateTimeDataType(variable.DataType)
-                            ? null
-                            : NormalizeImportedFormat(variable.Format),
-                        Mandatory = "No",
-                        CodeListId = codeList?.Id ?? 0,
-                        CodeListUniqueId = codeList?.UniqueId,
-                        Origin = "Protocol",
-                        Source = "Sponsor",
-                        ProjectId = projectId,
-                        CdiscDataType = CdiscDataType.Sdtm
-                    });
-                }
-            }
-        }
-
-        return valueLevels;
-    }
-
-    private static List<ValueLevel> BuildSuppValueLevels(
-        ParsedSdtmFile parsedFile,
-        Dataset dataset,
-        IReadOnlyDictionary<string, ParsedSdtmVariable> parsedVariablesByName,
-        IReadOnlyDictionary<string, Variable> variablesByDatasetAndName,
-        IReadOnlyDictionary<string, CodeList> codeListsByUniqueId,
-        int projectId)
-    {
-        if (!parsedVariablesByName.TryGetValue("QNAM", out var qualifierNameVariable)
-            || !parsedVariablesByName.TryGetValue("QVAL", out var qualifierValueVariable)
-            || !variablesByDatasetAndName.TryGetValue($"{parsedFile.Name}.QVAL", out var valueVariable))
-        {
-            return [];
-        }
-
-        parsedVariablesByName.TryGetValue("QLABEL", out var qualifierLabelVariable);
-        codeListsByUniqueId.TryGetValue(valueVariable.CodeListUniqueId ?? string.Empty, out var codeList);
-
-        Dictionary<string, (string Label, List<string> Values)> qualifiers = new(StringComparer.OrdinalIgnoreCase);
-        var recordCount = qualifierNameVariable.Entries?.Count ?? 0;
-        for (var index = 0; index < recordCount; index++)
-        {
-            var qualifierName = GetSdtmEntry(qualifierNameVariable, index);
-            if (string.IsNullOrWhiteSpace(qualifierName))
-                continue;
-
-            var qualifierLabel = qualifierLabelVariable == null
-                ? qualifierName
-                : GetSdtmEntry(qualifierLabelVariable, index) ?? qualifierName;
-            var qualifierValue = GetSdtmEntry(qualifierValueVariable, index);
-            if (!qualifiers.TryGetValue(qualifierName, out var qualifier))
-                qualifier = (qualifierLabel, []);
-            if (!string.IsNullOrWhiteSpace(qualifierValue))
-                qualifier.Values.Add(qualifierValue);
-
-            qualifiers[qualifierName] = qualifier;
-        }
-
-        return qualifiers
-            .OrderBy(o => o.Key, StringComparer.OrdinalIgnoreCase)
-            .Select((qualifier, index) =>
-            {
-                var metadata = InferValueLevelMetadata(qualifier.Value.Values);
-                return new ValueLevel
-                {
-                    Order = index + 1,
-                    Dataset = parsedFile.Name,
-                    DatasetId = dataset.Id,
-                    Variable = "QVAL",
-                    VariableId = valueVariable.Id,
-                    WhereClause = $"QNAM EQ {qualifier.Key}",
-                    Label = qualifier.Value.Label,
-                    Type = metadata.Type,
-                    Length = metadata.Length,
-                    Digits = metadata.Digits,
-                    Format = NormalizeImportedFormat(metadata.Format),
-                    Mandatory = "No",
-                    CodeListId = codeList?.Id ?? 0,
-                    CodeListUniqueId = codeList?.UniqueId,
-                    Origin = "Collected",
-                    Source = "Investigator",
-                    ProjectId = projectId,
-                    CdiscDataType = CdiscDataType.Sdtm
-                };
-            })
-            .ToList();
-    }
-
-    private static ValueLevelMetadata InferValueLevelMetadata(IEnumerable<string> values)
-    {
-        var inferred = values.Select(InferValueMetadata).ToList();
-        if (inferred.Count == 0)
-            return new ValueLevelMetadata("text", null, null, null);
-
-        var type = inferred.Any(o => o.Type == "text")
-            ? "text"
-            : inferred.Any(o => o.Type == "datetime")
-                ? "datetime"
-                : inferred.Any(o => o.Type == "float")
-                    ? "float"
-                    : "integer";
-        var length = inferred.Where(o => o.Length.HasValue).Select(o => o.Length!.Value).DefaultIfEmpty().Max();
-        var digits = inferred.Where(o => o.Digits.HasValue).Select(o => o.Digits!.Value).DefaultIfEmpty().Max();
-        var formatWidth = inferred.Where(o => o.FormatWidth.HasValue).Select(o => o.FormatWidth!.Value).DefaultIfEmpty().Max();
-
-        return new ValueLevelMetadata(
-            type,
-            type == "datetime" ? null : length == 0 ? null : length,
-            digits == 0 ? null : digits,
-            type == "datetime" || formatWidth == 0 ? null : $"${formatWidth}");
-    }
-
-    private static InferredValueMetadata InferValueMetadata(string value)
-    {
-        var normalized = value.Trim();
-        if (Regex.IsMatch(normalized, "^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}(?::\\d{2})?)?$"))
-            return new InferredValueMetadata("datetime", null, null, normalized.Length);
-        if (Regex.IsMatch(normalized, "^-?\\d+$"))
-        {
-            var length = normalized.TrimStart('-').Length;
-            return new InferredValueMetadata("integer", length, null, length);
-        }
-
-        if (Regex.IsMatch(normalized, "^-?\\d+\\.\\d+$"))
-        {
-            var unsignedValue = normalized.TrimStart('-');
-            var decimalPart = unsignedValue[(unsignedValue.IndexOf('.') + 1)..];
-            var length = unsignedValue.Length;
-            var digits = decimalPart.TrimEnd('0').Length;
-            return new InferredValueMetadata("float", length, digits == 0 ? decimalPart.Length : digits, length);
-        }
-
-        return new InferredValueMetadata("text", normalized.Length, null, normalized.Length);
-    }
-
-    private sealed record ValueLevelMetadata(string Type, int? Length, int? Digits, string? Format);
-
-    private sealed record InferredValueMetadata(string Type, int? Length, int? Digits, int? FormatWidth);
-
-    private async Task<List<ValueLevel>> BuildTsValueLevelsAsync(
-        ParsedSdtmFile parsedFile,
-        Dataset dataset,
-        IReadOnlyDictionary<string, ParsedSdtmVariable> parsedVariablesByName,
-        IReadOnlyDictionary<string, Variable> variablesByDatasetAndName,
-        IReadOnlyDictionary<string, CodeList> codeListsByUniqueId,
-        IReadOnlyCollection<CodeList> codeLists,
-        int projectId)
-    {
-        if (!parsedVariablesByName.TryGetValue("TSPARMCD", out var parameterCodeVariable))
-            return [];
-
-        parsedVariablesByName.TryGetValue("TSPARM", out var parameterVariable);
-        parsedVariablesByName.TryGetValue("TSVCDREF", out var vocabularyReferenceVariable);
-        var valueVariables = parsedVariablesByName.Values
-            .Where(o => IsTsValueVariable(o.Name))
-            .OrderBy(o => GetTsValueVariableOrder(o.Name))
-            .ToList();
-        if (valueVariables.Count == 0)
-            return [];
-
-        List<ValueLevel> valueLevels = [];
-        HashSet<string> created = new(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, int> orderByVariable = new(StringComparer.OrdinalIgnoreCase);
-        var recordCount = parameterCodeVariable.Entries?.Count ?? 0;
-        for (var index = 0; index < recordCount; index++)
-        {
-            var parameterCode = GetSdtmEntry(parameterCodeVariable, index);
-            if (string.IsNullOrWhiteSpace(parameterCode))
-                continue;
-
-            var label = parameterVariable == null
-                ? parameterCode
-                : GetSdtmEntry(parameterVariable, index) ?? parameterCode;
-            var vocabularyReference = vocabularyReferenceVariable == null
-                ? null
-                : GetSdtmEntry(vocabularyReferenceVariable, index);
-
-            foreach (var parsedValueVariable in valueVariables)
-            {
-                if (string.IsNullOrWhiteSpace(GetSdtmEntry(parsedValueVariable, index))
-                    || !variablesByDatasetAndName.TryGetValue($"TS.{parsedValueVariable.Name}", out var variable))
-                {
-                    continue;
-                }
-
-                var key = $"{parsedValueVariable.Name}|{parameterCode}";
-                if (!created.Add(key))
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!variableByDatasetAndName.TryGetValue($"{parsedFile.Name}.{key.VariableName}", out var variable))
                     continue;
 
-                CodeList? codeList = null;
-                if (parsedValueVariable.Name.Equals("TSVAL", StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(vocabularyReference, "CDISC CT", StringComparison.OrdinalIgnoreCase))
+                codeListByUniqueId.TryGetValue(variable.CodeListUniqueId ?? string.Empty, out var codeList);
+                if (parsedFile.Name.Equals("TS", StringComparison.OrdinalIgnoreCase)
+                    && key.VariableName.Equals("TSVAL", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(key.VocabularyReference, "CDISC CT", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(key.SelectorValue))
                 {
-                    var codeListRef = await GetCachedCodeListRefAsync($"TS.TSVAL.TSPARMCD.EQ.{parameterCode}");
+                    var codeListRef = await GetCachedCodeListRefAsync(
+                        $"TS.TSVAL.TSPARMCD.EQ.{key.SelectorValue}");
                     if (codeListRef != null)
                     {
-                        codeListsByUniqueId.TryGetValue(codeListRef.CodeListRef ?? string.Empty, out codeList);
-                        codeList ??= codeLists.FirstOrDefault(o => o.Code == codeListRef.CodeListCode);
+                        codeListByUniqueId.TryGetValue(codeListRef.CodeListRef ?? string.Empty, out codeList);
+                        codeList ??= codeLists.FirstOrDefault(item => item.Code == codeListRef.CodeListCode);
                     }
                 }
 
-                var valuesForParameter = Enumerable.Range(0, recordCount)
-                    .Where(recordIndex => string.Equals(
-                        GetSdtmEntry(parameterCodeVariable, recordIndex),
-                        parameterCode,
-                        StringComparison.OrdinalIgnoreCase))
-                    .Select(recordIndex => GetSdtmEntry(parsedValueVariable, recordIndex))
-                    .Where(value => !string.IsNullOrWhiteSpace(value))
-                    .Select(value => value!);
-                var metadata = InferValueLevelMetadata(valuesForParameter);
-
-                var order = orderByVariable.GetValueOrDefault(parsedValueVariable.Name) + 1;
-                orderByVariable[parsedValueVariable.Name] = order;
+                var hasStreamedMetadata = !string.IsNullOrWhiteSpace(key.DataType);
+                var dataType = hasStreamedMetadata ? key.DataType : variable.DataType;
+                var isSupplemental = parsedFile.Name.StartsWith("SUPP", StringComparison.OrdinalIgnoreCase);
+                var order = orderByVariable.GetValueOrDefault(key.VariableName) + 1;
+                orderByVariable[key.VariableName] = order;
                 valueLevels.Add(new ValueLevel
                 {
                     Order = order,
-                    Dataset = "TS",
+                    Dataset = parsedFile.Name,
                     DatasetId = dataset.Id,
-                    Variable = parsedValueVariable.Name,
+                    Variable = key.VariableName,
                     VariableId = variable.Id,
-                    WhereClause = $"TSPARMCD EQ {parameterCode}",
-                    Label = label,
-                    Type = metadata.Type,
-                    Length = metadata.Length,
-                    Digits = metadata.Digits,
-                    Format = NormalizeImportedFormat(metadata.Format),
+                    WhereClause = key.WhereClause,
+                    Label = key.Label,
+                    Type = dataType,
+                    Length = IsDateTimeDataType(dataType)
+                        ? null
+                        : hasStreamedMetadata ? key.Length : variable.Length,
+                    Digits = hasStreamedMetadata ? key.SignificantDigits : variable.SignificantDigits,
+                    Format = IsDateTimeDataType(dataType)
+                        ? null
+                        : NormalizeImportedFormat(hasStreamedMetadata ? key.Format : variable.Format),
                     Mandatory = "No",
                     CodeListId = codeList?.Id ?? 0,
                     CodeListUniqueId = codeList?.UniqueId,
-                    Origin = "Protocol",
-                    Source = "Sponsor",
+                    Origin = isSupplemental ? "Collected" : "Protocol",
+                    Source = isSupplemental ? "Investigator" : "Sponsor",
                     ProjectId = projectId,
                     CdiscDataType = CdiscDataType.Sdtm
                 });
@@ -1198,131 +1179,12 @@ public partial class FileViewModel : ViewModelBase
         return valueLevels;
     }
 
-    private static bool IsTsValueVariable(string variableName)
-    {
-        if (!variableName.StartsWith("TSVAL", StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        return variableName.Length == 5 || variableName[5..].All(char.IsDigit);
-    }
-
-    private static int GetTsValueVariableOrder(string variableName)
-    {
-        return variableName.Length == 5 || !int.TryParse(variableName[5..], out var order) ? 0 : order;
-    }
-
-    private static readonly string[] SdtmValueLevelVariableSuffixes =
-        ["ORRES", "ORRESU", "STRESN", "STRESC", "STRESU"];
-
-    private static string? GetSdtmEntry(ParsedSdtmVariable variable, int index)
-    {
-        return variable.Entries is { Count: > 0 } && index < variable.Entries.Count
-            ? variable.Entries[index]?.Trim()
-            : null;
-    }
-
-    private static string BuildSdtmValueLevelWhereClause(
-        string testCodeName,
-        string testCode,
-        string? categoryName,
-        string? category,
-        string? subcategoryName,
-        string? subcategory)
-    {
-        List<string> parts = [];
-        if (!string.IsNullOrWhiteSpace(categoryName) && !string.IsNullOrWhiteSpace(category))
-            parts.Add($"{categoryName} EQ {category}");
-        if (!string.IsNullOrWhiteSpace(subcategoryName) && !string.IsNullOrWhiteSpace(subcategory))
-            parts.Add($"{subcategoryName} EQ {subcategory}");
-        parts.Add($"{testCodeName} EQ {testCode}");
-        return string.Join(" and ", parts);
-    }
-
-    private ParsedSdtmFile? ParseStandardSdtmFile(ProjectFile file)
-    {
-        var storedFile = _liteDatabase.FileStorage.FindById(file.StorageId.ToString());
-        if (storedFile == null)
-            return null;
-
-        using var memoryStream = new MemoryStream();
-        storedFile.CopyTo(memoryStream);
-        memoryStream.Position = 0;
-
-        var validationOptions = ValidationOptions.CreateBuilder().Build();
-        var factory = new DataEntryFactory(validationOptions);
-        var name = Path.GetFileNameWithoutExtension(file.FileName).ToUpper();
-        var options = SourceOptions.builder()
-            .WithName(name)
-            .WithMemoryStream(memoryStream)
-            .WithType(SourceOptions.StandardTypes.SasTransport)
-            .Build();
-
-        using var dataSource = new SasTransportDataSource(options, factory);
-        var variableNames = dataSource.GetVariables().ToList();
-        var allRecords = new List<DataRecord>();
-
-        while (dataSource.HasRecords())
-        {
-            try
-            {
-                var records = dataSource.GetRecords();
-                if (records.Count == 0)
-                    break;
-
-                allRecords.AddRange(records);
-            }
-            catch (Exception)
-            {
-                throw;
-            }
-        }
-
-        var variables = new List<ParsedSdtmVariable>(variableNames.Count);
-        foreach (var variableName in variableNames)
-        {
-            var dataEntries = allRecords.Select(o => o.GetValue(variableName)).ToList();
-            var dataType = allRecords.InferDataType(variableName);
-            var length = Convert.ToInt32(dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Length));
-            variables.Add(new ParsedSdtmVariable(
-                variableName,
-                (string?)dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Label),
-                (string?)dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Format),
-                Convert.ToInt32(dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Order) ?? 0),
-                dataType,
-                dataType == "float" ? allRecords.GetDecimalPlaces(variableName) : null,
-                length,
-                dataEntries.Any(o => o.HasValue),
-                dataEntries.Select(o => o.ToString()).ToList()));
-        }
-
-        return new ParsedSdtmFile(
-            name,
-            dataSource.GetDetails().GetString(SourceDetails.Property.DatasetLabel),
-            allRecords.Count > 0,
-            variables);
-    }
-
-    private sealed record ParsedSdtmFile(
-        string Name,
-        string? Label,
-        bool HasRecordsAfterRead,
-        IReadOnlyList<ParsedSdtmVariable> Variables);
-
-    private sealed record ParsedSdtmVariable(
-        string Name,
-        string? Label,
-        string? Format,
-        int Order,
-        string? DataType,
-        int? SignificantDigits,
-        int? Length,
-        bool HasValue,
-        IReadOnlyList<string?>? Entries);
-
     [RelayCommand]
     private async Task DeleteProjectData()
     {
        await  _datasetService.DeleteDatasetsByProjectIdAsync(CurrentProject?.Id??0);
+       WeakReferenceMessenger.Default.Send(
+           new DefineDataChangedMessage(DefineDataChangeReason.DataRebuilt));
        _messageService.Success($"Delete {CurrentProject?.ProjectCode} dataset(s) successfully");
     }
 

@@ -54,7 +54,7 @@
                             <atom:MenuItem
                                 Command="{Binding #Root.((vm:DictionariesViewModel)DataContext).DeleteCommand}"
                                 CommandParameter="{Binding}"
-                                Header="Delete"
+                                Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
                                 Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                         </atom:ContextMenu>
                     </Setter>
@@ -162,7 +162,10 @@
                 LeftFrozenColumnCount="1"
                 Margin="8,4"
                 RowHeight="32"
-                SelectionMode="Extended">
+                ScrollIntoViewItem="{Binding ScrollTarget}"
+                SelectScrollIntoViewItem="True"
+                SelectionMode="Extended"
+                SelectionUnit="Cell">
                 <customGrid:DataGrid.Styles>
                     <Style Selector="customGrid|DataGridRow">
                         <Setter Property="ContextMenu">
@@ -175,12 +178,12 @@
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:DictionariesViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
-                                    Header="Delete"
+                                    Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:DictionariesViewModel)DataContext).DeleteSelectedCommand}"
                                     CommandParameter="{Binding #DictionariesGrid.SelectedItems}"
-                                    Header="Delete Selected"
+                                    Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
                         </Setter>

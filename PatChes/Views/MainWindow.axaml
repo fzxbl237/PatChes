@@ -70,7 +70,7 @@
                                     Width="42">
                                     <Image
                                         RenderOptions.BitmapInterpolationMode="HighQuality"
-                                        Source="avares://PatChes/Assets/paches_square.png"
+                                        Source="avares://PatChes/Assets/patches_logo_alp.png"
                                         Stretch="Uniform" />
                                 </Border>
 
@@ -90,6 +90,27 @@
                                 </StackPanel>
                             </StackPanel>
                         </atom:NavMenu.Header>
+                        <atom:NavMenu.Footer>
+                            <Border BorderBrush="LightGray" BorderThickness="0,0.5,0,0">
+                                <Grid ColumnDefinitions="50,*" Margin="8,0">
+                                    <atom:HyperLinkButton
+                                        Height="40"
+                                        Icon="{antd-icons:AntDesignIconProvider Kind=GithubOutlined}"
+                                        IconHeight="22"
+                                        IconWidth="22"
+                                        NavigateUri="https://github.com/fzxbl237/PatChes/issues"
+                                        Width="40" />
+                                    <atom:Tag
+                                        Grid.Column="1"
+                                        HorizontalAlignment="Left"
+                                        IsVisible="{Binding !IsNavigationCollapsed}"
+                                        TagColor="green"
+                                        Text="{Binding DisplayVersion}"
+                                        VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+
+                        </atom:NavMenu.Footer>
                     </atom:NavMenu>
                 </atom:ThemeConfigProvider>
             </Border>
@@ -138,6 +159,7 @@
                             ItemsSource="{Binding Projects}"
                             MinWidth="220"
                             SelectedItem="{Binding CurrentProject}"
+                            SelectionChanged="ProjectComboBoxOnSelectionChanged"
                             VerticalAlignment="Center" />
                     </StackPanel>
                 </DockPanel>

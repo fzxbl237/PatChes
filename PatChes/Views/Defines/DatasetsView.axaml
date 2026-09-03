@@ -31,17 +31,20 @@
         <Grid RowDefinitions="*,50">
 
             <controls:DataGrid
-                x:Name="DatasetsGrid"
                 Background="White"
                 BorderBrush="#D0D0D0"
                 BorderThickness="1"
                 ColumnHeaderHeight="34"
                 Grid.Row="0"
                 ItemsSource="{Binding Datasets}"
-                LeftFrozenColumnCount="2"
+                LeftFrozenColumnCount="3"
                 Margin="8,4"
                 RowHeight="32"
-                SelectionMode="Extended">
+                ScrollIntoViewItem="{Binding ScrollTarget}"
+                SelectScrollIntoViewItem="True"
+                SelectionMode="Extended"
+                SelectionUnit="Cell"
+                x:Name="DatasetsGrid">
                 <controls:DataGrid.Styles>
                     <Style Selector="controls|DataGridRow">
                         <Setter Property="ContextMenu">
@@ -55,11 +58,12 @@
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
-                                    Header="Delete"
+                                    Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).DeleteSelectedCommand}"
                                     CommandParameter="{Binding #DatasetsGrid.SelectedItems}"
+                                    Foreground="{atom:SharedTokenResource ColorError}"
                                     Header="Delete Selected"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>

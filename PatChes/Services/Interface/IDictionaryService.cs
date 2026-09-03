@@ -8,9 +8,9 @@ namespace PatChes.Services.Interface;
 public interface IDictionaryService
 {
     Task<List<Dictionary>> GetAllDictionariesAsync();
-    Task<List<Dictionary>> GetAllDictionariesWithoutErorrAsync();
+    Task<List<Dictionary>> GetAllDictionariesWithoutErrorAsync();
     Task<List<DictionaryDto>> GetAllDictionaryDtosAsync();
-    Task<List<DictionaryDto>> GetAllDictionaryDtosWithoutErorrAsync();
+    Task<List<DictionaryDto>> GetAllDictionaryDtosWithoutErrorAsync();
     Task<List<string?>> GetDictionaryVersionsByDictionaryNameAsync(string dictionaryName);
     Task<List<string>> GetAllDictionaryNamesAsync();
     Task<bool> DictionaryExistsAsync(string dictionaryUniqueId);

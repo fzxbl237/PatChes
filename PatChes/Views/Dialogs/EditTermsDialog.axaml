@@ -9,11 +9,11 @@
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
     xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
-    xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dto="using:PatChes.Models.Dto"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid
@@ -65,7 +65,8 @@
                     Command="{Binding AddTermCommand}"
                     Content="新增"
                     Grid.Column="2"
-                    Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />            </Grid>
+                    Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />
+            </Grid>
             <customGrid:DataGrid
                 Background="White"
                 BorderBrush="#D0D0D0"
@@ -79,7 +80,10 @@
                 ItemsSource="{Binding Terms}"
                 LeftFrozenColumnCount="1"
                 RowBackground="Transparent"
-                RowHeight="40">
+                RowHeight="40"
+                SelectionMode="Extended"
+                SelectionUnit="Cell"
+                x:Name="DataGrid">
                 <customGrid:DataGrid.RowDragFeedbackTemplate>
                     <DataTemplate x:DataType="dto:TermDto">
                         <Border
@@ -121,18 +125,25 @@
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:EditTermsViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
+                                    Foreground="{atom:SharedTokenResource ColorError}"
                                     Header="Delete"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:EditTermsViewModel)DataContext).DeleteSelectedCommand}"
-                                    Header="批量删除"
+                                    CommandParameter="{Binding #DataGrid.SelectedItems}"
+                                    Foreground="{atom:SharedTokenResource ColorError}"
+                                    Header="Delete Selected"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
                         </Setter>
                     </Style>
                 </customGrid:DataGrid.Styles>
                 <customGrid:DataGrid.Columns>
-                    <customGrid:DataGridCheckBoxColumn Binding="{Binding IsSelected}" Header="" IsReadOnly="False" Width="40" />
+                    <customGrid:DataGridCheckBoxColumn
+                        Binding="{Binding IsSelected}"
+                        Header=""
+                        IsReadOnly="False"
+                        Width="40" />
                     <customGrid:DataGridNumericUpDownColumn
                         Binding="{Binding Order, UpdateSourceTrigger=LostFocus}"
                         Header="Order"

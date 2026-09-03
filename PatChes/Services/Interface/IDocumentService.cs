@@ -9,8 +9,8 @@ namespace PatChes.Services.Interface;
 public interface IDocumentService
 {
     Task<List<DocumentDto>> GetAllDocumentDtosAsync();
-    Task<List<DocumentDto>> GetAllDocumentDtosWithoutErorrAsync();
-    Task<List<Document>> GetAllDocumentsWithoutErorrAsync();
+    Task<List<DocumentDto>> GetAllDocumentDtosWithoutErrorAsync();
+    Task<List<Document>> GetAllDocumentsWithoutErrorAsync();
 
     Task<List<Document>> GetAllDocumentsAsync();
 

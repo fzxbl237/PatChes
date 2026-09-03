@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using System.Diagnostics;
 using System.Globalization;
 
 namespace PatChes.Controls.DataGrid.Searching;

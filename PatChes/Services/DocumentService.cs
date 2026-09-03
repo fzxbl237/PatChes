@@ -30,7 +30,7 @@ public class DocumentService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
             .ToListAsync();
     }
 
-    public async Task<List<DocumentDto>> GetAllDocumentDtosWithoutErorrAsync()
+    public async Task<List<DocumentDto>> GetAllDocumentDtosWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<Document>()
@@ -39,7 +39,7 @@ public class DocumentService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
             .ToListAsync();
     }
 
-    public async Task<List<Document>> GetAllDocumentsWithoutErorrAsync()
+    public async Task<List<Document>> GetAllDocumentsWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<Document>()

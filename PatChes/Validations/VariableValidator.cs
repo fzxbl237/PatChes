@@ -1,9 +1,11 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using PatChes.Models;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
+using PatChes.Models.Settings;
 using FluentValidation;
 using FluentValidation.Results;
 
@@ -11,6 +13,16 @@ namespace PatChes.Validations;
 
 public class VariableValidator : AbstractValidator<VariableDto>
 {
+    public const string TemplateVariableDefinitionsContextKey = "TemplateVariableDefinitions";
+
+    private static readonly HashSet<string> AllowedTemplateVariableCores = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Required",
+        "Expected",
+        "Permissible",
+        "Model Permissible"
+    };
+
     public VariableValidator()
     {
         RuleFor(x => x.DatasetName)
@@ -21,12 +33,81 @@ public class VariableValidator : AbstractValidator<VariableDto>
         RuleFor(x => x.VariableName)
             .NotEmpty()
             .WithSeverity(Severity.Error)
-            .WithMessage("Variable name cannot be empty");
+            .WithMessage("Variable name cannot be empty")
+            .DependentRules(() =>
+            {
+                RuleFor(x => x.VariableName).Custom((_, context) =>
+                {
+                    if (!TryGetTemplateDefinition(context, context.InstanceToValidate, out var definition, out var datasetName, out var variableName))
+                    {
+                        if (HasTemplateVariableDefinitions(context) &&
+                            !string.IsNullOrWhiteSpace(datasetName) &&
+                            !string.IsNullOrWhiteSpace(variableName))
+                        {
+                            context.AddFailure(
+                                new ValidationFailure(
+                                    nameof(VariableDto.VariableName),
+                                    $"Variable '{datasetName}.{variableName}' is not defined in standard variables.")
+                                {
+                                    Severity = Severity.Error
+                                });
+                        }
+
+                        return;
+                    }
+
+                    var unsupportedCore = definition.Cores.FirstOrDefault(core => !AllowedTemplateVariableCores.Contains(core));
+                    if (unsupportedCore != null)
+                    {
+                        context.AddFailure(
+                            new ValidationFailure(
+                                nameof(VariableDto.VariableName),
+                                $"Variable '{datasetName}.{variableName}' is a '{DisplayCore(unsupportedCore)}' core variable and cannot be used here.")
+                            {
+                                Severity = Severity.Error
+                            });
+                        return;
+                    }
+
+                    if (definition.Cores.Any(core =>
+                            string.Equals(core, "Model Permissible", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        context.AddFailure(
+                            new ValidationFailure(
+                                nameof(VariableDto.VariableName),
+                                $"Variable '{datasetName}.{variableName}' is a Model Permissible variable.")
+                            {
+                                Severity = Severity.Warning
+                            });
+                    }
+                });
+            });
 
         RuleFor(x => x.Label)
             .NotEmpty()
             .WithSeverity(Severity.Error)
-            .WithMessage("Variable label cannot be empty");
+            .WithMessage("Variable label cannot be empty")
+            .DependentRules(() =>
+            {
+                RuleFor(x => x.Label).Custom((label, context) =>
+                {
+                    if (!TryGetTemplateDefinition(context, context.InstanceToValidate, out var definition, out var datasetName, out var variableName))
+                        return;
+
+                    var variableLabel = string.IsNullOrWhiteSpace(label) ? string.Empty : label.Trim();
+                    var templateLabel = string.IsNullOrWhiteSpace(definition.Label) ? string.Empty : definition.Label.Trim();
+                    if (!string.Equals(variableLabel, templateLabel, StringComparison.Ordinal))
+                    {
+                        context.AddFailure(
+                            new ValidationFailure(
+                                nameof(VariableDto.Label),
+                                $"Variable '{datasetName}.{variableName}' label does not match standard variable label '{(templateLabel.Length == 0 ? "(empty)" : templateLabel)}'.")
+                            {
+                                Severity = Severity.Error
+                            });
+                    }
+                });
+            });
 
         RuleFor(x => x.DataType)
             .NotEmpty()
@@ -69,8 +150,14 @@ public class VariableValidator : AbstractValidator<VariableDto>
             .WithMessage("Method is not be defined or has error");
 
         RuleFor(x => x.CommentUniqueId)
+            .NotEmpty()
+            .When(x => string.Equals(x.HasNoData?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase))
+            .WithSeverity(Severity.Error)
+            .WithMessage("Comment is required when HasNoData is Yes");
+
+        RuleFor(x => x.CommentUniqueId)
             .Empty()
-            .When(x => x.Comment?.UniqueId != x.CommentUniqueId)
+            .When(x => !string.IsNullOrWhiteSpace(x.CommentUniqueId) && x.Comment?.UniqueId != x.CommentUniqueId)
             .WithSeverity(Severity.Error)
             .WithMessage("Comment is not be defined or has error");
 
@@ -181,4 +268,38 @@ public class VariableValidator : AbstractValidator<VariableDto>
             .WithMessage("Length must be between 1 and 200");
         
     }
+
+    private static bool TryGetTemplateDefinition(
+        ValidationContext<VariableDto> context,
+        VariableDto variableDto,
+        out TemplateVariableDefinition definition,
+        out string datasetName,
+        out string variableName)
+    {
+        definition = null!;
+        datasetName = variableDto.DatasetName?.Trim() ?? string.Empty;
+        variableName = variableDto.VariableName?.Trim() ?? string.Empty;
+        if (!HasTemplateVariableDefinitions(context) ||
+            string.IsNullOrWhiteSpace(datasetName) ||
+            string.IsNullOrWhiteSpace(variableName) ||
+            context.RootContextData[TemplateVariableDefinitionsContextKey] is not
+                IReadOnlyDictionary<TemplateVariableKey, TemplateVariableDefinition> definitions)
+        {
+            return false;
+        }
+
+        var key = new TemplateVariableKey(ResolveStandardDatasetName(datasetName), variableName.ToUpperInvariant());
+        return definitions.TryGetValue(key, out definition);
+    }
+
+    private static bool HasTemplateVariableDefinitions(ValidationContext<VariableDto> context) =>
+        context.RootContextData.TryGetValue(TemplateVariableDefinitionsContextKey, out var value) &&
+        value is IReadOnlyDictionary<TemplateVariableKey, TemplateVariableDefinition>;
+
+    private static string ResolveStandardDatasetName(string datasetName) =>
+        datasetName.StartsWith("SUPP", StringComparison.OrdinalIgnoreCase)
+            ? "SUPPQUAL"
+            : datasetName.ToUpperInvariant();
+
+    private static string DisplayCore(string core) => string.IsNullOrWhiteSpace(core) ? "(empty)" : core;
 }

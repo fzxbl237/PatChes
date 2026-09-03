@@ -13,7 +13,7 @@ using SqlSugar;
 
 namespace PatChes.Services;
 
-public class CodeListService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueService issueService,ICurrentProjectService currentProjectService, ILookupStore lookupStore) : ICodeListService
+public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueService issueService,ICurrentProjectService currentProjectService, ILookupStore lookupStore) : ICodeListService
 {
 
     private (int ProjectId, CdiscDataType DataType) GetCurrentProjectContext()
@@ -39,7 +39,7 @@ public class CodeListService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueSer
         await issueService.RestoreIssuesAsync(list.Cast<BaseDto>(), nameof(CodeListDto), dto => dto.Id);
         return list;
     }
-    public async Task<List<CodeListDto>> GetAllCodeListDtosWithoutErorrAsync()
+    public async Task<List<CodeListDto>> GetAllCodeListDtosWithoutErrorAsync()
     {
         var (currentProjectId, currentDataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<CodeList>()
@@ -53,7 +53,7 @@ public class CodeListService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueSer
             }, true)
             .ToListAsync();
     }
-    public async Task<List<CodeList>> GetAllCodeListsWithoutErorrAsync()
+    public async Task<List<CodeList>> GetAllCodeListsWithoutErrorAsync()
     {
         var (currentProjectId, currentDataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<CodeList>()
@@ -70,14 +70,6 @@ public class CodeListService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueSer
             .Where(x => x.ProjectId == currentProjectId && x.CdiscDataType==currentDataType).ToListAsync();
         return list;
     }
-
-    public async Task<CodeListStd> GetCodeListStdAsync(string version, string codeListCode)
-    {
-        return await sqlSugar.Queryable<CodeListStd>()
-            .Where(o => o.Terminology == version && o.Code == codeListCode)
-            .FirstAsync();
-    }
-
 
     public async Task<Dictionary<string, string>> ConfirmCodeListReferenceAsync(CodeListDto codeList)
     {
@@ -137,24 +129,25 @@ public class CodeListService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueSer
             term.CdiscDataType = codeList.CdiscDataType;
         }
 
-        await sqlSugar.Ado.BeginTranAsync();
+        var projectDb = sqlSugar.GetConnectionScope("project");
+        await projectDb.Ado.BeginTranAsync();
         try
         {
-            var result = await sqlSugar.Updateable(codeList).ExecuteCommandAsync();
-            await sqlSugar.Deleteable<Term>()
+            var result = await projectDb.Updateable(codeList).ExecuteCommandAsync();
+            await projectDb.Deleteable<Term>()
                 .Where(o => o.ProjectId == codeList.ProjectId
                             && o.CdiscDataType == codeList.CdiscDataType
                             && o.CodeListId == codeList.Id)
                 .ExecuteCommandAsync();
             if (terms.Count > 0)
-                await sqlSugar.Insertable(terms).ExecuteCommandAsync();
-            await sqlSugar.Ado.CommitTranAsync();
+                await projectDb.Insertable(terms).ExecuteCommandAsync();
+            await projectDb.Ado.CommitTranAsync();
             await lookupStore.RefreshAsync(LookupKind.CodeList);
             return result;
         }
         catch
         {
-            await sqlSugar.Ado.RollbackTranAsync();
+            await projectDb.Ado.RollbackTranAsync();
             throw;
         }
     }
@@ -219,11 +212,12 @@ public class CodeListService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueSer
             .ToList();
         var deletedCodeListIds = sourceIds.Where(o => o != retainedCodeList.Id).ToList();
 
-        await sqlSugar.Ado.BeginTranAsync();
+        var projectDb = sqlSugar.GetConnectionScope("project");
+        await projectDb.Ado.BeginTranAsync();
         try
         {
-            await sqlSugar.Updateable(retainedCodeList).ExecuteCommandAsync();
-            await sqlSugar.Updateable<Variable>()
+            await projectDb.Updateable(retainedCodeList).ExecuteCommandAsync();
+            await projectDb.Updateable<Variable>()
                 .SetColumns(o => new Variable
                 {
                     CodeListId = retainedCodeList.Id,
@@ -233,48 +227,35 @@ public class CodeListService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueSer
                             && o.ProjectId == projectId
                             && o.CdiscDataType == dataType)
                 .ExecuteCommandAsync();
-            await sqlSugar.Updateable<ValueLevel>()
+            await projectDb.Updateable<ValueLevel>()
                 .SetColumns(o => new ValueLevel { CodeListId = retainedCodeList.Id })
                 .Where(o => sourceIds.Contains(o.CodeListId)
                             && o.ProjectId == projectId
                             && o.CdiscDataType == dataType)
                 .ExecuteCommandAsync();
-            await sqlSugar.Deleteable<Term>()
+            await projectDb.Deleteable<Term>()
                 .Where(o => sourceIds.Contains(o.CodeListId)
                             && o.ProjectId == projectId
                             && o.CdiscDataType == dataType)
                 .ExecuteCommandAsync();
             if (terms.Count > 0)
-                await sqlSugar.Insertable(terms).ExecuteCommandAsync();
+                await projectDb.Insertable(terms).ExecuteCommandAsync();
             if (deletedCodeListIds.Count > 0)
-                await sqlSugar.Deleteable<CodeList>()
+                await projectDb.Deleteable<CodeList>()
                     .Where(o => deletedCodeListIds.Contains(o.Id)
                                 && o.ProjectId == projectId
                                 && o.CdiscDataType == dataType)
                     .ExecuteCommandAsync();
 
-            await sqlSugar.Ado.CommitTranAsync();
+            await projectDb.Ado.CommitTranAsync();
         }
         catch
         {
-            await sqlSugar.Ado.RollbackTranAsync();
+            await projectDb.Ado.RollbackTranAsync();
             throw;
         }
 
         await lookupStore.RefreshAsync(LookupKind.CodeList);
-    }
-
-    public async Task<List<string?>> GetTerminologiesAsync()
-    {
-        //TODO need distinguish sdtm and adam?;
-        var list = await sqlSugar
-            .Queryable<CodeListStd>()
-            .OrderByDescending(o=>o.Terminology)
-            .Select(o=>o.Terminology)
-            .Distinct()
-            .ToListAsync();
-        list.Insert(0,string.Empty);
-        return list;
     }
 
     public async Task<int> SaveCodeListsAsync(List<CodeListDto> codeLists)

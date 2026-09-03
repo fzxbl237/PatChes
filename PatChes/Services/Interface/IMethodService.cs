@@ -8,8 +8,8 @@ namespace PatChes.Services.Interface;
 public interface IMethodService
 {
     Task<List<MethodDto>> GetAllMethodDtosAsync();
-    Task<List<MethodDto>> GetAllMethodDtosWithoutErorrAsync();
-    Task<List<Method>> GetAllMethodsWithoutErorrAsync();
+    Task<List<MethodDto>> GetAllMethodDtosWithoutErrorAsync();
+    Task<List<Method>> GetAllMethodsWithoutErrorAsync();
     Task<Dictionary<string, string>> ConfirmMethodReferenceAsync(MethodDto methodDto);
     Task<int> DeleteMethodAsync(MethodDto methodDto, bool clearReferences = true);
     Task<int> UpdateMethodAsync(MethodDto methodDto);

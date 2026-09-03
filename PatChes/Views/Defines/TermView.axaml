@@ -85,6 +85,7 @@
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:TermViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
+                                    Foreground="{atom:SharedTokenResource ColorError}"
                                     Header="Delete"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 [comment] <atom:PopupConfirm Title="Sure to delete?"> [/comment]
@@ -220,7 +221,10 @@
                 LeftFrozenColumnCount="4"
                 Margin="8,4"
                 RowHeight="32"
+                ScrollIntoViewItem="{Binding ScrollTarget}"
+                SelectScrollIntoViewItem="True"
                 SelectionMode="Extended"
+                SelectionUnit="Cell"
                 x:Name="TermsGrid">
                 <Interaction.Behaviors>
                     <EventTriggerBehavior EventName="PreparingCellForEdit">
@@ -239,12 +243,13 @@
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:TermViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
+                                    Foreground="{atom:SharedTokenResource ColorError}"
                                     Header="Delete"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:TermViewModel)DataContext).DeleteSelectedCommand}"
                                     CommandParameter="{Binding #TermsGrid.SelectedItems}"
-                                    Header="Delete Selected"
+                                    Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
                         </Setter>

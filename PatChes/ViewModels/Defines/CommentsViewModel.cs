@@ -1,6 +1,5 @@
 ﻿using AsyncNavigation;
 using System;
-using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -45,6 +44,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     private readonly IMapper _mapper;
     private readonly IValidator<CommentDto> _validator;
     private readonly IReferenceDeletionService _referenceDeletionService;
+    private readonly ILookupStore _lookupStore;
 
     [ObservableProperty]
     private bool _hasChanges;
@@ -53,13 +53,14 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     private string? _searchText;
 
     [ObservableProperty]
+    private CommentDto? _scrollTarget;
+
+    [ObservableProperty]
     private bool _isErrorOnly;
 
     [ObservableProperty]
     private AvaloniaList<IAutoCompleteOption> _documentOptions = [];
     
-    private FrozenDictionary<string,Document>? _frozenDocumentDictionary;
-
     private readonly SourceCache<CommentDto, int> _sourceCache = new(o => o.Id);
     private readonly ReadOnlyObservableCollection<CommentDto> _comments;
     public ReadOnlyObservableCollection<CommentDto> Comments => _comments;
@@ -89,6 +90,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         _mapper = mapper;
         _validator = validator;
         _referenceDeletionService = referenceDeletionService;
+        _lookupStore = lookupStore;
 
         var filter = this.WhenValueChanged(t => t.SearchText)
             .Throttle(TimeSpan.FromMilliseconds(250))
@@ -222,8 +224,8 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     private void ApplyDocument(CommentDto commentDto, string? documentUniqueId)
     {
         if (documentUniqueId == commentDto.DocumentUniqueId) return;
-        if (string.IsNullOrWhiteSpace(documentUniqueId) || _frozenDocumentDictionary == null ||
-            !_frozenDocumentDictionary.TryGetValue(documentUniqueId, out var document))
+        if (string.IsNullOrWhiteSpace(documentUniqueId) ||
+            !_lookupStore.DocumentsByUniqueId.TryGetValue(documentUniqueId, out var document))
         {
             commentDto.Document = null;
             commentDto.DocumentId = 0;
@@ -255,6 +257,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         RegisterCommentDtoPropertyChanged(insertedComment);
         _sourceCache.AddOrUpdate(insertedComment);
         MarkDuplicates();
+        ScrollTarget = insertedComment;
         _messageService.Success("Comment added successfully.");
     }
     
@@ -439,8 +442,13 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
     {
-        //continuationCallback(!Comments.Any(o => o.HasErrors));
-        continuationCallback(true);
+        ContinueNavigationAfterUnsavedChanges(
+            navigationContext,
+            continuationCallback,
+            _dialogHostService,
+            HasChanges,
+            () => SaveCommand.ExecuteAsync(null),
+            () => DiscardCommand.ExecuteAsync(null));
     }
 
     public async Task LoadComments()
@@ -474,8 +482,5 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             Document = document
         }));
 
-        _frozenDocumentDictionary = documents
-            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-            .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
     }
 }

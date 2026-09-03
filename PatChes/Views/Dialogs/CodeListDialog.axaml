@@ -205,17 +205,6 @@
                         Text="{Binding CodeListDto.Code, Mode=TwoWay}" />
                     <atom:TextBlock
                         Classes="field-label"
-                        Grid.Column="2"
-                        Grid.Row="1"
-                        Text="Terminology:" />
-                    <atom:ComboBox
-                        Grid.Column="3"
-                        Grid.Row="1"
-                        HorizontalAlignment="Stretch"
-                        ItemsSource="{Binding Terminologies}"
-                        SelectedItem="{Binding CodeListDto.Terminology, Mode=TwoWay}" />
-                    <atom:TextBlock
-                        Classes="field-label"
                         Grid.Column="0"
                         Grid.Row="2"
                         Text="Type" />

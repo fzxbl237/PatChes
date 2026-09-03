@@ -41,6 +41,9 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
     private string? _searchText;
 
     [ObservableProperty]
+    private DocumentDto? _scrollTarget;
+
+    [ObservableProperty]
     private bool _isErrorOnly;
 
     private readonly List<DocumentDto> _allDocuments = [];
@@ -213,6 +216,7 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
         _allDocuments.Add(document);
         MarkDuplicates();
         RefreshDocuments();
+        ScrollTarget = document;
         //HasChanges = true;
         _messageService.Success("Document added successfully.");
     }
@@ -342,7 +346,13 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
     {
-        continuationCallback(true);
+        ContinueNavigationAfterUnsavedChanges(
+            navigationContext,
+            continuationCallback,
+            _dialogHostService,
+            HasChanges,
+            () => SaveCommand.ExecuteAsync(null),
+            () => DiscardCommand.ExecuteAsync(null));
     }
 
     public async Task LoadDocuments()

@@ -1,5 +1,4 @@
 ﻿using AsyncNavigation.Abstractions;
-using System;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using PatChes.ViewModels.Defines;
@@ -15,8 +14,13 @@ public partial class DatasetsView : UserControl, IActivatableView, IView
         InitializeComponent();
         this.WhenActivated((MultipleDisposable disposables) =>
         {
-            if (DataContext is DatasetsViewModel vm && !vm.IsInitialLoadCompleted)
-                _ = LoadAsync(vm);
+            if (DataContext is DatasetsViewModel vm)
+            {
+                disposables.Add(vm.RegisterActiveProjectRefresh(() => LoadAsync(vm)));
+
+                if (!vm.IsInitialLoadCompleted)
+                    _ = LoadAsync(vm);
+            }
         });
     }
 

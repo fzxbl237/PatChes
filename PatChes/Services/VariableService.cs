@@ -47,7 +47,7 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
         return list;
     }
 
-    public async Task<List<VariableDto>> GetAllVariableDtosWithoutErorrAsync()
+    public async Task<List<VariableDto>> GetAllVariableDtosWithoutErrorAsync()
     {
         var (currentProjectId, currentDataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<Variable>()
@@ -66,7 +66,7 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
             .ToListAsync();
     }
 
-    public async Task<List<Variable>> GetAllVariablesWithoutErorrAsync()
+    public async Task<List<Variable>> GetAllVariablesWithoutErrorAsync()
     {
         var (currentProjectId, currentDataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<Variable>()
@@ -89,7 +89,7 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
             .ToListAsync();
     }
 
-    public async Task<List<Variable>> GetAllVariablesByDatasetIdWithoutErorrAsync(int datasetId)
+    public async Task<List<Variable>> GetAllVariablesByDatasetIdWithoutErrorAsync(int datasetId)
     {
         var (currentProjectId, currentDataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<Variable>()
@@ -141,9 +141,8 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
             .Select(o => o.VariableName)
             .ToListAsync();
 
-        var list = await sqlSugar.Queryable<Variable>()
-            .Where(o => o.ProjectId == 0 &&
-                        o.CdiscDataType == dataType &&
+        var list = await sqlSugar.AsTenant().QueryableWithAttr<VariableTemplate>()
+            .Where(o => o.CdiscDataType == dataType &&
                         o.DatasetName == datasetName &&
                         !string.IsNullOrWhiteSpace(o.VariableName) &&
                         !existingVariableNames.Contains(o.VariableName))
@@ -151,6 +150,43 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
             .ToListAsync();
 
         return list;
+    }
+
+    public async Task<IReadOnlyDictionary<TemplateVariableKey, TemplateVariableDefinition>>
+        GetTemplateVariableDefinitionsAsync(CdiscDataType cdiscDataType)
+    {
+        var templates = await sqlSugar.AsTenant()
+            .QueryableWithAttr<VariableTemplate>()
+            .Where(template => template.CdiscDataType == cdiscDataType &&
+                               template.DatasetName != null &&
+                               template.VariableName != null)
+            .Select(template => new
+            {
+                template.DatasetName,
+                template.VariableName,
+                template.Label,
+                template.Core
+            })
+            .ToListAsync();
+
+        return templates
+            .Where(template =>
+                !string.IsNullOrWhiteSpace(template.DatasetName) &&
+                !string.IsNullOrWhiteSpace(template.VariableName))
+            .GroupBy(template => new TemplateVariableKey(
+                template.DatasetName!.Trim().ToUpperInvariant(),
+                template.VariableName!.Trim().ToUpperInvariant()))
+            .ToDictionary(
+                group => group.Key,
+                group => new TemplateVariableDefinition(
+                    group.Select(template => template.Label?.Trim())
+                        .Where(label => !string.IsNullOrWhiteSpace(label))
+                        .OrderBy(label => label, StringComparer.Ordinal)
+                        .FirstOrDefault(),
+                    group.Select(template => template.Core?.Trim() ?? string.Empty)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(core => core, StringComparer.OrdinalIgnoreCase)
+                        .ToArray()));
     }
 
     public async Task<List<VariableTemplate>> GetAvailableSettingVariableTemplatesAsync()

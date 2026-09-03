@@ -26,8 +26,6 @@ using DynamicData.Binding;
 using FluentValidation;
 using LiteDB;
 using MapsterMapper;
-using P21.Validator.Api.Options;
-using P21.Validator.Data;
 using Net.Pinnacle21.Define.Parser;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
@@ -47,11 +45,14 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     private readonly IDocumentService _documentService;
     private readonly ICommentService _commentService;
     private readonly IReferenceDeletionService _referenceDeletionService;
+    private readonly ICodeListService _codeListService;
     private readonly IDialogHostService _dialogHostService;
     private readonly PatChes.Services.IDialogService _dialogService;
     private readonly ICurrentProjectService _currentProjectService;
+    private readonly ISdtmXptImportService _sdtmXptImportService;
     private readonly IMapper _mapper;
     private readonly IValidator<ValueLevelDto> _validator;
+    private CancellationTokenSource? _valueLevelImportCancellationTokenSource;
 
     [ObservableProperty]
     private bool _hasChanges;
@@ -62,7 +63,19 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     private string? _searchText;
 
     [ObservableProperty]
+    private ValueLevelDto? _scrollTarget;
+
+    [ObservableProperty]
     private bool _isErrorOnly;
+
+    [ObservableProperty]
+    private bool _isValueLevelImporting;
+
+    [ObservableProperty]
+    private int _valueLevelImportProgress;
+
+    [ObservableProperty]
+    private string? _valueLevelImportProgressText;
 
     [ObservableProperty] private AvaloniaList<IAutoCompleteOption> _datasetOptions = [];
     [ObservableProperty] private AvaloniaList<IAutoCompleteOption> _variableOptions = [];
@@ -78,7 +91,8 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     public AvaloniaList<string> Sources {get;set;} = ["","Investigator","Subject"];
     public AvaloniaList<string> Origins { get; set; } = [];
 
-    private readonly SourceCache<ValueLevelDto, int> _sourceCache = new(o => o.Id);
+    private int _nextTransientCacheKey = -1;
+    private readonly SourceCache<ValueLevelDto, int> _sourceCache = new(o => o.CacheKey);
     private readonly ReadOnlyObservableCollection<ValueLevelDto> _valueLevels;
     public ReadOnlyObservableCollection<ValueLevelDto> ValueLevels => _valueLevels;
 
@@ -91,9 +105,11 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         IDocumentService documentService,
         ICommentService commentService,
         IReferenceDeletionService referenceDeletionService,
+        ICodeListService codeListService,
         IDialogHostService dialogHostService,
         PatChes.Services.IDialogService dialogService,
         ICurrentProjectService currentProjectService,
+        ISdtmXptImportService sdtmXptImportService,
         IMapper mapper,
         IValidator<ValueLevelDto> validator,
         ILookupStore lookupStore)
@@ -106,9 +122,11 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         _documentService = documentService;
         _commentService = commentService;
         _referenceDeletionService = referenceDeletionService;
+        _codeListService = codeListService;
         _dialogHostService = dialogHostService;
         _dialogService = dialogService;
         _currentProjectService = currentProjectService;
+        _sdtmXptImportService = sdtmXptImportService;
         _mapper = mapper;
         _validator = validator;
 
@@ -260,8 +278,19 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         }
     }
 
+    private void EnsureCacheKey(ValueLevelDto valueLevelDto)
+    {
+        if (valueLevelDto.CacheKey != 0)
+            return;
+
+        valueLevelDto.CacheKey = valueLevelDto.Id > 0
+            ? valueLevelDto.Id
+            : _nextTransientCacheKey--;
+    }
+
     private void RegisterValueLevelDtoPropertyChanged(ValueLevelDto valueLevelDto)
     {
+       EnsureCacheKey(valueLevelDto);
        valueLevelDto.PropertyChanged += ValueLevelDtoOnPropertyChanged;
     }
 
@@ -308,6 +337,12 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
         var whereClauseParser = new WhereClauseParser();
         var orConjunction = whereClauseParser.Parse(dto.WhereClause);
+        if (orConjunction.Conjunctions.Count != 1)
+        {
+            _messageService.Warning("Where clauses with multiple OR branches cannot be edited in the current editor.");
+            return dto;
+        }
+
         var andConjunction = orConjunction.Conjunctions.FirstOrDefault();
         AvaloniaList<WhereClauseDto> res = [];
         var datasetEntity = await _datasetService.GetDatasetByName(dto.Dataset);
@@ -337,6 +372,12 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
         dto.WhereClauses = res;
         return dto;
+    }
+
+    [RelayCommand]
+    private void CancelValueLevelImport()
+    {
+        _valueLevelImportCancellationTokenSource?.Cancel();
     }
 
     [RelayCommand]
@@ -383,98 +424,142 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        var xptData = await Task.Run(() => ReadXptVariables(projectFile));
-        if (!xptData.TryGetValue(variable.VariableName ?? string.Empty, out var targetData)
-            || !xptData.TryGetValue(whereClauseVariable.VariableName ?? string.Empty, out var whereClauseData))
+        _valueLevelImportCancellationTokenSource?.Dispose();
+        _valueLevelImportCancellationTokenSource = new CancellationTokenSource();
+        var cancellationToken = _valueLevelImportCancellationTokenSource.Token;
+        IsValueLevelImporting = true;
+        ValueLevelImportProgress = 0;
+        ValueLevelImportProgressText = "Preparing XPT import";
+        try
         {
-            _messageService.Error("The selected variable was not found in the Dataset XPT file.");
-            return;
-        }
-
-        var whereClauseEntity = await _variableService.GetVariableByDatasetIdAndVariableNameWithoutError(
-            whereClauseVariable.DatasetId,
-            whereClauseVariable.VariableName);
-        var terms = whereClauseData.Values.ToList();
-        if (terms.Count == 0)
-        {
-            _messageService.Warning("No terms were found for the selected where clause variable.");
-            return;
-        }
-
-        var dataset = await _datasetService.GetDatasetByName(variable.DatasetName);
-        var targetEntity = await _variableService.GetVariableByDatasetIdAndVariableNameWithoutError(
-            variable.DatasetId,
-            variable.VariableName);
-        if (dataset == null || targetEntity == null)
-        {
-            _messageService.Error("The selected Dataset or variable could not be resolved.");
-            return;
-        }
-
-        var existing = _sourceCache.Items
-            .Where(item => string.Equals(item.Dataset, dataset.Name, StringComparison.OrdinalIgnoreCase)
-                           && string.Equals(item.Variable, targetEntity.VariableName, StringComparison.OrdinalIgnoreCase))
-            .Select(item => item.WhereClause ?? string.Empty)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        var nextOrder = GetNextOrder();
-        var dataType = targetData.DataType ?? targetEntity.DataType;
-        var isDateTimeDataType = IsDateTimeDataType(dataType);
-        var generated = new List<ValueLevelDto>();
-        foreach (var term in terms)
-        {
-            var whereClause = $"{whereClauseEntity?.VariableName ?? whereClauseVariable.VariableName} EQ {term}";
-            if (!existing.Add(whereClause))
-                continue;
-
-            var valueLevel = new ValueLevelDto
+            var variableNames = new[] { variable.VariableName, whereClauseVariable.VariableName }
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(name => name!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            var progress = new Progress<SdtmXptImportProgress>(value =>
             {
-                ProjectId = projectId,
-                CdiscDataType = _currentProjectService.CdiscDataType,
-                Order = nextOrder++,
-                Dataset = dataset.Name,
-                DatasetId = dataset.Id,
-                DatasetEntity = dataset,
-                Variable = targetEntity.VariableName,
-                VariableId = targetEntity.Id,
-                VariableEntity = targetEntity,
-                WhereClause = whereClause,
-                Label = targetData.Label ?? targetEntity.Label,
-                Type = dataType,
-                Length = isDateTimeDataType ? null : targetData.Length ?? targetEntity.Length,
-                Digits = targetData.SignificantDigits ?? targetEntity.SignificantDigits,
-                Format = isDateTimeDataType ? null : targetData.Format ?? targetEntity.Format,
-                Mandatory = targetEntity.Mandatory ?? "No",
-                CodeListId = targetEntity.CodeListId,
-                CodeList = targetEntity.CodeList,
-                CodeListUniqueId = targetEntity.CodeListUniqueId,
-                Origin = targetEntity.Origin,
-                Source = targetEntity.Source,
-                WhereClauseExist = true,
-                IsSelected = true
-            };
+                ValueLevelImportProgress = value.Percentage;
+                ValueLevelImportProgressText =
+                    $"{value.FileName}: {value.RecordsProcessed:N0} records ({value.Percentage}%)";
+            });
+            var xptData = await _sdtmXptImportService.ImportAsync(
+                projectFile,
+                new SdtmXptImportOptions(DistinctVariableNames: variableNames),
+                progress,
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (xptData == null
+                || !xptData.Variables.TryGetValue(variable.VariableName ?? string.Empty, out var targetData)
+                || !xptData.Variables.TryGetValue(whereClauseVariable.VariableName ?? string.Empty,
+                    out var whereClauseData))
+            {
+                _messageService.Error("The selected variable was not found in the Dataset XPT file.");
+                return;
+            }
 
-            generated.Add(valueLevel);
+            var whereClauseEntity = await _variableService.GetVariableByDatasetIdAndVariableNameWithoutError(
+                whereClauseVariable.DatasetId,
+                whereClauseVariable.VariableName);
+            var terms = whereClauseData.DistinctValues.ToList();
+            if (terms.Count == 0)
+            {
+                _messageService.Warning("No terms were found for the selected where clause variable.");
+                return;
+            }
+
+            var dataset = await _datasetService.GetDatasetByName(variable.DatasetName);
+            var targetEntity = await _variableService.GetVariableByDatasetIdAndVariableNameWithoutError(
+                variable.DatasetId,
+                variable.VariableName);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (dataset == null || targetEntity == null)
+            {
+                _messageService.Error("The selected Dataset or variable could not be resolved.");
+                return;
+            }
+
+            var existing = _sourceCache.Items
+                .Where(item => string.Equals(item.Dataset, dataset.Name, StringComparison.OrdinalIgnoreCase)
+                               && string.Equals(item.Variable, targetEntity.VariableName,
+                                   StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.WhereClause ?? string.Empty)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var nextOrder = GetNextOrder();
+            var dataType = targetData.DataType ?? targetEntity.DataType;
+            var isDateTimeDataType = IsDateTimeDataType(dataType);
+            var generated = new List<ValueLevelDto>();
+            foreach (var term in terms)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var whereClause = $"{whereClauseEntity?.VariableName ?? whereClauseVariable.VariableName} EQ {term}";
+                if (!existing.Add(whereClause))
+                    continue;
+
+                var valueLevel = new ValueLevelDto
+                {
+                    ProjectId = projectId,
+                    CdiscDataType = _currentProjectService.CdiscDataType,
+                    Order = nextOrder++,
+                    Dataset = dataset.Name,
+                    DatasetId = dataset.Id,
+                    DatasetEntity = dataset,
+                    Variable = targetEntity.VariableName,
+                    VariableId = targetEntity.Id,
+                    VariableEntity = targetEntity,
+                    WhereClause = whereClause,
+                    Label = targetData.Label ?? targetEntity.Label,
+                    Type = dataType,
+                    Length = isDateTimeDataType ? null : targetData.Length ?? targetEntity.Length,
+                    Digits = targetData.SignificantDigits ?? targetEntity.SignificantDigits,
+                    Format = isDateTimeDataType ? null : targetData.Format ?? targetEntity.Format,
+                    Mandatory = targetEntity.Mandatory ?? "No",
+                    CodeListId = targetEntity.CodeListId,
+                    CodeList = targetEntity.CodeList,
+                    CodeListUniqueId = targetEntity.CodeListUniqueId,
+                    Origin = targetEntity.Origin,
+                    Source = targetEntity.Source,
+                    WhereClauseExist = true,
+                    IsSelected = true
+                };
+
+                generated.Add(valueLevel);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (generated.Count == 0)
+            {
+                _messageService.Info("No new value levels were generated.");
+                return;
+            }
+
+            var entities = new List<ValueLevelDto>(generated.Count);
+            foreach (var valueLevel in generated)
+            {
+                    var entity = await _valueLevelService.InsertValueLevelAsync(valueLevel);
+                RegisterValueLevelDtoPropertyChanged(entity);
+                entities.Add(entity);
+            }
+
+            _sourceCache.AddOrUpdate(entities);
+            MarkDuplicates();
+            HasChanges = false;
+            ValueLevelImportProgress = 100;
+            ValueLevelImportProgressText = "Value level import completed";
+            _messageService.Success($"Built and saved {entities.Count} value level(s).");
         }
-
-        if (generated.Count == 0)
+        catch (OperationCanceledException)
         {
-            _messageService.Info("No new value levels were generated.");
-            return;
+            ValueLevelImportProgressText = "Value level import cancelled";
+            _messageService.Info("Value level import was cancelled.");
         }
-
-        var entities = new List<ValueLevelDto>(generated.Count);
-        foreach (var valueLevel in generated)
+        finally
         {
-            var entity = await _valueLevelService.InsertValueLevelAsync(valueLevel);
-            RegisterValueLevelDtoPropertyChanged(entity);
-            entities.Add(entity);
+            IsValueLevelImporting = false;
+            _valueLevelImportCancellationTokenSource.Dispose();
+            _valueLevelImportCancellationTokenSource = null;
         }
-
-        _sourceCache.AddOrUpdate(entities);
-        MarkDuplicates();
-        HasChanges = false;
-        _messageService.Success($"Built and saved {entities.Count} value level(s).");
     }
 
     [RelayCommand]
@@ -494,6 +579,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         RegisterValueLevelDtoPropertyChanged(valueLevel);
         await _validator.ValidateDtoAsync(valueLevel);
         _sourceCache.AddOrUpdate(valueLevel);
+        ScrollTarget = valueLevel;
         //MarkDuplicates();
         HasChanges = true;
     }
@@ -552,64 +638,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         return _sourceCache.Items.Any() ? _sourceCache.Items.Max(x => x.Order) + 1 : 1;
     }
 
-    private Dictionary<string, XptVariableData> ReadXptVariables(ProjectFile projectFile)
-    {
-        var storedFile = _liteDatabase.FileStorage.FindById(projectFile.StorageId.ToString());
-        if (storedFile == null)
-            return new Dictionary<string, XptVariableData>(StringComparer.OrdinalIgnoreCase);
-
-        using var memoryStream = new MemoryStream();
-        storedFile.CopyTo(memoryStream);
-        memoryStream.Position = 0;
-
-        var validationOptions = ValidationOptions.CreateBuilder().Build();
-        var factory = new DataEntryFactory(validationOptions);
-        var options = SourceOptions.builder()
-            .WithName(Path.GetFileNameWithoutExtension(projectFile.FileName).ToUpperInvariant())
-            .WithMemoryStream(memoryStream)
-            .WithType(SourceOptions.StandardTypes.SasTransport)
-            .Build();
-
-        using var dataSource = new SasTransportDataSource(options, factory);
-        var variableNames = dataSource.GetVariables().ToList();
-        var allRecords = new List<DataRecord>();
-        while (dataSource.HasRecords())
-        {
-            var records = dataSource.GetRecords();
-            if (records.Count == 0)
-                break;
-            allRecords.AddRange(records);
-        }
-
-        var result = new Dictionary<string, XptVariableData>(StringComparer.OrdinalIgnoreCase);
-        foreach (var variableName in variableNames)
-        {
-            var dataType = allRecords.Count == 0 ? null : allRecords.InferDataType(variableName);
-            var length = Convert.ToInt32(dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Length) ?? 0);
-            var values = allRecords
-                .Select(record => record.GetValue(variableName))
-                .Where(entry => entry?.HasValue == true)
-                .Select(entry => entry!.ToString().Trim())
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .Distinct(StringComparer.Ordinal)
-                .ToList();
-
-            var format = IsDateTimeDataType(dataType)
-                ? null
-                : (string?)dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Format);
-
-            result[variableName] = new XptVariableData(
-                (string?)dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Label),
-                format,
-                dataType,
-                dataType == "float" ? allRecords.GetDecimalPlaces(variableName) : null,
-                IsDateTimeDataType(dataType) || length == 0 ? null : length,
-                values);
-        }
-
-        return result;
-    }
-
     private static bool IsDateTimeDataType(string? dataType)
     {
         return dataType is not null && dataType.Equals("datetime", StringComparison.OrdinalIgnoreCase)
@@ -622,14 +650,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                || dataType is not null && dataType.Equals("incompleteDatetime", StringComparison.OrdinalIgnoreCase)
                || dataType is not null && dataType.Equals("durationDatetime", StringComparison.OrdinalIgnoreCase);
     }
-
-    private sealed record XptVariableData(
-        string? Label,
-        string? Format,
-        string? DataType,
-        int? SignificantDigits,
-        int? Length,
-        IReadOnlyList<string> Values);
 
     // [RelayCommand]
     // private void AddWhereClause(ValueLevelDto valueLevel)
@@ -709,7 +729,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (e.Column.Header.ToString() != "Variable") return;
         if (e.Row.DataContext is not ValueLevelDto valueLevelDto) return;
         var variables = await _variableService
-            .GetAllVariablesByDatasetIdWithoutErorrAsync(valueLevelDto.DatasetId);
+            .GetAllVariablesByDatasetIdWithoutErrorAsync(valueLevelDto.DatasetId);
         VariableOptions.Clear();
         VariableOptions.AddRange(variables
             .Where(o => !string.IsNullOrWhiteSpace(o.VariableName))
@@ -720,6 +740,31 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                 Variable = o
             }));
        
+    }
+
+    [RelayCommand]
+    private async Task EditTermsAsync(ValueLevelDto valueLevel)
+    {
+        if (valueLevel.CodeList == null)
+            return;
+
+        var codeListDto = _mapper.Map<CodeListDto>(valueLevel.CodeList);
+        var result = await _dialogHostService.ShowDialogAsync("EditTermsDialog", new DialogParameters
+        {
+            { "Model", codeListDto }
+        });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<CodeListDto>("Model", out var updatedCodeList))
+            return;
+
+        await _codeListService.UpdateCodeListWithTermsAsync(updatedCodeList);
+        var updatedCodeListEntity = _mapper.Map<CodeList>(updatedCodeList);
+        foreach (var item in _sourceCache.Items.Where(o => o.CodeListId == updatedCodeList.Id).ToList())
+        {
+            item.CodeList = updatedCodeListEntity;
+            _sourceCache.AddOrUpdate(item);
+        }
+        _messageService.Success("Terms updated successfully.");
     }
 
     [RelayCommand]
@@ -870,18 +915,11 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
     public override Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        if (_currentProjectService.CdiscDataType == CdiscDataType.Sdtm)
-        {
-            Origins.AddRange([
-                "", "Collected", "Derived", "Assigned", "Protocol", "Predecessor"
-            ]);
-        }
-        else
-        {
-            Origins.AddRange([
-                "", "Derived", "Assigned", "Predecessor"
-            ]);
-        }
+        Origins.Clear();
+        var origins = _currentProjectService.CdiscDataType == CdiscDataType.Sdtm
+            ? Constants.ConstantOptions.SdtmOrigins
+            : Constants.ConstantOptions.AdamOrigins;
+        Origins.AddRange(origins.Distinct(StringComparer.OrdinalIgnoreCase));
         return Task.CompletedTask;
     }
 
@@ -903,7 +941,13 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
     {
-        continuationCallback(true);
+        ContinueNavigationAfterUnsavedChanges(
+            navigationContext,
+            continuationCallback,
+            _dialogHostService,
+            HasChanges,
+            () => SaveCommand.ExecuteAsync(null),
+            () => DiscardCommand.ExecuteAsync(null));
     }
 
     public async Task LoadValueLevels()
@@ -912,7 +956,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             UnregisterValueLevelDtoPropertyChanged(valueLevelDto);
 
         var dtoList = await _valueLevelService.GetAllValueLevelDtosAsync();
-        RebuildVariableOptions(await _variableService.GetAllVariablesWithoutErorrAsync());
+        RebuildVariableOptions(await _variableService.GetAllVariablesWithoutErrorAsync());
         foreach (var dto in dtoList)
         {
             await _validator.ValidateDtoAsync(dto);

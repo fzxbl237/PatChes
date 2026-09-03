@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using PatChes.Models.Enums;
 using SqlSugar;
 
@@ -58,7 +58,7 @@ public class ValueLevel
     [Navigate(NavigateType.OneToOne, nameof(CodeListId))]
     public CodeList? CodeList { get; set; }
     
-    [SugarColumn(IsIgnore=true)]
+    [SugarColumn(IsNullable = true)]
     public string? CodeListUniqueId { get; set; }
     
     [SugarColumn(IsNullable = true)]

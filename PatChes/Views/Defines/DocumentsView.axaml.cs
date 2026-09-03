@@ -1,4 +1,4 @@
-using AsyncNavigation.Abstractions;
+﻿using AsyncNavigation.Abstractions;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -17,6 +17,9 @@ public partial class DocumentsView : UserControl, IActivatableView, IView
         {
             if (DataContext is DocumentsViewModel vm)
             {
+                disposables.Add(vm.RegisterActiveProjectRefresh(
+                    () => vm.ExecuteLoadingAsync(vm.LoadDataAsync)));
+
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     await vm.ExecuteLoadingAsync(async () =>

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Xml.Linq;
 using AtomUI;
 using AtomUI.Controls;
 using AtomUI.Desktop.Controls;
@@ -163,28 +164,6 @@ public partial class App : Application
             System.IO.File.Move(sourceSidecarPath, destinationSidecarPath);
     }
 
-    private static void FixHasErrorsDefault(ISqlSugarClient sqlSugar)
-    {
-        sqlSugar.Ado.ExecuteCommand("UPDATE Project SET HasErrors = COALESCE(HasErrors, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Document SET HasErrors = COALESCE(HasErrors, 0)");
-        EnsureDocumentDuplicateColumns(sqlSugar);
-        sqlSugar.Ado.ExecuteCommand("UPDATE Dataset SET HasErrors = COALESCE(HasErrors, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Variable SET HasErrors = COALESCE(HasErrors, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Variable SET CdiscDataType = COALESCE(CdiscDataType, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Variable SET HasNoData = COALESCE(HasNoData, 'No')");
-        sqlSugar.Ado.ExecuteCommand("UPDATE CodeList SET HasErrors = COALESCE(HasErrors, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Term SET HasErrors = COALESCE(HasErrors, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Comment SET HasErrors = COALESCE(HasErrors, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Method SET HasErrors = COALESCE(HasErrors, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Method SET HasUniqueIdDuplicate = COALESCE(HasUniqueIdDuplicate, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Method SET HasNameDuplicate = COALESCE(HasNameDuplicate, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE ValueLevel SET HasErrors = COALESCE(HasErrors, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Dictionary SET HasErrors = COALESCE(HasErrors, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Term SET IsNameDuplicate = COALESCE(IsNameDuplicate, 0)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Term SET DecodedValueConsistent = COALESCE(DecodedValueConsistent, 1)");
-        sqlSugar.Ado.ExecuteCommand("UPDATE Issue SET Severity = Severity");
-    }
-
     private static void EnsureDocumentDuplicateColumns(ISqlSugarClient sqlSugar)
     {
         var maintenance = sqlSugar.DbMaintenance;
@@ -218,6 +197,48 @@ public partial class App : Application
                 CdiscDataType = CdiscDataType.Sdtm
             }
         }).ExecuteCommand();
+    }
+
+    private static void SeedDefineXmlTerminology(ISqlSugarClient settingDb)
+    {
+        if (settingDb.Queryable<DefineXmlTerminology>().Any())
+            return;
+
+        var path = Path.Combine(
+            AppContext.BaseDirectory,
+            "Assets",
+            "DefineXmlTerminology",
+            "Define-XML Terminology.odm.xml");
+        if (!File.Exists(path))
+            return;
+
+        XNamespace odm = "http://www.cdisc.org/ns/odm/v1.3";
+        var terms = new List<DefineXmlTerminology>();
+        foreach (var codeList in XDocument.Load(path).Descendants(odm + "CodeList"))
+        {
+            var codeListRef = codeList.Attribute("OID")?.Value;
+            if (string.IsNullOrWhiteSpace(codeListRef))
+                continue;
+
+            foreach (var item in codeList.Elements(odm + "EnumeratedItem")
+                         .Concat(codeList.Elements(odm + "CodeListItem")))
+            {
+                var codeValue = item.Attribute("CodedValue")?.Value;
+                if (string.IsNullOrWhiteSpace(codeValue))
+                    continue;
+
+                terms.Add(new DefineXmlTerminology
+                {
+                    CodeListRef = codeListRef,
+                    CodeValue = codeValue,
+                    Code = item.Element(odm + "Alias")?.Attribute("Name")?.Value,
+                    DecodedValue = item.Element(odm + "Decode")?.Element(odm + "TranslatedText")?.Value
+                });
+            }
+        }
+
+        if (terms.Count > 0)
+            settingDb.Insertable(terms).ExecuteCommand();
     }
 
     private static void SeedTemplateMethods(ISqlSugarClient settingDb)
@@ -307,7 +328,6 @@ public partial class App : Application
             .AddSingleton<MainWindowViewModel>()
             .RegisterNavigation<ProjectView, ProjectViewModel>("Projects")
             .RegisterNavigation<SdtmDefineView, SdtmDefineViewModel>("SdtmDefine")
-            .RegisterNavigation<TerminologyView, TerminologyViewModel>("Terminology")
             .RegisterNavigation<FileView, FileViewModel>("Files")
             .RegisterNavigation<CommentsView, CommentsViewModel>("Comments")
             .RegisterNavigation<DocumentsView, DocumentsViewModel>("Documents")
@@ -346,29 +366,44 @@ public partial class App : Application
 
         var config = new TypeAdapterConfig();
         config.NewConfig<Dataset, Dataset>();
+        config.NewConfig<CodeListDto, CodeListDto>().Ignore(d => d.Errors);
+        config.NewConfig<CommentDto, CommentDto>().Ignore(d => d.Errors);
+        config.NewConfig<DatasetDto, DatasetDto>().Ignore(d => d.Errors);
+        config.NewConfig<DictionaryDto, DictionaryDto>().Ignore(d => d.Errors);
+        config.NewConfig<DocumentDto, DocumentDto>().Ignore(d => d.Errors);
+        config.NewConfig<MethodDto, MethodDto>().Ignore(d => d.Errors);
+        config.NewConfig<ProjectDto, ProjectDto>().Ignore(d => d.Errors);
+        config.NewConfig<TermDto, TermDto>().Ignore(d => d.Errors);
+        config.NewConfig<ValueLevelDto, ValueLevelDto>().Ignore(d => d.Errors);
+        config.NewConfig<VariableDto, VariableDto>().Ignore(d => d.Errors);
         services.AddSingleton(config);
         services.AddSingleton<IMapper, Mapper>();
-        services.AddSingleton<ISqlSugarClient>(_ =>
+        services.AddSingleton<SqlSugarScope>(_ =>
         {
-            var sqlSugar = new SqlSugarClient([
-                new ConnectionConfig { ConfigId = "project", DbType = SqlSugar.DbType.Sqlite, ConnectionString = $"DataSource={GetDatabasePath("PatChes.db")}", IsAutoCloseConnection = true, InitKeyType = InitKeyType.Attribute },
-                new ConnectionConfig { ConfigId = "setting", DbType = SqlSugar.DbType.Sqlite, ConnectionString = $"DataSource={GetDatabasePath("cdisc_setting.db")}", IsAutoCloseConnection = true }
+            var sqlSugar = new SqlSugarScope([
+                new ConnectionConfig { ConfigId = "project", DbType = SqlSugar.DbType.Sqlite, ConnectionString = $"DataSource={GetDatabasePath("PatChes.db")};Default Timeout=30;Pooling=True", IsAutoCloseConnection = true, InitKeyType = InitKeyType.Attribute },
+                new ConnectionConfig { ConfigId = "setting", DbType = SqlSugar.DbType.Sqlite, ConnectionString = $"DataSource={GetDatabasePath("cdisc_setting.db")};Default Timeout=30;Pooling=True", IsAutoCloseConnection = true }
             ]);
-            var sqlSugarProject = sqlSugar.GetConnection("project");
+            var sqlSugarProject = sqlSugar.GetConnectionScope("project");
+            sqlSugarProject.Ado.ExecuteCommand("PRAGMA journal_mode=WAL");
             sqlSugarProject.CodeFirst.InitTables<Project, Document, Dataset, Variable>();
             sqlSugarProject.CodeFirst.InitTables<CodeList, Term, Comment, Method, ValueLevel>();
             sqlSugarProject.CodeFirst.InitTables<Dictionary, Issue, DefineIssue, WhereClause, DictionaryVersion>();
-            var sqlSugarSetting = sqlSugar.GetConnection("setting");
+            var sqlSugarSetting = sqlSugar.GetConnectionScope("setting");
+            sqlSugarSetting.Ado.ExecuteCommand("PRAGMA journal_mode=WAL");
             sqlSugarSetting.CodeFirst.InitTables<VariableCodeList, CodeListTerm,
                 CodeListReference, DatasetTemplate, VariableTemplate>();
-            sqlSugarSetting.CodeFirst.InitTables<TemplateMethod, TemplateDocument>();
+            sqlSugarSetting.CodeFirst.InitTables<TemplateMethod, TemplateDocument, DefineXmlTerminology>();
             SeedTemplateDocuments(sqlSugarSetting);
             SeedTemplateMethods(sqlSugarSetting);
-            FixHasErrorsDefault(sqlSugar);
+            SeedDefineXmlTerminology(sqlSugarSetting);
+            EnsureDocumentDuplicateColumns(sqlSugarProject);
             return sqlSugar;
         });
+        services.AddSingleton<ISqlSugarClient>(serviceProvider => serviceProvider.GetRequiredService<SqlSugarScope>());
         var filesDatabasePath = GetDatabasePath("cdisc_files.db");
         services.AddSingleton<ILiteDatabase>(_ => new LiteDatabase($"Filename={filesDatabasePath};Connection=shared"));
+        services.AddSingleton<ISdtmXptImportService, SdtmXptImportService>();
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<ICurrentProjectService, CurrentProjectService>();
         services.AddSingleton<ILookupStore, LookupStore>();

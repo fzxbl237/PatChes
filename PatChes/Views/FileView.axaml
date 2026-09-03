@@ -1,4 +1,4 @@
-<UserControl
+﻿<UserControl
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d"
@@ -36,6 +36,14 @@
                     Content="读取SDTM"
                     Icon="{antd-icons:AntDesignIconProvider Kind=DatabaseOutlined}"
                     IsLoading="{Binding LoadStandardSdtmDatasetsCommand.IsRunning}" />
+                <atom:TextBlock
+                    Text="{Binding SdtmImportProgressText}"
+                    VerticalAlignment="Center" />
+                <atom:Button
+                    ButtonType="Default"
+                    Command="{Binding CancelSdtmImportCommand}"
+                    Content="取消"
+                    IsVisible="{Binding IsSdtmImporting}" />
                 <atom:Button
                     ButtonType="Primary"
                     Command="{Binding UploadCommand}"

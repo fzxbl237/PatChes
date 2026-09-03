@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -58,6 +59,9 @@ public abstract class DataGridColumn : AvaloniaObject
     public bool IsFilterable { get; set; } = true;
     public bool IsFiltered => _activeFilterValues != null && _activeFilterValues.Count > 0;
     private HashSet<string>? _activeFilterValues;
+    private Type? _filterPropertyType;
+    private string? _filterPropertyPath;
+    private PropertyInfo? _filterProperty;
 
     public void SetFilter(HashSet<string> values)
     {
@@ -67,8 +71,14 @@ public abstract class DataGridColumn : AvaloniaObject
 
     public void ClearFilter()
     {
-        _activeFilterValues = null;
+        if (_activeFilterValues == null) return;
+        ResetFilterSilent();
         DataGridOwner?.OnFilterChanged(this);
+    }
+
+    internal void ResetFilterSilent()
+    {
+        _activeFilterValues = null;
     }
 
     public bool PassesFilter(object? dataItem)
@@ -84,12 +94,19 @@ public abstract class DataGridColumn : AvaloniaObject
 
         if (this is DataGridBoundColumn bound && !string.IsNullOrEmpty(bound.BindingPath))
         {
-            var prop = dataItem.GetType().GetProperty(bound.BindingPath);
-            if (prop != null)
+            var type = dataItem.GetType();
+            var path = bound.BindingPath;
+            if (_filterProperty == null
+                || !ReferenceEquals(_filterPropertyType, type)
+                || !string.Equals(_filterPropertyPath, path, StringComparison.Ordinal))
             {
-                var v = prop.GetValue(dataItem);
-                return v?.ToString() ?? "";
+                _filterPropertyType = type;
+                _filterPropertyPath = path;
+                _filterProperty = type.GetProperty(path);
             }
+
+            if (_filterProperty != null)
+                return _filterProperty.GetValue(dataItem)?.ToString() ?? "";
         }
 
         return dataItem.ToString() ?? "";
@@ -99,6 +116,11 @@ public abstract class DataGridColumn : AvaloniaObject
     /// Generates the read-only display element for a cell.
     /// </summary>
     public abstract Control GenerateElement(DataGridCell cell, object? dataItem);
+
+    internal virtual bool TryUpdateElement(DataGridCell cell, Control element, object? dataItem)
+    {
+        return false;
+    }
 
     /// <summary>
     /// Generates the editable element for a cell. Called when entering edit mode.

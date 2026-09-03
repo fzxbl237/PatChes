@@ -38,7 +38,7 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
         return dtos;
     }
 
-    public async Task<List<MethodDto>> GetAllMethodDtosWithoutErorrAsync()
+    public async Task<List<MethodDto>> GetAllMethodDtosWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<Method>()
@@ -51,7 +51,7 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
             .ToListAsync();
     }
 
-    public async Task<List<Method>> GetAllMethodsWithoutErorrAsync()
+    public async Task<List<Method>> GetAllMethodsWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         var list = await sqlSugar.Queryable<Method>()

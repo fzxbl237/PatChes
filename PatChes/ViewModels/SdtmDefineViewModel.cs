@@ -11,8 +11,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using AtomUI;
 using AtomUI.Desktop.Controls;
+using AtomUI.Theme.Resources;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using Avalonia.Platform.Storage;
 using AtomUI.Theme.Configuration;
 using AtomUI.Theme.Schema;
@@ -51,7 +54,10 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
     private readonly IDefineExcelExportService _defineExcelExportService;
     private readonly IDefineXmlExportService _defineXmlExportService;
     private readonly IMessageService _messageService;
-    
+    private const string DefineRegionName = "SdtmDefineRegion";
+    private static readonly TimeSpan FallbackMotionDurationMid = TimeSpan.FromMilliseconds(200);
+    private CancellationTokenSource? _pendingNavigateCts;
+
     public ThemeConfig SegmentedConfig { get; }
 
     private readonly CdiscDataType _cdiscDataType = CdiscDataType.Sdtm;
@@ -247,16 +253,53 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
 
     partial void OnSelectedSegmentedItemChanged(SegmentedItem? value)
     {
-        if (value is { Content: string header })
+        if (value is not { Content: string header } || string.IsNullOrWhiteSpace(header))
+            return;
+        if (!_regionManager.TryGetRegion(DefineRegionName, out _))
+            return;
+
+        _pendingNavigateCts?.Cancel();
+        _pendingNavigateCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _pendingNavigateCts = cts;
+        Dispatcher.UIThread.Post(
+            () => _ = NavigateAfterSegmentedMotionAsync(header, cts.Token),
+            DispatcherPriority.Loaded);
+    }
+
+    private async Task NavigateAfterSegmentedMotionAsync(string header, CancellationToken token)
+    {
+        try
         {
-            if (!string.IsNullOrWhiteSpace(header))
-            {
-                if (_regionManager.TryGetRegion("SdtmDefineRegion", out _))
-                {
-                    _ = _regionManager.RequestNavigateAsync("SdtmDefineRegion", header);
-                }
-            }
+            var delay = GetMotionDurationMid();
+            if (delay > TimeSpan.Zero)
+                await Task.Delay(delay, token);
+
+            if (token.IsCancellationRequested)
+                return;
+            if (!_regionManager.TryGetRegion(DefineRegionName, out _))
+                return;
+
+            await _regionManager.RequestNavigateAsync(DefineRegionName, header, cancellationToken: token);
         }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private static TimeSpan GetMotionDurationMid()
+    {
+        var app = Application.Current;
+        if (app?.TryGetResource(SharedTokenKind.MotionDurationMid, app.ActualThemeVariant, out var value) == true)
+        {
+            return value switch
+            {
+                TimeSpan duration => duration,
+                _ => FallbackMotionDurationMid
+            };
+        }
+
+        return FallbackMotionDurationMid;
     }
     
     [RelayCommand]
@@ -269,7 +312,9 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
     
     public void Dispose()
     {
-        
+        _pendingNavigateCts?.Cancel();
+        _pendingNavigateCts?.Dispose();
+        _pendingNavigateCts = null;
     }
     
 }

@@ -1,4 +1,4 @@
-using PatChes.Models.Enums;
+﻿using PatChes.Models.Enums;
 using MiniExcelLibs.Attributes;
 using SqlSugar;
 
@@ -50,47 +50,4 @@ public class Term
     public CdiscDataType CdiscDataType { get; set; }
     
     public int ProjectId { get; set; }
-}
-
-
-[SugarTable("TermStd")]
-[TenantAttribute("project")]
-public class TermStd
-{
-    [SugarColumn(IsPrimaryKey = true, IsIdentity = true)]
-    [ExcelIgnore]
-    public int Id { get; set; }
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("CDISC Synonym(s)")]
-    public string? Synonyms { get; set; }
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("CDISC Definition")]
-    public string? Definitions { get; set; }
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("NCI Preferred Term")]
-    public string? PreferredTerm {get;set;}
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("Codelist Code")]
-    public string?  CodelistCode {get;set;}
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("Code")]
-    public string?  Code {get;set;}
-    
-    [SugarColumn(IsNullable = true)]
-    [ExcelColumnName("CDISC Submission Value")]
-    public string? Name { get; set; }
-    
-    
-    [ExcelIgnore]
-    public int CodeListId { get; set; }
-    
-    [Navigate(NavigateType.OneToOne, nameof(CodeListId))]
-    [ExcelIgnore]
-    public CodeListStd? CodeListStd { get; set; }
-    
 }

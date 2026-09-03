@@ -18,6 +18,9 @@ public partial class ValueLevelsView : UserControl, IActivatableView, IView
         {
             if (DataContext is ValueLevelsViewModel vm)
             {
+                disposables.Add(vm.RegisterActiveProjectRefresh(
+                    () => vm.ExecuteLoadingAsync(vm.LoadDataAsync)));
+
                 Dispatcher.UIThread.InvokeAsync(async () =>
                 {
                     await vm.ExecuteLoadingAsync(async () =>

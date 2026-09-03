@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Linq;
 using PatChes.Models;
+using PatChes.Models.Settings;
 using PatChes.Services.Interface;
 using SqlSugar;
 using Validator.Define;
@@ -16,7 +17,7 @@ namespace PatChes.Services;
 public sealed class DefineXmlValidationService(
     IDefineXmlExportService defineXmlExportService,
     ICurrentProjectService currentProjectService,
-    ISqlSugarClient sqlSugar,
+    SqlSugarScope sqlSugar,
     IDefineValidator defineValidator) : IDefineXmlValidationService
 {
     private const string EntityType = "Define";
@@ -25,10 +26,22 @@ public sealed class DefineXmlValidationService(
     {
         var project = currentProjectService.CurrentProject
             ?? throw new InvalidOperationException("Please select a project before validating Define XML.");
+        var cdiscDataType = currentProjectService.CdiscDataType;
+        await sqlSugar.Deleteable<DefineIssue>()
+            .Where(x => x.ProjectId == project.Id && x.CdiscDataType == cdiscDataType)
+            .ExecuteCommandAsync();
+
         var xml = await defineXmlExportService.GenerateXmlAsync();
+        var (datasetLabels, variableLabels) = await LoadStandardCatalogAsync(cdiscDataType);
+        var codeListExtensible = await LoadCodeListExtensibleAsync();
+        var defineXmlTerminology = await LoadDefineXmlTerminologyAsync();
         var validationResult = await Task.Run(() => defineValidator.Validate(xml, new DefineValidationOptions(
             GetOdmSchemaPath(),
-            GetDefineSchemaPath())));
+            GetDefineSchemaPath(),
+            datasetLabels,
+            variableLabels,
+            codeListExtensible,
+            defineXmlTerminology)));
         var now = DateTime.UtcNow;
         var contextResolver = DefineIssueContextResolver.Create(xml);
         var issues = validationResult.Diagnostics.Select(diagnostic =>
@@ -49,15 +62,16 @@ public sealed class DefineXmlValidationService(
             };
         }).ToList();
 
-        await sqlSugar.Ado.UseTranAsync(async () =>
+        var projectDb = sqlSugar.GetConnectionScope("project");
+        await projectDb.Ado.UseTranAsync(async () =>
         {
-            await sqlSugar.Deleteable<DefineIssue>()
+            await projectDb.Deleteable<DefineIssue>()
                 .Where(x => x.ProjectId == project.Id &&
                             x.CdiscDataType == currentProjectService.CdiscDataType)
                 .ExecuteCommandAsync();
 
             if (issues.Count > 0)
-                await sqlSugar.Insertable(issues).ExecuteCommandAsync();
+                await projectDb.Insertable(issues).ExecuteCommandAsync();
         });
 
         return new DefineXmlValidationResult(
@@ -68,6 +82,89 @@ public sealed class DefineXmlValidationService(
                 diagnostic.Message,
                 diagnostic.Severity == DefineDiagnosticSeverity.Error ? "Error" : "Warning",
                 diagnostic.RuleId)).ToList());
+    }
+
+    private async Task<(IReadOnlyDictionary<string, string> DatasetLabels, IReadOnlyDictionary<string, string> VariableLabels)>
+        LoadStandardCatalogAsync(PatChes.Models.Enums.CdiscDataType cdiscDataType)
+    {
+        var datasetRows = await sqlSugar.AsTenant()
+            .QueryableWithAttr<DatasetTemplate>()
+            .Where(template => template.CdiscDataType == cdiscDataType && template.Name != null)
+            .Select(template => new { template.Name, template.Label })
+            .ToListAsync();
+        var datasetLabels = datasetRows
+            .Where(row => !string.IsNullOrWhiteSpace(row.Name) && !string.IsNullOrWhiteSpace(row.Label))
+            .GroupBy(row => row.Name!.Trim().ToUpperInvariant(), StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Select(row => row.Label!.Trim()).First(label => label.Length > 0),
+                StringComparer.Ordinal);
+
+        var variableRows = await sqlSugar.AsTenant()
+            .QueryableWithAttr<VariableTemplate>()
+            .Where(template => template.CdiscDataType == cdiscDataType &&
+                               template.DatasetName != null &&
+                               template.VariableName != null)
+            .Select(template => new { template.DatasetName, template.VariableName, template.Label })
+            .ToListAsync();
+        var variableLabels = variableRows
+            .Where(row => !string.IsNullOrWhiteSpace(row.DatasetName) &&
+                          !string.IsNullOrWhiteSpace(row.VariableName) &&
+                          !string.IsNullOrWhiteSpace(row.Label))
+            .GroupBy(
+                row => row.DatasetName!.Trim().ToUpperInvariant() + "." + row.VariableName!.Trim().ToUpperInvariant(),
+                StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Select(row => row.Label!.Trim()).First(label => label.Length > 0),
+                StringComparer.Ordinal);
+
+        return (datasetLabels, variableLabels);
+    }
+
+    private async Task<IReadOnlyDictionary<string, string>> LoadCodeListExtensibleAsync()
+    {
+        var rows = await sqlSugar.AsTenant()
+            .QueryableWithAttr<CodeListReference>()
+            .Where(reference => !string.IsNullOrWhiteSpace(reference.Extensible))
+            .Select(reference => new { reference.CodeListRef, reference.CodeListCode, reference.Extensible })
+            .ToListAsync();
+
+        var extensible = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows)
+        {
+            if (string.IsNullOrWhiteSpace(row.Extensible))
+                continue;
+            if (!string.IsNullOrWhiteSpace(row.CodeListRef))
+                extensible[row.CodeListRef] = row.Extensible!;
+            if (!string.IsNullOrWhiteSpace(row.CodeListCode))
+                extensible[row.CodeListCode] = row.Extensible!;
+        }
+
+        return extensible;
+    }
+
+    private async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadDefineXmlTerminologyAsync()
+    {
+        var rows = await sqlSugar.AsTenant()
+            .QueryableWithAttr<DefineXmlTerminology>()
+            .Where(term => !string.IsNullOrWhiteSpace(term.CodeListRef) &&
+                           !string.IsNullOrWhiteSpace(term.CodeValue))
+            .Select(term => new { term.CodeListRef, term.CodeValue, term.DecodedValue })
+            .ToListAsync();
+
+        return rows
+            .GroupBy(row => row.CodeListRef!, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyDictionary<string, string>)group
+                    .GroupBy(row => row.CodeValue!, StringComparer.Ordinal)
+                    .ToDictionary(
+                        item => item.Key,
+                        item => item.Select(row => row.DecodedValue)
+                            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? string.Empty,
+                        StringComparer.Ordinal),
+                StringComparer.Ordinal);
     }
 
     private static string GetOdmSchemaPath() => GetSchemaPath(

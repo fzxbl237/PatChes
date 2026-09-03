@@ -1,6 +1,5 @@
 ﻿using AsyncNavigation;
 using System;
-using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -16,11 +15,13 @@ using Avalonia.Collections;
 using AtomUI.Controls;
 using Avalonia.Threading;
 using PatChes.Constants;
+using PatChes.Controls.DataGrid;
 using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
+using PatChes.Models.Settings;
 using PatChes.Services;
 using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -31,6 +32,7 @@ using FluentValidation;
 using MapsterMapper;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
+using PatChes.Messages;
 using NavigationContext = AsyncNavigation.NavigationContext;
 using ReactiveUI;
 using ReactiveUI.Primitives.Disposables;
@@ -51,6 +53,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IMapper _mapper;
     private readonly IValidator<VariableDto> _validator;
+    private readonly ILookupStore _lookupStore;
 
     public AvaloniaList<string> Yns { get; set; } = ["Yes", "No"]; 
     public AvaloniaList<string> DataTypes { get; set; } = [.. ConstantOptions.DataTypes];
@@ -62,16 +65,17 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     private readonly SourceCache<VariableDto, int> _sourceCache = new(o => o.Id);
 
     [ObservableProperty] private string? _searchText;
+    [ObservableProperty] private VariableDto? _scrollTarget;
     [ObservableProperty] private bool _isErrorOnly;
     [ObservableProperty] private bool _hasChanges;
+    [ObservableProperty] private bool _isInitialLoadCompleted;
+    [ObservableProperty] private bool _showLoading = true;
     [ObservableProperty] private string? _datasetFilter;
     [ObservableProperty] private string? _variableFilter;
     
     
-    private FrozenDictionary<string, Method>? _frozenMethodDictionary;
-    private FrozenDictionary<string, Comment>? _frozenCommentDictionary;
-    private FrozenDictionary<string, CodeList>? _frozenCodeListDictionary;
-    private FrozenDictionary<string, Dictionary>? _frozenDictionaryDictionary;
+    private IReadOnlyDictionary<TemplateVariableKey, TemplateVariableDefinition> _templateVariableDefinitions =
+        new Dictionary<TemplateVariableKey, TemplateVariableDefinition>();
     
     public AvaloniaList<IAutoCompleteOption> MethodOptions { get; set; } = [];
     public AvaloniaList<IAutoCompleteOption> CommentOptions { get; set; } = [];
@@ -109,6 +113,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         _currentProjectService = currentProjectService;
         _mapper = mapper;
         _validator = validator;
+        _lookupStore = lookupStore;
 
         var filter = Observable.Merge(
                 this.WhenValueChanged(t => t.SearchText)
@@ -123,7 +128,6 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             .SortAndBind(out _variables, SortExpressionComparer<VariableDto>.Ascending(o => o.DatasetName??string.Empty).ThenByAscending(o => o.Order))
             .Subscribe()
             .DisposeWith(_disposables);
-
         lookupStore.Methods
             .ToCollection()
             .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
@@ -163,6 +167,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         
 
     }
+
     partial void OnIsErrorOnlyChanged(bool value) => _sourceCache.Refresh();
 
     private Func<VariableDto, bool> BuildFilter()
@@ -183,19 +188,60 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         return (!string.IsNullOrWhiteSpace(value) && value.Contains(searchText!, StringComparison.OrdinalIgnoreCase));
     }
     
+    public async Task LoadInitialDataAsync()
+    {
+        if (IsInitialLoadCompleted)
+            return;
+
+        var defineDataChangeVersion = DefineDataChangeVersion;
+        ShowLoading = true;
+        try
+        {
+            await LoadVariablesAsync();
+
+            var target = _sourceCache.Count;
+            for (var attempts = 0; attempts < 30 && Variables.Count != target; attempts++)
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+
+            IsInitialLoadCompleted = IsDefineDataVersionCurrent(defineDataChangeVersion);
+        }
+        catch
+        {
+            ShowLoading = false;
+            throw;
+        }
+    }
+
+    public void CompleteInitialLoad()
+    {
+        if (IsInitialLoadCompleted)
+            ShowLoading = false;
+    }
+
+    protected override void OnDefineDataChanged(DefineDataChangedMessage message)
+    {
+        IsInitialLoadCompleted = false;
+    }
+
     public async Task LoadVariablesAsync()
     {
         foreach (var variableDto in _sourceCache.Items)
-        {
             variableDto.PropertyChanged -= VariableDtoOnPropertyChanged;
-        }
 
-        var list = await _variableService.GetAllVariableDtosAsync();
+        var variableTask = _variableService.GetAllVariableDtosAsync();
+        var templateDefinitionsTask = _variableService.GetTemplateVariableDefinitionsAsync(
+            _currentProjectService.CdiscDataType);
+        await Task.WhenAll(variableTask, templateDefinitionsTask);
+
+        var list = await variableTask;
+        _templateVariableDefinitions = await templateDefinitionsTask;
         foreach (var variableDto in list)
         {
-            await _validator.ValidateDtoAsync(variableDto);
+            await _validator.ValidateDtoAsync(variableDto, _templateVariableDefinitions);
             variableDto.PropertyChanged += VariableDtoOnPropertyChanged;
         }
+
         _sourceCache.Edit(o =>
         {
             o.Clear();
@@ -240,8 +286,23 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         {
             switch (e.PropertyName)
             {
+                case nameof(VariableDto.DatasetName):
                 case nameof(VariableDto.VariableName):
-                    await _validator.ValidateDtoAsync(variableDto, nameof(VariableDto.VariableName), nameof(VariableDto.Origin), nameof(VariableDto.CodeListUniqueId));
+                    await _validator.ValidateDtoAsync(
+                        variableDto,
+                        _templateVariableDefinitions,
+                        nameof(VariableDto.DatasetName),
+                        nameof(VariableDto.VariableName),
+                        nameof(VariableDto.Label),
+                        nameof(VariableDto.Origin),
+                        nameof(VariableDto.CodeListUniqueId));
+                    break;
+                case nameof(VariableDto.Label):
+                    await _validator.ValidateDtoAsync(
+                        variableDto,
+                        _templateVariableDefinitions,
+                        nameof(VariableDto.VariableName),
+                        nameof(VariableDto.Label));
                     break;
                 case nameof(VariableDto.DataType):
                     await _validator.ValidateDtoAsync(variableDto, nameof(VariableDto.DataType), nameof(VariableDto.Length), nameof(VariableDto.SignificantDigits));
@@ -259,6 +320,12 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
                 case nameof(VariableDto.CodeListUniqueId):
                     ApplyCodeList(variableDto, variableDto.CodeListUniqueId);
                     await _validator.ValidateDtoAsync(variableDto, nameof(VariableDto.CodeListUniqueId));
+                    break;
+                case nameof(VariableDto.HasNoData):
+                    await _validator.ValidateDtoAsync(
+                        variableDto,
+                        nameof(VariableDto.HasNoData),
+                        nameof(VariableDto.CommentUniqueId));
                     break;
                 case nameof(VariableDto.CommentUniqueId):
                     ApplyComment(variableDto, variableDto.CommentUniqueId);
@@ -280,8 +347,8 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         if (methodUniqueId == variableDto.Method?.UniqueId)
             return;
 
-        if (string.IsNullOrWhiteSpace(methodUniqueId) || _frozenMethodDictionary == null ||
-            !_frozenMethodDictionary.TryGetValue(methodUniqueId, out var method))
+        if (string.IsNullOrWhiteSpace(methodUniqueId) ||
+            !_lookupStore.MethodsByUniqueId.TryGetValue(methodUniqueId, out var method))
         {
             variableDto.Method = null;
             variableDto.MethodId = 0;
@@ -298,8 +365,8 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         if (codeListUniqueId == variableDto.CodeList?.UniqueId || codeListUniqueId == variableDto.Dictionary?.UniqueId)
             return;
 
-        if (!string.IsNullOrWhiteSpace(codeListUniqueId) && _frozenDictionaryDictionary != null &&
-            _frozenDictionaryDictionary.TryGetValue(codeListUniqueId, out var dictionary))
+        if (!string.IsNullOrWhiteSpace(codeListUniqueId) &&
+            _lookupStore.DictionariesByUniqueId.TryGetValue(codeListUniqueId, out var dictionary))
         {
             variableDto.Dictionary = dictionary;
             variableDto.DictionaryId = dictionary.Id;
@@ -310,8 +377,8 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(codeListUniqueId) && _frozenCodeListDictionary != null &&
-            _frozenCodeListDictionary.TryGetValue(codeListUniqueId, out var codeList))
+        if (!string.IsNullOrWhiteSpace(codeListUniqueId) &&
+            _lookupStore.CodeListsByUniqueId.TryGetValue(codeListUniqueId, out var codeList))
         {
             variableDto.CodeList = codeList;
             variableDto.CodeListId = codeList.Id;
@@ -334,8 +401,8 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         if (commentUniqueId == variableDto.Comment?.UniqueId)
             return;
 
-        if (string.IsNullOrWhiteSpace(commentUniqueId) || _frozenCommentDictionary == null ||
-            !_frozenCommentDictionary.TryGetValue(commentUniqueId, out var comment))
+        if (string.IsNullOrWhiteSpace(commentUniqueId) ||
+            !_lookupStore.CommentsByUniqueId.TryGetValue(commentUniqueId, out var comment))
         {
             variableDto.Comment = null;
             variableDto.CommentId = 0;
@@ -350,10 +417,6 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
     private void RebuildMethodLookups(IReadOnlyCollection<Method> methods)
     {
-        _frozenMethodDictionary = methods
-            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-            .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
-
         MethodOptions.Clear();
         MethodOptions.AddRange(methods
             .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
@@ -371,9 +434,6 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             .Where(o => !o.HasErrors && !string.IsNullOrWhiteSpace(o.UniqueId))
             .ToList();
 
-        _frozenCommentDictionary = validComments
-            .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
-
         CommentOptions.Clear();
         CommentOptions.AddRange(validComments.Select(o => new VariableAutoCompleteOption
         {
@@ -387,13 +447,6 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         IReadOnlyCollection<CodeList> codeLists,
         IReadOnlyCollection<Dictionary> dictionaries)
     {
-        _frozenCodeListDictionary = codeLists
-            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-            .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
-        _frozenDictionaryDictionary = dictionaries
-            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-            .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
-
         CodeListOptions.Clear();
         CodeListOptions.AddRange(dictionaries
             .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
@@ -543,6 +596,31 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             _sourceCache.AddOrUpdate(item);
         }
         _messageService.Success("Code list updated successfully.");
+    }
+
+    [RelayCommand]
+    private async Task EditTermsAsync(VariableDto variable)
+    {
+        if (variable.CodeList == null)
+            return;
+
+        var codeListDto = _mapper.Map<CodeListDto>(variable.CodeList);
+        var result = await _dialogHostService.ShowDialogAsync("EditTermsDialog", new DialogParameters
+        {
+            { "Model", codeListDto }
+        });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<CodeListDto>("Model", out var updatedCodeList))
+            return;
+
+        await _codeListService.UpdateCodeListWithTermsAsync(updatedCodeList);
+        var updatedCodeListEntity = _mapper.Map<CodeList>(updatedCodeList);
+        foreach (var item in _sourceCache.Items.Where(o => o.CodeListId == updatedCodeList.Id).ToList())
+        {
+            item.CodeList = updatedCodeListEntity;
+            _sourceCache.AddOrUpdate(item);
+        }
+        _messageService.Success("Terms updated successfully.");
     }
 
     [RelayCommand]
@@ -869,12 +947,8 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
         await base.OnNavigatedFromAsync(navigationContext);
-        
         foreach (var variableDto in _sourceCache.Items)
-        {
             variableDto.PropertyChanged -= VariableDtoOnPropertyChanged;
-        }
-        _sourceCache.Clear();
     }
 
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
@@ -882,13 +956,29 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         await base.OnNavigatedToAsync(navigationContext);
         var cdiscDataType = _currentProjectService.CdiscDataType;
         Origins.Clear();
-        Origins.AddRange(cdiscDataType == CdiscDataType.Sdtm ? [.. ConstantOptions.SdtmOrigins] : [.. ConstantOptions.AdamOrigins]);
-
+        var origins = cdiscDataType == CdiscDataType.Sdtm
+            ? ConstantOptions.SdtmOrigins
+            : ConstantOptions.AdamOrigins;
+        Origins.AddRange(origins.Distinct(StringComparer.OrdinalIgnoreCase));
+        if (IsInitialLoadCompleted)
+        {
+            foreach (var variableDto in _sourceCache.Items)
+            {
+                variableDto.PropertyChanged -= VariableDtoOnPropertyChanged;
+                variableDto.PropertyChanged += VariableDtoOnPropertyChanged;
+            }
+        }
     }
 
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
     {
-        continuationCallback(true);
+        ContinueNavigationAfterUnsavedChanges(
+            navigationContext,
+            continuationCallback,
+            _dialogHostService,
+            HasChanges,
+            () => SaveCommand.ExecuteAsync(null),
+            () => DiscardCommand.ExecuteAsync(null));
     }
 }

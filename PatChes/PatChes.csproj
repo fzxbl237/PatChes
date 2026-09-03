@@ -2,11 +2,19 @@
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
+        <Version>0.0.1</Version>
         <Nullable>enable</Nullable>
         <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     </PropertyGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>PatChesVersion</_Parameter1>
+            <_Parameter2>$(Version)</_Parameter2>
+        </AssemblyAttribute>
+    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="AsyncNavigation.Avalonia" Version="2.0.2" />
@@ -66,8 +74,16 @@
       <Content Include="Assets\DefineXmlSchema\**\*.xsd">
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       </Content>
+      <Content Include="Assets\DefineXmlTerminology\**\*">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </Content>
       <AvaloniaResource Include="Controls\DataGrid\Themes\**\*.axaml" />
       <None Remove="Assets\paches.png" />
       <AvaloniaResource Include="Assets\paches.png" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <None Remove="Assets\patches_logo_alp.png" />
+      <AvaloniaResource Include="Assets\patches_logo_alp.png" />
     </ItemGroup>
 </Project>

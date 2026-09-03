@@ -9,7 +9,7 @@ public sealed class SasTransportDataSource : AbstractDataSource
 {
     private const int DefaultBufferSize = 80;
     private const int ExtendedBufferSize = 140;
-    private const int MappableRegionSize = 1024 * 1024 * 100;
+    private const int MappableRegionSize = 1024 * 1024 * 4;
     private const int ExpectedNumericWidth = 8;
     private const int NameStrNumPosition = 54;
     private const int DscrptrLabelPosition = 32;
@@ -48,7 +48,7 @@ public sealed class SasTransportDataSource : AbstractDataSource
         48, 48
     };
 
-    private readonly MemoryStream _stream;
+    private readonly Stream _stream;
     private readonly List<Variable> _variables = new();
     private readonly long _bytesTotal;
     private Memory<byte>? _buffer;
@@ -59,12 +59,12 @@ public sealed class SasTransportDataSource : AbstractDataSource
     public SasTransportDataSource(SourceOptions options, DataEntryFactory factory)
         : base(options, factory, Encoding.GetEncoding("ISO-8859-1"))
     {
-        var optionsMemoryStream = options.MemoryStream;
-        if (optionsMemoryStream != null)
-        {
-            _bytesTotal = optionsMemoryStream.Length;
-            _stream = optionsMemoryStream;
-        }
+        var optionsStream = options.Stream ?? throw new ArgumentException("A readable stream is required", nameof(options));
+        if (!optionsStream.CanRead)
+            throw new ArgumentException("The source stream must be readable", nameof(options));
+
+        _bytesTotal = options.StreamLength ?? (optionsStream.CanSeek ? optionsStream.Length : 0);
+        _stream = optionsStream;
         // var source = new FileInfo(options.Source ?? string.Empty);
         // if (!source.Exists)
         // {

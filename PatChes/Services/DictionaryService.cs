@@ -25,7 +25,7 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
             .ToListAsync();
     }
 
-    public async Task<List<Dictionary>> GetAllDictionariesWithoutErorrAsync()
+    public async Task<List<Dictionary>> GetAllDictionariesWithoutErrorAsync()
     {
         return await sqlSugar.Queryable<Dictionary>()
             .Where(x => x.ProjectId == CurrentProjectId && x.CdiscDataType == CurrentDataType && !x.HasErrors)
@@ -44,7 +44,7 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
         return dictionaryDtos;
     }
 
-    public async Task<List<DictionaryDto>> GetAllDictionaryDtosWithoutErorrAsync()
+    public async Task<List<DictionaryDto>> GetAllDictionaryDtosWithoutErrorAsync()
     {
         return await sqlSugar.Queryable<Dictionary>()
             .Where(x => x.ProjectId == CurrentProjectId && x.CdiscDataType == CurrentDataType && !x.HasErrors)

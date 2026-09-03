@@ -43,8 +43,6 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
     public AvaloniaList<string> Types { get; set; } = ["text", "integer", "float","datetime","date","time",
         "partialDate","partialTime","partialDateTime","incompleteDatetime","durationDatetime","intervalDatetime"];
 
-    public AvaloniaList<string?> Terminologies  { get; set; } = [];
-    
     [ObservableProperty]
     private AvaloniaList<CodeListOption> _codeLists = [];
     
@@ -110,11 +108,6 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
                                      (parameters.ContainsKey("Variable") ||
                                       (parameters.TryGetValue<bool>("SelectVariable", out var selectVariable) && selectVariable));
 
-
-        Terminologies.Clear();
-        var list = _sqlSugar.Queryable<CodeListStd>().Select(o => o.Terminology).Distinct().ToList();
-        Terminologies.Add(" ");
-        Terminologies.AddRange(list);
         if (IsInEditMode && model != null)
         {
             CodeListDto = model;
@@ -125,21 +118,10 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
             parameters.TryGetValue<VariableDto>("Variable", out var defaultVariable);
             await LoadVariablesAsync(defaultVariable);
         }
-        if (IsInEditMode && !string.IsNullOrWhiteSpace(CodeListDto.Terminology))
-        {
-            CodeListDto.Terminology = Terminologies.FirstOrDefault(o =>
-                string.Equals(o, CodeListDto.Terminology, StringComparison.OrdinalIgnoreCase))
-                ?? CodeListDto.Terminology;
-        }
         await LoadComments();
         if (IsInEditMode && CodeListDto.CommentId > 0)
         {
             SelectedComment = Comments.FirstOrDefault(o => o.Content is Comment comment && comment.Id == CodeListDto.CommentId);
-        }
-
-        if (!IsInEditMode && Terminologies.Count >= 2)
-        {
-            CodeListDto.Terminology = Terminologies[1];
         }
 
         CodeListDto.PropertyChanged += CodeListDtoOnPropertyChanged;

@@ -46,7 +46,7 @@ public class ValueLevelService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueS
         return list;
     }
 
-    public async Task<List<ValueLevelDto>> GetAllValueLevelDtosWithoutErorrAsync()
+    public async Task<List<ValueLevelDto>> GetAllValueLevelDtosWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<ValueLevel>()
@@ -64,7 +64,7 @@ public class ValueLevelService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueS
             .ToListAsync();
     }
 
-    public async Task<List<ValueLevel>> GetAllValueLevelsWithoutErorrAsync()
+    public async Task<List<ValueLevel>> GetAllValueLevelsWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<ValueLevel>()

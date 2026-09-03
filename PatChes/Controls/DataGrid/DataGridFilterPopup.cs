@@ -1,17 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Layout;
-using Avalonia.Media;
 using AtomButton = AtomUI.Desktop.Controls.Button;
 using AtomCheckBox = AtomUI.Desktop.Controls.CheckBox;
 using AtomLineEdit = AtomUI.Desktop.Controls.LineEdit;
 using AtomListBox = AtomUI.Desktop.Controls.ListBox;
-using AtomListBoxItem = AtomUI.Desktop.Controls.ListBoxItem;
 
 namespace PatChes.Controls.DataGrid;
 
@@ -21,7 +19,8 @@ public class DataGridFilterPopup : TemplatedControl
     private AtomListBox? _filterList;
     private AtomCheckBox? _selectAllCheckBox;
     private readonly List<FilterItem> _items = new();
-    private static readonly IBrush TextPrimary = new SolidColorBrush(Color.Parse("#1E293B"));
+    private readonly Avalonia.Collections.AvaloniaList<FilterItem> _visibleItems = [];
+    private bool _isUpdatingSelection;
 
     public DataGridColumn? Column { get; set; }
     public DataGrid? OwningGrid { get; set; }
@@ -38,61 +37,33 @@ public class DataGridFilterPopup : TemplatedControl
         _pendingUniqueValues = uniqueValues;
         _pendingSelectedValues = selectedValues;
         _hasInitialFilter = selectedValues != null;
-        if (_filterList != null) PopulateItems(uniqueValues, selectedValues);
+        if (_filterList != null)
+        {
+            PopulateItems(uniqueValues, selectedValues);
+            _pendingUniqueValues = null;
+            _pendingSelectedValues = null;
+        }
     }
 
     private void PopulateItems(List<string> uniqueValues, HashSet<string>? selectedValues)
     {
         _items.Clear();
-        _filterList!.Items.Clear();
         var sorted = uniqueValues.OrderBy(v => v, StringComparer.OrdinalIgnoreCase).ToList();
         foreach (var val in sorted)
         {
             bool isChecked = selectedValues == null || selectedValues.Count == 0 || selectedValues.Contains(val);
             var displayText = string.IsNullOrEmpty(val) ? "(\u7A7A\u767D)" : val;
-            var item = new FilterItem { Value = val, IsChecked = isChecked };
-            item.ListItem = CreateListBoxItem(item, displayText);
-            _items.Add(item);
-            _filterList!.Items.Add(item.ListItem);
+            _items.Add(new FilterItem(this, val, displayText, isChecked));
         }
+
+        RenderMatchingItems(GetSearchText());
         SyncSelectAll();
     }
 
-    private AtomListBoxItem CreateListBoxItem(FilterItem item, string displayText)
+    private void OnFilterItemCheckedChanged()
     {
-        var checkBox = new AtomCheckBox
-        {
-            IsChecked = item.IsChecked,
-            IsHitTestVisible = false,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(4, 0) };
-        panel.Children.Add(checkBox);
-        panel.Children.Add(new TextBlock
-        {
-            Text = displayText,
-            FontSize = 13,
-            TextWrapping = TextWrapping.NoWrap,
-            VerticalAlignment = VerticalAlignment.Center,
-            Foreground = TextPrimary,
-        });
-        var container = new AtomListBoxItem
-        {
-            Content = panel,
-            Padding = new Thickness(6, 3),
-            Margin = new Thickness(0, 0),
-            Cursor = new Cursor(StandardCursorType.Hand),
-        };
-        item.CheckBox = checkBox;
-        container.AddHandler(PointerPressedEvent, (_, e) =>
-        {
-            if (!e.GetCurrentPoint(container).Properties.IsLeftButtonPressed) return;
-            item.IsChecked = !item.IsChecked;
-            UpdateItemVisual(item);
+        if (!_isUpdatingSelection)
             SyncSelectAll();
-            e.Handled = true;
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        return container;
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -101,14 +72,14 @@ public class DataGridFilterPopup : TemplatedControl
         _searchBox = e.NameScope.Find<AtomLineEdit>("PART_SearchBox");
         _filterList = e.NameScope.Find<AtomListBox>("PART_FilterList");
         _selectAllCheckBox = e.NameScope.Find<AtomCheckBox>("PART_SelectAllCheckBox");
+        if (_filterList != null) _filterList.ItemsSource = _visibleItems;
         if (_searchBox != null) _searchBox.TextChanged += (_, _) => DoSearch();
-        if (_selectAllCheckBox != null) _selectAllCheckBox.PointerPressed += (_, e) =>
+        if (_selectAllCheckBox != null) _selectAllCheckBox.AddHandler(PointerPressedEvent, (_, e) =>
         {
-            var visibleItems = GetVisibleItems().ToList();
-            bool allChecked = visibleItems.Count > 0 && visibleItems.All(i => i.IsChecked);
-            SetSelectAll(!allChecked);
+            if (!e.GetCurrentPoint(_selectAllCheckBox).Properties.IsLeftButtonPressed) return;
+            SetSelectAll(_selectAllCheckBox.IsChecked != true);
             e.Handled = true;
-        };
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         var sortAsc = e.NameScope.Find<AtomButton>("PART_SortAsc");
         var sortDesc = e.NameScope.Find<AtomButton>("PART_SortDesc");
         if (sortAsc != null) sortAsc.Click += (_, _) => SortItems(true);
@@ -125,8 +96,7 @@ public class DataGridFilterPopup : TemplatedControl
         {
             if (Column == null) return;
             var searchText = GetSearchText();
-            var visibleItems = GetVisibleItems(searchText).ToList();
-            var selected = visibleItems
+            var selected = _visibleItems
                 .Where(i => i.IsChecked)
                 .Select(i => i.Value)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -135,6 +105,7 @@ public class DataGridFilterPopup : TemplatedControl
             {
                 if (_hasInitialFilter)
                 {
+                    var visibleItems = _visibleItems.ToHashSet();
                     foreach (var item in _items.Where(i => !visibleItems.Contains(i) && i.IsChecked))
                         selected.Add(item.Value);
                 }
@@ -155,30 +126,30 @@ public class DataGridFilterPopup : TemplatedControl
         {
             PopulateItems(_pendingUniqueValues, _pendingSelectedValues);
             _pendingUniqueValues = null;
+            _pendingSelectedValues = null;
         }
     }
 
     private void SetSelectAll(bool val)
     {
-        foreach (var item in GetVisibleItems())
+        _isUpdatingSelection = true;
+        try
         {
-            item.IsChecked = val;
-            UpdateItemVisual(item);
+            foreach (var item in _visibleItems)
+                item.IsChecked = val;
         }
-        SyncSelectAll();
-    }
+        finally
+        {
+            _isUpdatingSelection = false;
+        }
 
-    private static void UpdateItemVisual(FilterItem item)
-    {
-        if (item.CheckBox != null && item.CheckBox.IsChecked != item.IsChecked)
-            item.CheckBox.IsChecked = item.IsChecked;
+        SyncSelectAll();
     }
 
     private void SyncSelectAll()
     {
-        var visibleItems = GetVisibleItems().ToList();
-        bool allChecked = visibleItems.Count > 0 && visibleItems.All(i => i.IsChecked);
-        bool noneChecked = visibleItems.Count == 0 || visibleItems.All(i => !i.IsChecked);
+        bool allChecked = _visibleItems.Count > 0 && _visibleItems.All(i => i.IsChecked);
+        bool noneChecked = _visibleItems.Count == 0 || _visibleItems.All(i => !i.IsChecked);
         if (_selectAllCheckBox != null)
             _selectAllCheckBox.IsChecked = allChecked ? true : noneChecked ? false : null;
     }
@@ -202,14 +173,8 @@ public class DataGridFilterPopup : TemplatedControl
 
     private void RenderMatchingItems(string text)
     {
-        if (_filterList == null) return;
-        _filterList.Items.Clear();
-        foreach (var item in GetVisibleItems(text))
-        {
-            var displayText = string.IsNullOrEmpty(item.Value) ? "(空白)" : item.Value;
-            item.ListItem = CreateListBoxItem(item, displayText);
-            _filterList.Items.Add(item.ListItem);
-        }
+        _visibleItems.Clear();
+        _visibleItems.AddRange(GetVisibleItems(text));
     }
 
     private void SortItems(bool ascending)
@@ -224,11 +189,37 @@ public class DataGridFilterPopup : TemplatedControl
         RenderMatchingItems(text);
     }
 
-    private class FilterItem
+    private sealed class FilterItem : INotifyPropertyChanged
     {
-        public string Value { get; set; } = "";
-        public bool IsChecked { get; set; } = true;
-        public AtomListBoxItem ListItem { get; set; } = null!;
-        public AtomCheckBox? CheckBox { get; set; }
+        private static readonly PropertyChangedEventArgs IsCheckedChangedEventArgs = new(nameof(IsChecked));
+        private readonly DataGridFilterPopup _owner;
+        private bool _isChecked;
+
+        public FilterItem(DataGridFilterPopup owner, string value, string displayText, bool isChecked)
+        {
+            _owner = owner;
+            Value = value;
+            DisplayText = displayText;
+            _isChecked = isChecked;
+        }
+
+        public string Value { get; }
+        public string DisplayText { get; }
+
+        public bool IsChecked
+        {
+            get => _isChecked;
+            set
+            {
+                if (_isChecked == value)
+                    return;
+
+                _isChecked = value;
+                PropertyChanged?.Invoke(this, IsCheckedChangedEventArgs);
+                _owner.OnFilterItemCheckedChanged();
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 }

@@ -1,15 +1,16 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Threading.Tasks;
 using PatChes.Models;
 using PatChes.Models.Dto;
+using PatChes.Models.Settings;
 
 namespace PatChes.Services.Interface;
 
 public interface ITermService
 {
     Task<List<TermDto>> GetAllTermDtosAsync();
-    Task<List<TermDto>> GetAllTermDtosWithoutErorrAsync();
-    Task<List<Term>> GetAllTermsWithoutErorrAsync();
+    Task<List<TermDto>> GetAllTermDtosWithoutErrorAsync();
+    Task<List<Term>> GetAllTermsWithoutErrorAsync();
     
     Task<List<Term>?> GetTermsByCodeListIdAsync(int? codeListId);
     
@@ -17,12 +18,10 @@ public interface ITermService
     
     Task<List<string?>> GetTermCodesByCodeListIdAsync(string? codeListId);
 
-    Task<TermStd?> GetTermStdAsync(string? codeListCode, string? term);
+    Task<CodeListTerm?> GetCodeListTermByCodeValueAsync(string? codeListCode, string? codeValue);
     
-    Task<List<TermStd>?> GetTermStdsAsync(string? codeListCode, List<string?> codes);
-    
-    Task<List<TermStd>?> GetExclusiveTermStdsAsync(string? forCodeListId, string? withCodeListId,string? codeListCode);
-    
+    Task<Dictionary<string, CodeListTerm?>> GetTermDictionaryByCodeListCodeAsync(string? codeListCode);
+
     Task<int> DeleteTermAsync(TermDto termDto);
     
     Task<int> UpdateTermAsync(TermDto termDto);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using PatChes.Models.Enums;
 using FluentValidation.Results;
 using SqlSugar;
@@ -102,8 +102,9 @@ public class Variable
 
     [SugarColumn(IsIgnore=true)]
     public bool IsPremVariable =>
-        (Core.Equals("Required") || Core.Equals("Expected") ||
-         Core.Equals("Permissible"));
+        string.Equals(Core, "Required", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Core, "Expected", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Core, "Permissible", StringComparison.OrdinalIgnoreCase);
 
     [SugarColumn(IsNullable = true)]
     public string? Core { get; set; }

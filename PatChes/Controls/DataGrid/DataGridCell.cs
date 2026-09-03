@@ -1,4 +1,5 @@
-﻿﻿using System.Linq;
+﻿﻿
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -42,6 +43,7 @@ public class DataGridCell : Control
 
     private Border? _border;
     private Control? _displayElement;
+    private Control? _cellContentElement;
     private Control? _editingElement;
     private object? _uneditedValue;
     private bool _built;
@@ -86,13 +88,16 @@ public class DataGridCell : Control
     public void EnsureBuilt()
     {
         if (_built && _border != null) return;
+        var grid = OwningRow?.OwningGrid;
         if (_border == null)
         {
             _border = new Border { ClipToBounds = true };
             LogicalChildren.Add(_border);
             VisualChildren.Add(_border);
         }
-        _displayElement = Column?.GenerateElement(this, DataItem);
+
+        _cellContentElement = Column?.GenerateElement(this, DataItem);
+        _displayElement = _cellContentElement;
         if (_displayElement != null && Column != null && DataItem != null)
         {
             _displayElement = FloatingBar.Build(Column, this, _displayElement, DataItem);
@@ -165,10 +170,27 @@ public class DataGridCell : Control
         checkBox.IsChecked = OwningRow?.OwningGrid?.IsItemSelected(DataItem) == true;
     }
 
+    internal bool TryReuseDisplay()
+    {
+        if (_border == null || _displayElement == null || _cellContentElement == null || Column == null)
+            return false;
+
+        if (!Column.TryUpdateElement(this, _cellContentElement, DataItem))
+            return false;
+
+        if (!FloatingBar.TryUpdateRow(Column, _displayElement, DataItem))
+            return false;
+
+        ContentControl = _displayElement;
+        UpdateBg();
+        return true;
+    }
+
     public void ResetDisplay()
     {
         if (_border == null) return;
-        _displayElement = Column?.GenerateElement(this, DataItem);
+        _cellContentElement = Column?.GenerateElement(this, DataItem);
+        _displayElement = _cellContentElement;
         if (_displayElement != null && Column != null && DataItem != null)
         {
             _displayElement = FloatingBar.Build(Column, this, _displayElement, DataItem);
@@ -236,7 +258,8 @@ public class DataGridCell : Control
     private void SwapToDisplayElement()
     {
         if (_border == null) return;
-        _displayElement = Column?.GenerateElement(this, DataItem);
+        _cellContentElement = Column?.GenerateElement(this, DataItem);
+        _displayElement = _cellContentElement;
         if (_displayElement != null && Column != null && DataItem != null)
         {
             _displayElement = FloatingBar.Build(Column, this, _displayElement, DataItem);
@@ -267,6 +290,9 @@ public class DataGridCell : Control
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
+        if (FloatingBar.IsPopupSource(e.Source))
+            return;
+
         base.OnPointerPressed(e);
         if (e.Handled)
             return;

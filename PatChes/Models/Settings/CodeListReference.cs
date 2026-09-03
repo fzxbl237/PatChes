@@ -13,5 +13,8 @@ public class CodeListReference
     public string? CodeListCode { get; set; }
     
     [SugarColumn(IsNullable = true, ColumnName = "code_list_name")]
-    public string? CodeListName { get; set; }  
+    public string? CodeListName { get; set; }
+
+    [SugarColumn(IsNullable = true, ColumnName = "extensible")]
+    public string? Extensible { get; set; }
 }

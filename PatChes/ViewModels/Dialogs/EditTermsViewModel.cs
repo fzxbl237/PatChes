@@ -25,8 +25,6 @@ using DialogHostAvalonia;
 using FluentValidation;
 using LiteDB;
 using MapsterMapper;
-using P21.Validator.Api.Options;
-using P21.Validator.Data;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using SqlSugar;
@@ -45,6 +43,7 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
     private readonly ISqlSugarClient _sqlSugar;
     private readonly ILiteDatabase _liteDatabase;
     private readonly ILiteCollection<ProjectFile> _projectFiles;
+    private readonly ISdtmXptImportService _sdtmXptImportService;
     private CodeListDto _codeList = new();
 
     public string? DialogHostName { get; set; } = "Root";
@@ -64,7 +63,8 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         IValidator<TermDto> validator,
         IMapper mapper,
         ISqlSugarClient sqlSugar,
-        ILiteDatabase liteDatabase)
+        ILiteDatabase liteDatabase,
+        ISdtmXptImportService sdtmXptImportService)
     {
         _codeListService = codeListService;
         _termService = termService;
@@ -76,7 +76,8 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         _sqlSugar = sqlSugar;
         _liteDatabase = liteDatabase;
         _projectFiles = liteDatabase.GetCollection<ProjectFile>("project_files");
-        TermOptionsAsyncLoader = new TermOptionsAsyncLoader(sqlSugar);
+        _sdtmXptImportService = sdtmXptImportService;
+        TermOptionsAsyncLoader = new TermOptionsAsyncLoader(_codeListService);
         Terms.CollectionChanged += OnTermsCollectionChanged;
     }
 
@@ -91,11 +92,13 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         _codeList = _mapper.Map<CodeListDto>(model);
         Title = $"Edit Terms: {_codeList.UniqueId}";
 
-        var references = await _codeListService.GetAllCodeListReferencesAsync();
-        TermOptionsAsyncLoader.CodeListReference = references.FirstOrDefault(reference =>
-            string.Equals(reference.CodeListRef, _codeList.UniqueId, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(reference.CodeListRef?.Split('.').LastOrDefault(), _codeList.UniqueId, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(reference.CodeListCode, _codeList.Code, StringComparison.OrdinalIgnoreCase));
+        TermOptionsAsyncLoader.CodeListCode = _codeList.Code;
+
+        // var references = await _codeListService.GetAllCodeListReferencesAsync();
+        // TermOptionsAsyncLoader.CodeListReference = references.FirstOrDefault(reference =>
+        //     string.Equals(reference.CodeListRef, _codeList.UniqueId, StringComparison.OrdinalIgnoreCase)
+        //     || string.Equals(reference.CodeListRef?.Split('.').LastOrDefault(), _codeList.UniqueId, StringComparison.OrdinalIgnoreCase)
+        //     || string.Equals(reference.CodeListCode, _codeList.Code, StringComparison.OrdinalIgnoreCase));
 
         var terms = await _termService.GetTermDtosByCodeListIdAsync(_codeList.Id) ?? [];
         Terms.AddRange(terms);
@@ -176,22 +179,24 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
             return;
         }
 
-        var values = await Task.Run(() => ReadDistinctValues(projectFile, variableName));
+        var values = await _sdtmXptImportService.ReadDistinctValuesAsync(projectFile, variableName);
         if (values.Count == 0)
         {
             _messageService.Warning($"No non-empty values were found for {datasetName}.{variableName}.");
             return;
         }
 
-        var codeListRef = TermOptionsAsyncLoader.CodeListReference?.CodeListRef;
-        var standardTerms = string.IsNullOrWhiteSpace(codeListRef)
-            ? []
-            : await _codeListService.GetCodeListTermsAsync(codeListRef);
-        var standardTermsByValue = standardTerms
-            .Where(term => !string.IsNullOrWhiteSpace(term.CodeValue))
-            .GroupBy(term => term.CodeValue!, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        // var codeListRef = TermOptionsAsyncLoader.CodeListReference?.CodeListRef;
+        // var standardTerms = string.IsNullOrWhiteSpace(codeListRef)
+        //     ? []
+        //     : await _codeListService.GetCodeListTermsAsync(codeListRef);
+        // var standardTermsByValue = standardTerms
+        //     .Where(term => !string.IsNullOrWhiteSpace(term.CodeValue))
+        //     .GroupBy(term => term.CodeValue!, StringComparer.Ordinal)
+        //     .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
+        var standardTermsByValue =
+            await _termService.GetTermDictionaryByCodeListCodeAsync(_codeList.Code);
         var combinedTerms = Terms.ToList();
         combinedTerms.AddRange(values.Select(value =>
         {
@@ -221,52 +226,6 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         await ValidateTermsAsync();
         _messageService.Success(
             $"Loaded {values.Count} distinct value(s); added {Math.Max(0, addedCount)} term(s) and removed {removedDuplicateCount} duplicate(s).");
-    }
-
-    private List<string> ReadDistinctValues(ProjectFile projectFile, string variableName)
-    {
-        var storedFile = _liteDatabase.FileStorage.FindById(projectFile.StorageId.ToString());
-        if (storedFile == null)
-            return [];
-
-        using var memoryStream = new MemoryStream();
-        storedFile.CopyTo(memoryStream);
-        memoryStream.Position = 0;
-
-        var validationOptions = ValidationOptions.CreateBuilder().Build();
-        var factory = new DataEntryFactory(validationOptions);
-        var options = SourceOptions.builder()
-            .WithName(Path.GetFileNameWithoutExtension(projectFile.FileName).ToUpperInvariant())
-            .WithMemoryStream(memoryStream)
-            .WithType(SourceOptions.StandardTypes.SasTransport)
-            .Build();
-
-        using var dataSource = new SasTransportDataSource(options, factory);
-        var sourceVariableName = dataSource.GetVariables()
-            .FirstOrDefault(name => string.Equals(name, variableName, StringComparison.OrdinalIgnoreCase));
-        if (string.IsNullOrWhiteSpace(sourceVariableName))
-            return [];
-
-        var values = new HashSet<string>(StringComparer.Ordinal);
-        while (dataSource.HasRecords())
-        {
-            var records = dataSource.GetRecords();
-            if (records.Count == 0)
-                break;
-
-            foreach (var record in records)
-            {
-                var entry = record.GetValue(sourceVariableName);
-                if (entry?.HasValue != true)
-                    continue;
-
-                var value = entry.ToString();
-                if (!string.IsNullOrWhiteSpace(value))
-                    values.Add(value);
-            }
-        }
-
-        return values.OrderBy(value => value, StringComparer.Ordinal).ToList();
     }
 
     private void AttachTerm(TermDto term) => term.PropertyChanged += TermOnPropertyChanged;
@@ -305,13 +264,14 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
             {
                 case nameof(TermDto.Name):
                 {
-                    var codeListRef = TermOptionsAsyncLoader.CodeListReference?.CodeListRef;
-                    var standardTerm = string.IsNullOrWhiteSpace(codeListRef)
-                        ? null
-                        : _sqlSugar.AsTenant().QueryableWithAttr<CodeListTerm>()
-                            .AsWithAttr()
-                            .Where(item => item.CodeListRef == codeListRef && item.CodeValue == term.Name)
-                            .First();
+                    // var codeListRef = TermOptionsAsyncLoader.CodeListReference?.CodeListRef;
+                    // var standardTerm = string.IsNullOrWhiteSpace(codeListRef)
+                    //     ? null
+                    //     : _sqlSugar.AsTenant().QueryableWithAttr<CodeListTerm>()
+                    //         .AsWithAttr()
+                    //         .Where(item => item.CodeListRef == codeListRef && item.CodeValue == term.Name)
+                    //         .First();
+                    var standardTerm = await _termService.GetCodeListTermByCodeValueAsync(_codeList.Code,term.Name);
                     term.Code = standardTerm?.Code ?? string.Empty;
                     term.DecodedValue = standardTerm?.DecodedValue ?? string.Empty;
                     UpdateTermsDuplicate();
@@ -375,17 +335,15 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
     }
 
     [RelayCommand]
-    private void DeleteSelected()
+    private void DeleteSelected(IReadOnlyList<object>? selectedItems)
     {
-        var selectedTerms = Terms.Where(term => term.IsSelected).ToList();
+        var selectedTerms = selectedItems?.OfType<TermDto>().ToList() ?? [];
         if (selectedTerms.Count == 0)
         {
             _messageService.Info("Please select at least one term to delete.");
             return;
         }
-
-        foreach (var term in selectedTerms)
-            Terms.Remove(term);
+        Terms.RemoveAll(selectedTerms);
     }
 
     [RelayCommand]

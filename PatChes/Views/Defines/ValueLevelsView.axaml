@@ -194,7 +194,7 @@
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
-                                    Header="Delete"
+                                    Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
                         </Setter>
@@ -415,6 +415,8 @@
                 LeftFrozenColumnCount="3"
                 Margin="8,4"
                 RowHeight="32"
+                ScrollIntoViewItem="{Binding ScrollTarget}"
+                SelectScrollIntoViewItem="True"
                 SelectionMode="Extended"
                 SelectionUnit="Cell"
                 x:Name="ValueLevelsGrid">
@@ -425,12 +427,12 @@
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
-                                    Header="Delete"
+                                    Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteSelectedCommand}"
                                     CommandParameter="{Binding #ValueLevelsGrid.SelectedItems}"
-                                    Header="Delete Selected"
+                                    Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
                         </Setter>
@@ -448,6 +450,16 @@
                             Command="{Binding BuildValueLevelsCommand}"
                             Content="Build"
                             Icon="{antd-icons:AntDesignIconProvider Kind=BuildOutlined}"
+                            IsLoading="{Binding BuildValueLevelsCommand.IsRunning}"
+                            Variant="Solid" />
+                        <atom:TextBlock
+                            Text="{Binding ValueLevelImportProgressText}"
+                            VerticalAlignment="Center" />
+                        <atom:Button
+                            Color="Default"
+                            Command="{Binding CancelValueLevelImportCommand}"
+                            Content="Cancel"
+                            IsVisible="{Binding IsValueLevelImporting}"
                             Variant="Solid" />
                         <atom:Button
                             Color="Default"
@@ -619,6 +631,27 @@
                                 </StackPanel>
                             </DataTemplate>
                         </customGrid:DataGridAutoCompleteColumn.OptionTemplate>
+                        <customGrid:FloatingBar.FloatingBarTemplate>
+                            <DataTemplate x:DataType="model:ValueLevelDto">
+                                <Border
+                                    Background="White"
+                                    BorderBrush="{atom:SharedTokenResource ColorPrimary}"
+                                    BorderThickness="0.5"
+                                    BoxShadow="0 1 6 0 #18000000"
+                                    CornerRadius="4"
+                                    Padding="2">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <atom:Button
+                                            ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).EditTermsCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Edit Terms"
+                                            IsVisible="{Binding CodeList, Converter={x:Static converter:Converters.IsNotNull}}"
+                                            SizeType="Small" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </customGrid:FloatingBar.FloatingBarTemplate>
                     </customGrid:DataGridAutoCompleteColumn>
                     <customGrid:DataGridComboBoxColumn
                         Binding="{Binding Origin}"

@@ -24,6 +24,12 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
     public DatasetValidator(ISqlSugarClient sqlSugar)
     {
         _sqlSugar = sqlSugar;
+        RuleFor(x => x.CommentUniqueId)
+            .NotEmpty()
+            .When(x => string.Equals(x.HasNoData?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase))
+            .WithSeverity(Severity.Error)
+            .WithMessage("Comment is required when HasNoData is Yes");
+
         RuleFor(x => x.CommentUniqueId).NotEmpty().When(x=>x.Comment!=null).WithSeverity(Severity.Warning)
             .WithMessage("Comment unique id is required");
         
@@ -39,10 +45,11 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
             var std = await GetStandardDatasetAsync(dto);
             if (std != null)
             {
-                if (dto.Label != std.Label)
+                var standardLabel = GetStandardLabel(dto, std);
+                if (dto.Label != standardLabel)
                 {
                     var validationFailure = new ValidationFailure("Label", 
-                        $"Label is not standard, standard label should be [{std.Label}]")
+                        $"Label is not standard, standard label should be [{standardLabel}]")
                         {
                             Severity = Severity.Warning
                         };
@@ -179,13 +186,33 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
             .WithMessage("Repeating is required");
     }
 
+    private static string? GetStandardLabel(DatasetDto dto, Dataset standardDataset)
+    {
+        if (!string.IsNullOrWhiteSpace(dto.Name) &&
+            dto.Name.StartsWith("SUPP", StringComparison.OrdinalIgnoreCase) &&
+            !dto.Name.Equals("SUPPQUAL", StringComparison.OrdinalIgnoreCase) &&
+            dto.Name.Length > 4)
+        {
+            return $"{standardDataset.Label} of {dto.Name[4..]}";
+        }
+
+        return standardDataset.Label;
+    }
+
     private async Task<Dataset?> GetStandardDatasetAsync(DatasetDto dto)
     {
         if (string.IsNullOrWhiteSpace(dto.Name))
             return null;
 
         var datasets = await GetStandardDatasetsAsync(dto.CdiscDataType);
-        return datasets.TryGetValue(dto.Name, out var std) ? std : null;
+        if (datasets.TryGetValue(dto.Name, out var std))
+            return std;
+
+        if (dto.Name.StartsWith("SUPP", StringComparison.OrdinalIgnoreCase) &&
+            datasets.TryGetValue("SUPPQUAL", out std))
+            return std;
+
+        return null;
     }
 
     private Task<IReadOnlyDictionary<string, Dataset>> GetStandardDatasetsAsync(CdiscDataType dataType)
@@ -197,8 +224,9 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
 
     private async Task<IReadOnlyDictionary<string, Dataset>> LoadStandardDatasetsAsync(CdiscDataType dataType)
     {
-        var list = await _sqlSugar.Queryable<Dataset>()
-            .Where(o => o.ProjectId == 0 && o.CdiscDataType == dataType)
+        var list = await _sqlSugar.AsTenant().QueryableWithAttr<DatasetTemplate>()
+            .Where(o => o.CdiscDataType == dataType)
+            .Select<Dataset>()
             .ToListAsync();
 
         return list

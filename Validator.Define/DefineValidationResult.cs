@@ -20,4 +20,8 @@ public enum DefineDiagnosticSeverity
 
 public sealed record DefineValidationOptions(
     string OdmSchemaPath,
-    string DefineSchemaPath);
+    string DefineSchemaPath,
+    IReadOnlyDictionary<string, string>? StandardDatasetLabels = null,
+    IReadOnlyDictionary<string, string>? StandardVariableLabels = null,
+    IReadOnlyDictionary<string, string>? CodeListExtensible = null,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? DefineXmlTerminology = null);

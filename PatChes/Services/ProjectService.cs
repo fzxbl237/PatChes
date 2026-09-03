@@ -5,12 +5,18 @@ using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.Dto;
 using PatChes.Services.Interface;
+using LiteDB;
 using MapsterMapper;
 using SqlSugar;
 
 namespace PatChes.Services;
 
-public class ProjectService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueService issueService) : IProjectService
+public class ProjectService(
+    ISqlSugarClient sqlSugar,
+    IMapper mapper,
+    IIssueService issueService,
+    IDatasetService datasetService,
+    ILiteDatabase liteDatabase) : IProjectService
 {
     public async Task<List<Project>> GetAllProjectsAsync()
     {
@@ -30,7 +36,30 @@ public class ProjectService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServ
 
     public async Task<int> DeleteProjectAsync(ProjectDto projectDto)
     {
+        var projectId = projectDto.Id;
+        if (projectId > 0)
+        {
+            await datasetService.DeleteDatasetsByProjectIdAsync(projectId);
+            await sqlSugar.Deleteable<DefineIssue>()
+                .Where(issue => issue.ProjectId == projectId)
+                .ExecuteCommandAsync();
+            DeleteProjectFiles(projectId);
+        }
+
         return await sqlSugar.Deleteable(mapper.Map<Project>(projectDto)).ExecuteCommandAsync();
+    }
+
+    private void DeleteProjectFiles(int projectId)
+    {
+        var files = liteDatabase.GetCollection<ProjectFile>("project_files");
+        var projectFiles = files.Query()
+            .Where(file => file.ProjectId == projectId)
+            .ToList();
+        foreach (var file in projectFiles)
+        {
+            liteDatabase.FileStorage.Delete(file.StorageId.ToString());
+            files.Delete(file.Id);
+        }
     }
 
     public async Task<int> UpdateProjectAsync(ProjectDto projectDto)

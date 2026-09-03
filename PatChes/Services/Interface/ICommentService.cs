@@ -11,11 +11,11 @@ public interface ICommentService
     
     Task<List<CommentDto>> GetAllCommentDtosAsync();
     
-    Task<List<CommentDto>> GetAllCommentDtosWithoutErorrAsync();
+    Task<List<CommentDto>> GetAllCommentDtosWithoutErrorAsync();
     
     Task<bool> CommentExistsAsync(string commentUniqueId);
     
-    Task<List<Comment>> GetAllCommentsWithoutErorrAsync();
+    Task<List<Comment>> GetAllCommentsWithoutErrorAsync();
     
     Task<List<Comment>> GetAllCommentsAsync();
 

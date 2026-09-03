@@ -1,10 +1,12 @@
-using Avalonia.Collections;
+﻿using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace PatChes.Models.Dto;
 
 public partial class ValueLevelDto:BaseDto
 {
+    public int CacheKey { get; set; }
+
     [ObservableProperty] private int _order;
     
     [ObservableProperty] private string? _dataset;

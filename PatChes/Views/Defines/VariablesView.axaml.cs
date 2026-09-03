@@ -1,8 +1,8 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.Threading;
+using System.Threading.Tasks;
 using AsyncNavigation.Abstractions;
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Threading;
 using PatChes.ViewModels.Defines;
 using ReactiveUI;
 using ReactiveUI.Primitives.Disposables;
@@ -16,17 +16,38 @@ public partial class VariablesView : UserControl, IActivatableView, IView
         InitializeComponent();
         this.WhenActivated((MultipleDisposable disposables) =>
         {
-            if (DataContext is VariablesViewModel vm)
-            {
-                Dispatcher.UIThread.InvokeAsync(async () =>
-                {
-                    await vm.ExecuteLoadingAsync(async () =>
-                    {
-                        await Task.Delay(250);
-                        await vm.LoadVariablesAsync();
-                    });
-                });
-            }
+            if (DataContext is not VariablesViewModel vm)
+                return;
+
+            disposables.Add(vm.RegisterActiveProjectRefresh(() => LoadAsync(vm)));
+            if (!vm.IsInitialLoadCompleted)
+                _ = LoadAsync(vm);
         });
+    }
+
+    private async Task LoadAsync(VariablesViewModel vm)
+    {
+        await vm.ExecuteLoadingAsync(async () =>
+        {
+            //await Task.Delay(200);
+            await vm.LoadInitialDataAsync();
+            await WaitForGridLayoutAsync();
+
+            vm.CompleteInitialLoad();
+        });
+    }
+
+    private Task WaitForGridLayoutAsync()
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        EventHandler? handler = null;
+        handler = (_, _) =>
+        {
+            VariablesGrid.LayoutUpdated -= handler;
+            completion.TrySetResult();
+        };
+        VariablesGrid.LayoutUpdated += handler;
+        VariablesGrid.InvalidateMeasure();
+        return completion.Task;
     }
 }

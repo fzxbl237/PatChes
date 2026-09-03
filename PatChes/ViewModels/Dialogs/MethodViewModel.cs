@@ -117,7 +117,7 @@ public partial class MethodViewModel : ObservableObject, IDialogHostAware
 
     private async Task LoadDocuments()
     {
-        var documents = await _documentService.GetAllDocumentsWithoutErorrAsync();
+        var documents = await _documentService.GetAllDocumentsWithoutErrorAsync();
         _frozenDocumentDictionary = documents
             .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
             .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);

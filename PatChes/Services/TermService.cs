@@ -1,10 +1,11 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
+using PatChes.Models.Settings;
 using PatChes.Services.Interface;
 using MapsterMapper;
 using SqlSugar;
@@ -33,7 +34,7 @@ public class TermService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueService
         return list;
     }
 
-    public async Task<List<TermDto>> GetAllTermDtosWithoutErorrAsync()
+    public async Task<List<TermDto>> GetAllTermDtosWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         var list = await sqlSugar.Queryable<Term>()
@@ -44,7 +45,7 @@ public class TermService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueService
         return list;
     }
 
-    public async Task<List<Term>> GetAllTermsWithoutErorrAsync()
+    public async Task<List<Term>> GetAllTermsWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<Term>()
@@ -82,31 +83,30 @@ public class TermService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueService
         return list.Select(o=>o.Code).Distinct().ToList();
     }
 
-    public async Task<TermStd?> GetTermStdAsync(string? codeListCode, string? term)
+    public async Task<CodeListTerm?> GetCodeListTermByCodeValueAsync(string? codeListCode, string? codeValue)
     {
-        var termStds = await sqlSugar.Queryable<TermStd>()
-            .Where(o => o.CodelistCode == codeListCode)
-            .Where(o => o.Name == term)
-            .ToListAsync();
-        if (termStds.Count > 0)
-            return termStds.First();
-        return null;
+        return await sqlSugar.AsTenant()
+            .QueryableWithAttr<CodeListTerm>()
+            .AsWithAttr()
+            .LeftJoin<CodeListReference>((a,b)=>a.CodeListRef==b.CodeListRef)
+            .Where((a,b)=>a.CodeValue == codeValue && b.CodeListCode == codeListCode)
+            .FirstAsync();
     }
 
-    public async Task<List<TermStd>?> GetTermStdsAsync(string? codeListCode, List<string?> codes)
+    public async Task<Dictionary<string, CodeListTerm?>> GetTermDictionaryByCodeListCodeAsync(string? codeListCode)
     {
-        return await sqlSugar.Queryable<TermStd>()
-            .Where(o => o.CodelistCode == codeListCode)
-            .Where(o => codes.Contains(o.Code))
+        var codeListTerms = await sqlSugar.AsTenant()
+            .QueryableWithAttr<CodeListTerm>()
+            .AsWithAttr()
+            .LeftJoin<CodeListReference>((a,b)=>a.CodeListRef==b.CodeListRef)
+            .Where((a,b)=>b.CodeListCode == codeListCode)
             .ToListAsync();
-    }
-
-    public async Task<List<TermStd>?> GetExclusiveTermStdsAsync(string? forCodeListId, string? withCodeListId,string? codeListCode)
-    {
-        var withTerms = await GetTermCodesByCodeListIdAsync(withCodeListId);
-        var forTerms = await GetTermCodesByCodeListIdAsync(forCodeListId);
-        var list = withTerms.Except(forTerms).ToList();
-        return await GetTermStdsAsync(codeListCode,list);
+        var dictionary = codeListTerms
+            .Where(o=>!string.IsNullOrWhiteSpace(o.CodeValue))
+            .GroupBy(o=>o.CodeValue!)
+            .ToDictionary(k=>k.Key,
+                v=>v.FirstOrDefault());
+        return dictionary;
     }
 
     public async Task<int> DeleteTermAsync(TermDto term)

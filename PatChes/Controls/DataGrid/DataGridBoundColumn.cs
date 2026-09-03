@@ -52,6 +52,11 @@ public abstract class DataGridBoundColumn : DataGridColumn
 
     protected abstract Control? GenerateEditingElementDirect(DataGridCell cell, object? dataItem);
 
+    internal override bool TryUpdateElement(DataGridCell cell, Control element, object? dataItem)
+    {
+        return Binding != null;
+    }
+
     protected static BindingBase CloneBinding(BindingBase source)
     {
         if (source is Binding b)

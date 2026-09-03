@@ -33,6 +33,15 @@ public class DataGridTemplateColumn : DataGridColumn
         };
     }
 
+    internal override bool TryUpdateElement(DataGridCell cell, Control element, object? dataItem)
+    {
+        if (CellTemplate == null || dataItem == null)
+            return false;
+
+        element.DataContext = dataItem;
+        return true;
+    }
+
     /// <summary>
     /// Generates the editing element using EditingTemplate, falling back to CellTemplate.
     /// </summary>

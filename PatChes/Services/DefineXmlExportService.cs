@@ -76,6 +76,7 @@ public sealed class DefineXmlExportService(
             .Where(x => x.ProjectId == projectId && x.CdiscDataType == type)
             .OrderBy(x => x.UniqueId).ToListAsync();
 
+        FillMissingValueLevelCodeListUniqueIds(valueLevels, codeLists);
 
         var whereByValueLevel = whereClauses.GroupBy(x => x.ValueLevelId)
             .ToDictionary(x => x.Key, x => x.ToList());
@@ -194,7 +195,7 @@ public sealed class DefineXmlExportService(
             w.WriteStartElement("def", "ValueListDef", Def); Attr(w, "OID", $"VL.{Part(group.Key.Item1, "DATASET")}.{Part(group.Key.Item2, "VARIABLE")}");
             foreach (var level in group.OrderBy(x => x.Order))
             {
-                w.WriteStartElement("ItemRef", Odm); Attr(w, "ItemOID", ValueItem(level, variables, whereById)); Attr(w, "OrderNumber", level.Order.ToString(CultureInfo.InvariantCulture)); Attr(w, "Mandatory", YesNo(level.Mandatory));
+                w.WriteStartElement("ItemRef", Odm); Attr(w, "ItemOID", ValueItem(level, variables, whereById)); Attr(w, "OrderNumber", level.Order.ToString(CultureInfo.InvariantCulture)); Attr(w, "Mandatory", YesNo(level.Mandatory)); Optional(w, null, "MethodOID", null, MethodOid(level.MethodUniqueId));
                 w.WriteStartElement("def", "WhereClauseRef", Def); Attr(w, "WhereClauseOID", WhereOid(level, variables, whereById)); w.WriteEndElement(); w.WriteEndElement();
             }
             w.WriteEndElement();
@@ -238,6 +239,7 @@ public sealed class DefineXmlExportService(
                 var keySequence = KeySequence(dataset.KeyVariables, variables, dataset.Name, variableName);
                 Optional(w, null, "KeySequence", null, keySequence);
                 Optional(w, null, "Role", null, variable.Role);
+                Optional(w, null, "MethodOID", null, MethodOid(variable.MethodUniqueId));
                 if (IsNoData(variable.HasNoData)) Attr(w, "def", "HasNoData", Def, "Yes");
                 w.WriteEndElement();
             }
@@ -272,7 +274,7 @@ public sealed class DefineXmlExportService(
         {
             var dataset = Part(v.DatasetName, "DATASET"); var name = Part(v.VariableName, "VARIABLE");
             var hasValueList = levels.Any(x => HasConditions(x, whereByValueLevel) && string.Equals(x.Dataset, v.DatasetName, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Variable, v.VariableName, StringComparison.OrdinalIgnoreCase));
-            Item(w, $"IT.{dataset}.{name}", name, name, v.DataType, v.Length, v.SignificantDigits, v.Format, v.Label, v.CodeListUniqueId, v.DictionaryUniqueId, v.Origin, v.Source, v.Pages, v.Predecessor, v.MethodUniqueId, v.CommentUniqueId, hasValueList ? $"VL.{dataset}.{name}" : null, dictionaries, annotatedCrfId, lang);
+            Item(w, $"IT.{dataset}.{name}", name, name, v.DataType, v.Length, v.SignificantDigits, v.Format, v.Label, v.CodeListUniqueId, v.DictionaryUniqueId, v.Origin, v.Source, v.Pages, v.Predecessor, v.CommentUniqueId, hasValueList ? $"VL.{dataset}.{name}" : null, dictionaries, annotatedCrfId, lang);
         }
         foreach (var v in levels.Where(x => HasConditions(x, whereByValueLevel)))
         {
@@ -280,11 +282,11 @@ public sealed class DefineXmlExportService(
             var itemOid = ValueItem(v, variables, whereByValueLevel);
             var name = itemOid[("IT." + dataset + ".").Length..];
             var sasFieldName = Part(v.Variable, "VARIABLE");
-            Item(w, itemOid, name, sasFieldName, v.Type, v.Length, v.Digits, v.Format, v.Label, v.CodeListUniqueId, null, v.Origin, v.Source, v.Pages, v.Predecessor, v.MethodUniqueId, v.CommentUniqueId, null, dictionaries, annotatedCrfId, lang);
+            Item(w, itemOid, name, sasFieldName, v.Type, v.Length, v.Digits, v.Format, v.Label, v.CodeListUniqueId, null, v.Origin, v.Source, v.Pages, v.Predecessor, v.CommentUniqueId, null, dictionaries, annotatedCrfId, lang);
         }
     }
 
-    private static void Item(XmlWriter w, string oid, string name, string sasFieldName, string? dataType, int? length, int? digits, string? format, string? label, string? codeList, string? dictionaryId, string? origin, string? source, string? pages, string? predecessor, string? method, string? comment, string? valueList, IReadOnlyList<Models.Dictionary> dictionaries, string? annotatedCrfId, string lang)
+    private static void Item(XmlWriter w, string oid, string name, string sasFieldName, string? dataType, int? length, int? digits, string? format, string? label, string? codeList, string? dictionaryId, string? origin, string? source, string? pages, string? predecessor, string? comment, string? valueList, IReadOnlyList<Models.Dictionary> dictionaries, string? annotatedCrfId, string lang)
     {
         w.WriteStartElement("ItemDef", Odm); Attr(w, "OID", oid); Attr(w, "Name", name); Attr(w, "DataType", DataType(dataType)); Optional(w, null, "Length", null, length?.ToString(CultureInfo.InvariantCulture)); Optional(w, null, "SignificantDigits", null, digits?.ToString(CultureInfo.InvariantCulture)); Attr(w, "SASFieldName", sasFieldName); Optional(w, "def", "DisplayFormat", Def, format); Optional(w, "def", "CommentOID", Def, Comment(comment)); Description(w, label, lang);
         if (!string.IsNullOrWhiteSpace(codeList))
@@ -315,7 +317,6 @@ public sealed class DefineXmlExportService(
             w.WriteEndElement();
         }
         if (!string.IsNullOrWhiteSpace(valueList)) { w.WriteStartElement("def", "ValueListRef", Def); Attr(w, "ValueListOID", valueList); w.WriteEndElement(); }
-        if (!string.IsNullOrWhiteSpace(method)) { w.WriteStartElement("MethodRef", Odm); Attr(w, "MethodOID", $"MT.{Part(method, "METHOD")}"); w.WriteEndElement(); }
         w.WriteEndElement();
     }
 
@@ -353,6 +354,8 @@ public sealed class DefineXmlExportService(
             foreach (var term in listTerms)
             {
                 w.WriteStartElement(isEnumeratedList ? "EnumeratedItem" : "CodeListItem", Odm); Attr(w, "CodedValue", term.Name); Attr(w, "OrderNumber", term.Order.ToString(CultureInfo.InvariantCulture));
+                if (string.IsNullOrWhiteSpace(term.Code) && !string.IsNullOrWhiteSpace(term.Name))
+                    Attr(w, "def", "ExtendedValue", Def, "Yes");
                 if (!isEnumeratedList) { w.WriteStartElement("Decode", Odm); Translated(w, term.DecodedValue, lang); w.WriteEndElement(); }
                 if (!string.IsNullOrWhiteSpace(term.Code))
                 {
@@ -444,6 +447,7 @@ public sealed class DefineXmlExportService(
         Regex.Replace(Part(value, fallback), @"\s+", ".");
 
     private static string Part(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+    private static string? MethodOid(string? value) => string.IsNullOrWhiteSpace(value) ? null : $"MT.{Part(value, "METHOD")}";
     private static int DatasetClassOrder(string? value) => value?.Trim().ToUpperInvariant() switch
     {
         "TRIAL DESIGN" => 0,
@@ -540,4 +544,25 @@ public sealed class DefineXmlExportService(
     }
 
     private static string Description<T>(T value) where T : struct, Enum => typeof(T).GetField(value.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description ?? value.ToString();
+
+    private static void FillMissingValueLevelCodeListUniqueIds(
+        IEnumerable<ValueLevel> valueLevels,
+        IReadOnlyList<CodeList> codeLists)
+    {
+        var uniqueIdById = codeLists
+            .Where(codeList => codeList.Id > 0 && !string.IsNullOrWhiteSpace(codeList.UniqueId))
+            .GroupBy(codeList => codeList.Id)
+            .ToDictionary(group => group.Key, group => group.First().UniqueId);
+
+        foreach (var valueLevel in valueLevels)
+        {
+            if (!string.IsNullOrWhiteSpace(valueLevel.CodeListUniqueId))
+                continue;
+
+            if (valueLevel.CodeListId > 0 && uniqueIdById.TryGetValue(valueLevel.CodeListId, out var uniqueId))
+                valueLevel.CodeListUniqueId = uniqueId;
+            else if (valueLevel.CodeList != null)
+                valueLevel.CodeListUniqueId = valueLevel.CodeList.UniqueId;
+        }
+    }
 }

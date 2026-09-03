@@ -1,7 +1,13 @@
 ﻿using System;
+using System.Collections.Frozen;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.Messaging;
+using PatChes.Diagnostics;
 using PatChes.Extensions;
+using PatChes.Messages;
 using PatChes.Models;
 using PatChes.Services.Interface;
 using DynamicData;
@@ -13,6 +19,9 @@ public sealed class LookupStore : ILookupStore
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
+    private readonly object _refreshScheduleGate = new();
+    private CancellationTokenSource? _scheduledRefreshCancellation;
+    private bool _refreshPosted;
 
     private readonly SourceCache<Comment, int> _comments = new(o => o.Id);
     private readonly SourceCache<Method, int> _methods = new(o => o.Id);
@@ -20,6 +29,17 @@ public sealed class LookupStore : ILookupStore
     private readonly SourceCache<Dictionary, int> _dictionaries = new(o => o.Id);
     private readonly SourceCache<Dataset, int> _datasets = new(o => o.Id);
     private readonly SourceCache<Document, int> _documents = new(o => o.Id);
+
+    public FrozenDictionary<string, Comment> CommentsByUniqueId { get; private set; } =
+        Enumerable.Empty<Comment>().ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
+    public FrozenDictionary<string, Method> MethodsByUniqueId { get; private set; } =
+        Enumerable.Empty<Method>().ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
+    public FrozenDictionary<string, CodeList> CodeListsByUniqueId { get; private set; } =
+        Enumerable.Empty<CodeList>().ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
+    public FrozenDictionary<string, Dictionary> DictionariesByUniqueId { get; private set; } =
+        Enumerable.Empty<Dictionary>().ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
+    public FrozenDictionary<string, Document> DocumentsByUniqueId { get; private set; } =
+        Enumerable.Empty<Document>().ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
 
     public IObservable<IChangeSet<Comment, int>> Comments => _comments.Connect();
     public IObservable<IChangeSet<Method, int>> Methods => _methods.Connect();
@@ -30,11 +50,19 @@ public sealed class LookupStore : ILookupStore
 
     public void UpsertMethod(Method method)
     {
+        MethodsByUniqueId = _methods.Items
+            .Where(o => o.Id != method.Id)
+            .Append(method)
+            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
+            .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
         _methods.AddOrUpdate(method);
     }
 
     public void RemoveMethod(int methodId)
     {
+        MethodsByUniqueId = _methods.Items
+            .Where(o => o.Id != methodId && !string.IsNullOrWhiteSpace(o.UniqueId))
+            .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
         _methods.RemoveKey(methodId);
     }
 
@@ -44,7 +72,82 @@ public sealed class LookupStore : ILookupStore
     {
         _serviceProvider = serviceProvider;
 
-        currentProjectService.Changed += () => RefreshAllAsync().AwaitWithOpt();
+        currentProjectService.Changed += ScheduleRefreshAll;
+    }
+
+    private void ScheduleRefreshAll()
+    {
+        lock (_refreshScheduleGate)
+        {
+            var previousCancellation = _scheduledRefreshCancellation;
+            previousCancellation?.Cancel();
+            _scheduledRefreshCancellation = new CancellationTokenSource();
+            ProjectSwitchDiagnostics.Write(
+                "LookupRefresh.schedule",
+                $"cancelledPrevious={previousCancellation != null},alreadyPosted={_refreshPosted}");
+
+            if (_refreshPosted)
+                return;
+
+            _refreshPosted = true;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            ProjectSwitchDiagnostics.Write("LookupRefresh.dispatch", "source=CurrentProjectService.Changed");
+            RunScheduledRefreshAsync().AwaitWithOpt(
+                () => ProjectSwitchDiagnostics.Write("LookupRefresh.completed", "source=CurrentProjectService.Changed"),
+                exception => ProjectSwitchDiagnostics.Write("LookupRefresh.failed", $"{exception.GetType().Name}: {exception.Message}"));
+        });
+    }
+
+    private async Task RunScheduledRefreshAsync()
+    {
+        while (true)
+        {
+            CancellationTokenSource refreshCancellation;
+            lock (_refreshScheduleGate)
+            {
+                refreshCancellation = _scheduledRefreshCancellation
+                    ?? throw new InvalidOperationException("A scheduled refresh token is missing.");
+            }
+
+            var refreshCompleted = false;
+            var refreshSucceeded = false;
+            try
+            {
+                await RefreshAllAsync(refreshCancellation.Token);
+                refreshSucceeded = true;
+            }
+            catch (OperationCanceledException) when (refreshCancellation.IsCancellationRequested)
+            {
+            }
+            finally
+            {
+                lock (_refreshScheduleGate)
+                {
+                    if (ReferenceEquals(_scheduledRefreshCancellation, refreshCancellation))
+                    {
+                        _scheduledRefreshCancellation = null;
+                        _refreshPosted = false;
+                        refreshCompleted = true;
+                    }
+                }
+
+                refreshCancellation.Dispose();
+            }
+
+            if (refreshCompleted)
+            {
+                if (refreshSucceeded)
+                {
+                    WeakReferenceMessenger.Default.Send(
+                        new DefineDataChangedMessage(DefineDataChangeReason.LookupRefreshed));
+                }
+
+                return;
+            }
+        }
     }
 
     public async Task RefreshAsync(LookupKind kind)
@@ -52,7 +155,7 @@ public sealed class LookupStore : ILookupStore
         await _refreshGate.WaitAsync();
         try
         {
-            await RefreshCoreAsync(kind);
+            await RefreshCoreAsync(kind, CancellationToken.None);
         }
         finally
         {
@@ -60,31 +163,41 @@ public sealed class LookupStore : ILookupStore
         }
     }
 
-    public async Task RefreshAllAsync()
+    public Task RefreshAllAsync() => RefreshAllAsync(CancellationToken.None);
+
+    private async Task RefreshAllAsync(CancellationToken cancellationToken)
     {
-        await _refreshGate.WaitAsync();
+        var gateAcquired = false;
+        await _refreshGate.WaitAsync(cancellationToken);
+        gateAcquired = true;
         try
         {
-            await RefreshCoreAsync(LookupKind.Comment);
-            await RefreshCoreAsync(LookupKind.Method);
-            await RefreshCoreAsync(LookupKind.CodeList);
-            await RefreshCoreAsync(LookupKind.Dictionary);
-            await RefreshCoreAsync(LookupKind.Dataset);
-            await RefreshCoreAsync(LookupKind.Document);
+            await RefreshCoreAsync(LookupKind.Comment, cancellationToken);
+            await RefreshCoreAsync(LookupKind.Method, cancellationToken);
+            await RefreshCoreAsync(LookupKind.CodeList, cancellationToken);
+            await RefreshCoreAsync(LookupKind.Dictionary, cancellationToken);
+            await RefreshCoreAsync(LookupKind.Dataset, cancellationToken);
+            await RefreshCoreAsync(LookupKind.Document, cancellationToken);
         }
         finally
         {
-            _refreshGate.Release();
+            if (gateAcquired)
+                _refreshGate.Release();
         }
     }
 
-    private async Task RefreshCoreAsync(LookupKind kind)
+    private async Task RefreshCoreAsync(LookupKind kind, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         switch (kind)
         {
             case LookupKind.Comment:
             {
                 var items = await _serviceProvider.GetRequiredService<ICommentService>().GetAllCommentsAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+                CommentsByUniqueId = items
+                    .Where(o => !o.HasErrors && !string.IsNullOrWhiteSpace(o.UniqueId))
+                    .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
                 _comments.Edit(cache =>
                 {
                     cache.Clear();
@@ -94,7 +207,11 @@ public sealed class LookupStore : ILookupStore
             }
             case LookupKind.Method:
             {
-                var items = await _serviceProvider.GetRequiredService<IMethodService>().GetAllMethodsWithoutErorrAsync();
+                var items = await _serviceProvider.GetRequiredService<IMethodService>().GetAllMethodsWithoutErrorAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+                MethodsByUniqueId = items
+                    .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
+                    .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
                 _methods.Edit(cache =>
                 {
                     cache.Clear();
@@ -104,7 +221,11 @@ public sealed class LookupStore : ILookupStore
             }
             case LookupKind.CodeList:
             {
-                var items = await _serviceProvider.GetRequiredService<ICodeListService>().GetAllCodeListsWithoutErorrAsync();
+                var items = await _serviceProvider.GetRequiredService<ICodeListService>().GetAllCodeListsWithoutErrorAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+                CodeListsByUniqueId = items
+                    .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
+                    .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
                 _codeLists.Edit(cache =>
                 {
                     cache.Clear();
@@ -114,7 +235,11 @@ public sealed class LookupStore : ILookupStore
             }
             case LookupKind.Dictionary:
             {
-                var items = await _serviceProvider.GetRequiredService<IDictionaryService>().GetAllDictionariesWithoutErorrAsync();
+                var items = await _serviceProvider.GetRequiredService<IDictionaryService>().GetAllDictionariesWithoutErrorAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+                DictionariesByUniqueId = items
+                    .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
+                    .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
                 _dictionaries.Edit(cache =>
                 {
                     cache.Clear();
@@ -125,6 +250,7 @@ public sealed class LookupStore : ILookupStore
             case LookupKind.Dataset:
             {
                 var items = await _serviceProvider.GetRequiredService<IDatasetService>().GetAllDatasetsWithoutErrorAsync();
+                cancellationToken.ThrowIfCancellationRequested();
                 _datasets.Edit(cache =>
                 {
                     cache.Clear();
@@ -134,7 +260,11 @@ public sealed class LookupStore : ILookupStore
             }
             case LookupKind.Document:
             {
-                var items = await _serviceProvider.GetRequiredService<IDocumentService>().GetAllDocumentsWithoutErorrAsync();
+                var items = await _serviceProvider.GetRequiredService<IDocumentService>().GetAllDocumentsWithoutErrorAsync();
+                cancellationToken.ThrowIfCancellationRequested();
+                DocumentsByUniqueId = items
+                    .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
+                    .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
                 _documents.Edit(cache =>
                 {
                     cache.Clear();

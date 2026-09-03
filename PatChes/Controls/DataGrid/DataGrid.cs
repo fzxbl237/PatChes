@@ -130,7 +130,6 @@ public class DataGrid : TemplatedControl
     private readonly List<ReplaceCellTarget> _replaceScope = new();
     private int _replaceCurrentIndex;
     private bool _usesExternalSearchModel;
-
     private sealed record ReplaceCellTarget(object Item, int ColumnIndex);
     private sealed record ReplaceMatch(ReplaceCellTarget Target, PropertyInfo Property, string Text);
 
@@ -280,6 +279,7 @@ public class DataGrid : TemplatedControl
         _selectedItemsView = new ReadOnlyObservableCollection<object>(_selectedItemsCollection);
         Columns.CollectionChanged += OnColumnsChanged;
         AddHandler(InputElement.PointerPressedEvent, OnPointerPressedRouted, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(InputElement.KeyDownEvent, OnKeyDownRouted, RoutingStrategies.Tunnel, handledEventsToo: true);
         PointerMoved += OnCellSelectionPointerMoved;
         PointerReleased += OnCellSelectionPointerReleased;
     }
@@ -1099,7 +1099,9 @@ public class DataGrid : TemplatedControl
         {
             _viewportUpdateScheduled = false;
             if (_templateApplied)
+            {
                 UpdateViewport();
+            }
         }, DispatcherPriority.Render);
     }
 
@@ -1374,7 +1376,6 @@ public class DataGrid : TemplatedControl
         var realizedByIndex = new Dictionary<int, DataGridRow>(_realizedRows.Count);
         foreach (var row in _realizedRows)
             realizedByIndex[row.Index] = row;
-
         for (var index = _realizedRows.Count - 1; index >= 0; index--)
         {
             var row = _realizedRows[index];
@@ -1407,7 +1408,8 @@ public class DataGrid : TemplatedControl
             var row = ReuseOrCreateRow(i, items);
             _realizedRows.Add(row);
             realizedByIndex[i] = row;
-            if (!_scrollPanel.Children.Contains(row)) _scrollPanel.Children.Add(row);
+            if (!_scrollPanel.Children.Contains(row))
+                _scrollPanel.Children.Add(row);
         }
 
         _realizedFirstIndex = first;
@@ -1458,7 +1460,10 @@ public class DataGrid : TemplatedControl
             if (cell.Column != null)
             {
                 cell.Width = cell.Column.GetEffectiveWidth();
-                cell.ResetDisplay();
+                if (!cell.TryReuseDisplay())
+                {
+                    cell.ResetDisplay();
+                }
             }
         }
     }
@@ -1581,7 +1586,23 @@ public class DataGrid : TemplatedControl
 
     internal int GetItemCount() => GetItemsList().Count;
 
-    internal void OnFilterChanged(DataGridColumn column)
+    internal void OnFilterChanged(DataGridColumn column) => RefreshAfterFilterChange();
+
+    internal void ClearAllFilters()
+    {
+        var any = false;
+        foreach (var column in Columns)
+        {
+            if (column is not { IsFiltered: true }) continue;
+            column.ResetFilterSilent();
+            any = true;
+        }
+
+        if (any)
+            RefreshAfterFilterChange();
+    }
+
+    private void RefreshAfterFilterChange()
     {
         _verticalOffset = 0;
         SelectedIndex = -1;
@@ -1589,23 +1610,24 @@ public class DataGrid : TemplatedControl
         _currentRow = null;
         ClearPendingCurrentCellRestore();
         _currentCell = null;
-        _realizedRows.Clear();
-        _realizedFirstIndex = -1;
-        _realizedLastIndex = -1;
         ClearSelectedCells();
-        if (_scrollPanel != null)
-        {
-            for (int i = _scrollPanel.Children.Count - 1; i >= 0; i--)
-            {
-                if (_scrollPanel.Children[i] is DataGridRow row)
-                    _scrollPanel.Children.RemoveAt(i);
-            }
-        }
+        ClearRows();
         InvalidateItemsCache();
         UpdateStatusBar();
         UpdateScrollBars();
         UpdateViewport();
-        BuildHeaders();
+        SyncHeaderFilterIcons();
+    }
+
+    private void SyncHeaderFilterIcons()
+    {
+        if (_headersPresenter == null) return;
+        foreach (var child in _headersPresenter.Children)
+        {
+            if (child is not DataGridColumnHeader header) continue;
+            header.SyncFilterIcon();
+            header.InvalidateArrange();
+        }
     }
 
     private void OnRowPointerPressed(object? sender, PointerPressedEventArgs e)
@@ -1630,12 +1652,15 @@ public class DataGrid : TemplatedControl
         if (_isEditing && cell != null && cell != _currentCell)
             CommitEdit();
 
-        if (!isCheckBox && SelectionUnit == DataGridSelectionUnit.Cell)
+        if (SelectionUnit == DataGridSelectionUnit.Cell && cell != null && !isCheckBox)
         {
-            HandleCellSelection(cell!, e);
+            HandleCellSelection(cell, e);
             e.Handled = true;
             return;
         }
+
+        if (SelectionUnit == DataGridSelectionUnit.FullRow && !isCheckBox)
+            return;
 
         if (isShift)
         {
@@ -1708,7 +1733,11 @@ public class DataGrid : TemplatedControl
         SelectedIndex = rowIndex;
         SelectedItem = cell.DataItem;
         ClearPendingCurrentCellRestore();
+        if (_currentCell != null && _currentCell != cell)
+            _currentCell.IsSelected = false;
         _currentCell = cell;
+        cell.IsSelected = true;
+        var focused = cell.Focus();
         _isCellSelectionDragging = true;
         _cellSelectionDidDrag = false;
         _cellSelectionAppend = isCtrl;
@@ -2336,6 +2365,19 @@ public class DataGrid : TemplatedControl
         return false;
     }
 
+    private bool IsScrollPanelEvent(object? source)
+    {
+        var visual = source as Visual;
+        while (visual != null && !ReferenceEquals(visual, this))
+        {
+            if (ReferenceEquals(visual, _scrollPanel))
+                return true;
+            visual = visual.GetVisualParent();
+        }
+
+        return false;
+    }
+
     private DataGridCell? FindCellFromEventSource(object? source)
     {
         var visual = source as Visual;
@@ -2413,9 +2455,16 @@ public class DataGrid : TemplatedControl
 
     private async Task CopySelectedCellsAsync()
     {
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard == null || _selectedCells.Count == 0)
+        var topLevel = TopLevel.GetTopLevel(this);
+        var clipboard = topLevel?.Clipboard;
+        if (clipboard == null)
+        {
             return;
+        }
+        if (_selectedCells.Count == 0)
+        {
+            return;
+        }
 
         var minRow = _selectedCells.Min(position => position.RowIndex);
         var maxRow = _selectedCells.Max(position => position.RowIndex);
@@ -2442,57 +2491,102 @@ public class DataGrid : TemplatedControl
             lines.Add(string.Join("\t", values));
         }
 
-        await clipboard.SetTextAsync(string.Join(Environment.NewLine, lines));
+        var clipboardText = string.Join(Environment.NewLine, lines);
+        await clipboard.SetTextAsync(clipboardText);
     }
 
     private async Task PasteSelectedCellsAsync()
     {
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard == null || IsReadOnly)
+        var topLevel = TopLevel.GetTopLevel(this);
+        var clipboard = topLevel?.Clipboard;
+        if (clipboard == null)
+        {
             return;
+        }
+        if (IsReadOnly)
+        {
+            return;
+        }
 
         var text = await clipboard.TryGetTextAsync();
         if (string.IsNullOrEmpty(text))
+        {
             return;
+        }
 
         var start = GetClipboardStartPosition();
         if (start == null)
+        {
             return;
+        }
 
-        var rows = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        var normalizedText = text.Replace("\r\n", "\n").Replace('\r', '\n');
+        if (normalizedText.EndsWith('\n'))
+            normalizedText = normalizedText[..^1];
+        var sourceRows = normalizedText
+            .Split('\n')
+            .Select(row => row.Split('\t'))
+            .ToArray();
+        var sourceColumnCount = sourceRows.Max(row => row.Length);
+        var fillSelection = _selectedCells.Count > 1;
+        var targetRowCount = fillSelection
+            ? _selectedCells.Max(position => position.RowIndex) - start.Value.RowIndex + 1
+            : sourceRows.Length;
+        var targetColumnCount = fillSelection
+            ? _selectedCells.Max(position => position.ColumnIndex) - start.Value.ColumnIndex + 1
+            : sourceColumnCount;
         var items = GetItemsList();
         var changedPositions = new List<DataGridCellPosition>();
 
-        for (var rowOffset = 0; rowOffset < rows.Length; rowOffset++)
+        for (var rowOffset = 0; rowOffset < targetRowCount; rowOffset++)
         {
-            var values = rows[rowOffset].Split('\t');
-            for (var columnOffset = 0; columnOffset < values.Length; columnOffset++)
+            var sourceValues = sourceRows[rowOffset % sourceRows.Length];
+            for (var columnOffset = 0; columnOffset < targetColumnCount; columnOffset++)
             {
                 var rowIndex = start.Value.RowIndex + rowOffset;
                 var columnIndex = start.Value.ColumnIndex + columnOffset;
-                if (rowIndex < 0 || rowIndex >= items.Count || columnIndex < 0 || columnIndex >= Columns.Count)
+                var position = new DataGridCellPosition(rowIndex, columnIndex);
+                if (fillSelection && !_selectedCells.Contains(position))
+                {
                     continue;
+                }
+                if (rowIndex < 0 || rowIndex >= items.Count || columnIndex < 0 || columnIndex >= Columns.Count)
+                {
+                    continue;
+                }
 
                 var item = items[rowIndex];
                 var column = Columns[columnIndex];
                 if (item == null || column.IsReadOnly ||
                     column is not DataGridBoundColumn boundColumn ||
                     string.IsNullOrWhiteSpace(boundColumn.BindingPath))
+                {
                     continue;
+                }
 
                 var property = item.GetType().GetProperty(boundColumn.BindingPath);
-                if (property?.CanWrite != true ||
-                    !TryConvertClipboardValue(values[columnOffset], property.PropertyType, out var convertedValue))
+                var sourceColumnIndex = columnOffset % sourceColumnCount;
+                var clipboardValue = sourceColumnIndex < sourceValues.Length
+                    ? sourceValues[sourceColumnIndex]
+                    : string.Empty;
+                if (property?.CanWrite != true)
+                {
                     continue;
+                }
+                if (!TryConvertClipboardValue(clipboardValue, property.PropertyType, out var convertedValue))
+                {
+                    continue;
+                }
 
                 if (Equals(property.GetValue(item), convertedValue))
+                {
                     continue;
+                }
 
                 property.SetValue(item, convertedValue);
-                changedPositions.Add(new DataGridCellPosition(rowIndex, columnIndex));
+                changedPositions.Add(position);
             }
         }
-
         foreach (var position in changedPositions)
         {
             var cell = _realizedRows
@@ -2682,7 +2776,10 @@ public class DataGrid : TemplatedControl
         _isEditing = false;
         var value = cell.CommitEdit();
         CommitCellValue(cell, value);
-        SetCurrentCell(cell);
+        if (SelectionUnit == DataGridSelectionUnit.Cell)
+            SetCurrentCell(cell);
+        else
+            cell.IsSelected = false;
 
     }
 
@@ -2799,9 +2896,44 @@ public class DataGrid : TemplatedControl
         _isEditing = false;
     }
 
+    private void OnKeyDownRouted(object? sender, KeyEventArgs e)
+    {
+        var source = e.Source as Control;
+        var cell = FindCellFromEventSource(e.Source);
+        var inScrollPanel = IsScrollPanelEvent(e.Source);
+
+        if (e.Handled || SelectionUnit != DataGridSelectionUnit.Cell || cell == null && !inScrollPanel)
+        {
+            return;
+        }
+
+        var isControl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (!isControl)
+            return;
+
+        if (e.Key == Key.C)
+        {
+            if (_selectedCells.Count == 0)
+            {
+                return;
+            }
+            CommitEdit();
+            _ = CopySelectedCellsAsync();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.V)
+        {
+            CommitEdit();
+            _ = PasteSelectedCellsAsync();
+            e.Handled = true;
+        }
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (e.Handled)
+            return;
         if (_isEditing)
         {
             if (_currentCell?.Column is DataGridPopupColumn)
@@ -2963,17 +3095,28 @@ public class DataGrid : TemplatedControl
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
+        if (FloatingBar.IsPopupSource(e.Source))
+            return;
+
         base.OnPointerPressed(e);
         Focus();
     }
 
     private void OnPointerPressedRouted(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || IsScrollBarEvent(e.Source))
+        if (FloatingBar.IsPopupSource(e.Source))
+            return;
+
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed ||
+            IsScrollBarEvent(e.Source) ||
+            !IsScrollPanelEvent(e.Source))
+            return;
+
+        var sourceCell = FindCellFromEventSource(e.Source);
+        if (_isEditing && ReferenceEquals(sourceCell, _currentCell))
             return;
 
         var point = e.GetPosition(this);
-        var sourceCell = FindCellFromEventSource(e.Source);
         var cell = sourceCell ?? FindCellAtPoint(point);
         var row = cell?.OwningRow ?? FindRowFromEventSource(e.Source) ?? FindRowAtPoint(point);
         if (row == null || e.Source is DataGridRowDragHandle)
@@ -3262,7 +3405,6 @@ internal class DataGridScrollPanel : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         if (OwningGrid == null) return base.ArrangeOverride(finalSize);
-
         double hOff = OwningGrid.HorizontalOffset;
         double rowH = OwningGrid.RowHeight;
         double vpW = finalSize.Width;
@@ -3332,12 +3474,14 @@ internal class DataGridScrollPanel : Panel
                 _rightFrozenShadow.Arrange(new Rect(scrollableEnd - 1, 0, 6, finalSize.Height));
         }
 
+        var arrangedRows = 0;
         for (int i = 0; i < Children.Count; i++)
         {
             if (Children[i] is DataGridRow row && row.IsVisible && !ReferenceEquals(row, OwningGrid.DragPreviewRow))
             {
                 double y = row.Index * rowH - vOff;
                 row.Arrange(new Rect(0, y, vpW, rowH));
+                arrangedRows++;
             }
         }
 

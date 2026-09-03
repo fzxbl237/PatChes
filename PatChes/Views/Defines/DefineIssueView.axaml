@@ -30,7 +30,8 @@
             ItemsSource="{Binding Issues}"
             LeftFrozenColumnCount="1"
             Margin="8,4"
-            RowHeight="32">
+            RowHeight="32"
+            SelectionUnit="Cell">
             <customGrid:DataGrid.Styles>
                 <Style Selector="customGrid|DataGridRow">
                     <Setter Property="ContextMenu">
@@ -38,7 +39,7 @@
                             <atom:MenuItem
                                 Command="{Binding #Root.((vm:DefineIssueViewModel)DataContext).DeleteSelectedCommand}"
                                 CommandParameter="{Binding #DefineIssuesGrid.SelectedItems}"
-                                Header="Delete Selected"
+                                Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
                                 Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                         </atom:ContextMenu>
                     </Setter>

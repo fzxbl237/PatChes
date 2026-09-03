@@ -1,6 +1,5 @@
 ﻿using AsyncNavigation;
 using System;
-using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -43,6 +42,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
     private readonly IMapper _mapper;
     private readonly IValidator<MethodDto> _validator;
     private readonly IReferenceDeletionService _referenceDeletionService;
+    private readonly ILookupStore _lookupStore;
 
     [ObservableProperty]
     private bool _hasChanges;
@@ -61,8 +61,6 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
     
     [ObservableProperty] private AvaloniaList<string> _types = ["Computation", "Imputation"];
     
-    private FrozenDictionary<string,Document>? _frozenDocumentDictionary;
-
     private readonly SourceCache<MethodDto, int> _sourceCache = new(o => o.Id);
     private readonly ReadOnlyObservableCollection<MethodDto> _methods;
     public ReadOnlyObservableCollection<MethodDto> Methods => _methods;
@@ -90,6 +88,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         _mapper = mapper;
         _validator = validator;
         _referenceDeletionService = referenceDeletionService;
+        _lookupStore = lookupStore;
 
         var filter = this.WhenValueChanged(t => t.SearchText)
             .Throttle(TimeSpan.FromMilliseconds(250))
@@ -219,9 +218,6 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
             Document = document
         }));
 
-        _frozenDocumentDictionary = documents
-            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-            .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
     }
     
 
@@ -272,8 +268,8 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
     private void ApplyDocument(MethodDto methodDto, string? documentUniqueId)
     {
         if (documentUniqueId == methodDto.DocumentUniqueId) return;
-        if (string.IsNullOrWhiteSpace(documentUniqueId) || _frozenDocumentDictionary == null ||
-            !_frozenDocumentDictionary.TryGetValue(documentUniqueId, out var document))
+        if (string.IsNullOrWhiteSpace(documentUniqueId) ||
+            !_lookupStore.DocumentsByUniqueId.TryGetValue(documentUniqueId, out var document))
         {
             methodDto.Document = null;
             methodDto.DocumentId = 0;
@@ -433,7 +429,13 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
     {
-        continuationCallback(true);
+        ContinueNavigationAfterUnsavedChanges(
+            navigationContext,
+            continuationCallback,
+            _dialogHostService,
+            HasChanges,
+            () => SaveCommand.ExecuteAsync(null),
+            () => DiscardCommand.ExecuteAsync(null));
     }
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)

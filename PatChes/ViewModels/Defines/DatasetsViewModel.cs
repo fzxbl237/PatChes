@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -10,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
+using Avalonia.Threading;
 using PatChes.Constants;
 using PatChes.Extensions;
 using PatChes.Models;
@@ -24,6 +24,7 @@ using DynamicData;
 using DynamicData.Binding;
 using FluentValidation;
 using MapsterMapper;
+using PatChes.Messages;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using NavigationContext = AsyncNavigation.NavigationContext;
@@ -42,14 +43,14 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IMapper _mapper;
     private readonly IValidator<DatasetDto> _validator;
+    private readonly ILookupStore _lookupStore;
     public AvaloniaList<string> Yns { get; set; } = ["Yes", "No"];
     public AvaloniaList<string> Classes { get; set; } = [];
     public AvaloniaList<string> Standards { get; set; } = [];
     public AvaloniaList<IAutoCompleteOption> CommentOptions { get; set; } = [];
 
-    private FrozenDictionary<string, Comment>? _frozenCommentDictionary;
-
     [ObservableProperty] private string? _searchText;
+    [ObservableProperty] private DatasetDto? _scrollTarget;
     [ObservableProperty] private bool _isErrorOnly;
     [ObservableProperty] private bool _hasChanges;
     [ObservableProperty] private bool _isInitialLoadCompleted;
@@ -82,6 +83,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         _dialogService = dialogService;
         _mapper = mapper;
         _validator = validator;
+        _lookupStore = lookupStore;
 
         _sourceCache.Connect()
             .AutoRefresh(o => o.HasErrors)
@@ -90,29 +92,33 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
             .SortAndBind(out _datasets, SortExpressionComparer<DatasetDto>.Ascending(o => o.Name ?? string.Empty))
             .DisposeMany()
             .Subscribe();
-
         lookupStore.Comments
             .ToCollection()
             .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
             .Subscribe(RebuildCommentLookups);
     }
 
-    public async Task LoadInitialDataAsync() {
+    public async Task LoadInitialDataAsync()
+    {
         if (IsInitialLoadCompleted)
-        {
             return;
-        }
 
+        var defineDataChangeVersion = DefineDataChangeVersion;
         ShowLoading = true;
         try
         {
             await LoadDatasetsAsync();
-            IsInitialLoadCompleted = true;
+            IsInitialLoadCompleted = IsDefineDataVersionCurrent(defineDataChangeVersion);
         }
         finally
         {
             ShowLoading = false;
         }
+    }
+
+    protected override void OnDefineDataChanged(DefineDataChangedMessage message)
+    {
+        IsInitialLoadCompleted = false;
     }
 
     partial void OnIsErrorOnlyChanged(bool value) => _sourceCache.Refresh();
@@ -170,6 +176,12 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
             case nameof(DatasetDto.Repeating):
                 await _validator.ValidateDtoAsync(datasetDto, nameof(DatasetDto.Repeating));
                 break;
+            case nameof(DatasetDto.HasNoData):
+                await _validator.ValidateDtoAsync(
+                    datasetDto,
+                    nameof(DatasetDto.HasNoData),
+                    nameof(DatasetDto.CommentUniqueId));
+                break;
             case nameof(DatasetDto.CommentUniqueId):
                 HandleCommentUniqueIdChanged(datasetDto);
                 await _validator.ValidateDtoAsync(datasetDto, nameof(DatasetDto.CommentUniqueId));
@@ -180,8 +192,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     private void HandleCommentUniqueIdChanged(DatasetDto datasetDto)
     {
         if (datasetDto.CommentUniqueId == datasetDto.Comment?.UniqueId) return;
-        if (_frozenCommentDictionary != null &&
-            _frozenCommentDictionary.TryGetValue(datasetDto.CommentUniqueId ?? string.Empty, out var comment))
+        if (_lookupStore.CommentsByUniqueId.TryGetValue(datasetDto.CommentUniqueId ?? string.Empty, out var comment))
         {
             datasetDto.Comment = comment;
             datasetDto.CommentId = comment.Id;
@@ -238,9 +249,6 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
             .Where(o => !o.HasErrors && !string.IsNullOrWhiteSpace(o.UniqueId))
             .ToList();
 
-        _frozenCommentDictionary = validComments
-            .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
-
         CommentOptions.Clear();
         CommentOptions.AddRange(validComments.Select(o => new DatasetAutoCompleteOption
         {
@@ -294,6 +302,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
         await _datasetService.InsertDatasetsWithVariablesAsync([suppDataset]);
         await LoadDatasetsAsync();
+        ScrollTarget = Datasets.FirstOrDefault(item => string.Equals(item.Name, suppName, StringComparison.OrdinalIgnoreCase));
         _messageService.Success($"Dataset {suppName} generated successfully.");
     }
 
@@ -505,6 +514,8 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
         await _datasetService.InsertDatasetsWithVariablesAsync(datasets);
         await LoadDatasetsAsync();
+        var importedNames = datasets.Select(dataset => dataset.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        ScrollTarget = Datasets.LastOrDefault(dataset => importedNames.Contains(dataset.Name));
         _messageService.Success($"{datasets.Count} dataset(s) imported successfully.");
     }
 
@@ -543,6 +554,12 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
     {
-        continuationCallback(true);
+        ContinueNavigationAfterUnsavedChanges(
+            navigationContext,
+            continuationCallback,
+            _dialogHostService,
+            HasChanges,
+            () => SaveCommand.ExecuteAsync(null),
+            () => DiscardCommand.ExecuteAsync(null));
     }
 }

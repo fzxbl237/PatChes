@@ -1,4 +1,4 @@
-namespace Net.Pinnacle21.Define.Parser;
+﻿namespace Net.Pinnacle21.Define.Parser;
 
 public sealed class WhereClauseParser
 {
@@ -20,13 +20,77 @@ public sealed class WhereClauseParser
         if (_options.AllowWhere && text.StartsWith("WHERE ", StringComparison.OrdinalIgnoreCase))
             text = text[5..].TrimStart();
 
-        var comparisons = ParseComparisons(text);
-        return new DefaultOrConjunction([new DefaultAndConjunction(comparisons)]);
+        var conjunctions = SplitTopLevelKeyword(text, "OR")
+            .Select(part => new DefaultAndConjunction(ParseComparisons(part)))
+            .ToList();
+        return new DefaultOrConjunction(conjunctions);
     }
 
     public IOrConjunction? TryParse(string? expression)
     {
         try { return Parse(expression); } catch { return null; }
+    }
+
+    private static IReadOnlyList<string> SplitTopLevelKeyword(string text, string keyword)
+    {
+        var parts = new List<string>();
+        var start = 0;
+        var depth = 0;
+        var quote = '\0';
+
+        for (var index = 0; index < text.Length; index++)
+        {
+            var current = text[index];
+            if (quote != '\0')
+            {
+                if (current == quote)
+                {
+                    if (index + 1 < text.Length && text[index + 1] == quote)
+                        index++;
+                    else
+                        quote = '\0';
+                }
+                continue;
+            }
+
+            if (current is '\'' or '"')
+            {
+                quote = current;
+                continue;
+            }
+
+            if (current is '(' or '[')
+            {
+                depth++;
+                continue;
+            }
+
+            if (current is ')' or ']')
+            {
+                depth = Math.Max(0, depth - 1);
+                continue;
+            }
+
+            if (depth != 0 || !IsKeywordAt(text, index, keyword))
+                continue;
+
+            parts.Add(text[start..index].Trim());
+            index += keyword.Length - 1;
+            start = index + 1;
+        }
+
+        parts.Add(text[start..].Trim());
+        return parts.Where(part => !string.IsNullOrWhiteSpace(part)).ToList();
+    }
+
+    private static bool IsKeywordAt(string text, int index, string keyword)
+    {
+        if (index > 0 && !char.IsWhiteSpace(text[index - 1]))
+            return false;
+        var end = index + keyword.Length;
+        if (end >= text.Length || !text.AsSpan(index, keyword.Length).Equals(keyword.AsSpan(), StringComparison.OrdinalIgnoreCase))
+            return false;
+        return char.IsWhiteSpace(text[end]);
     }
 
     private IReadOnlyList<IComparison> ParseComparisons(string text)

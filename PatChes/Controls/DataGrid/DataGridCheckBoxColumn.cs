@@ -19,6 +19,15 @@ public class DataGridCheckBoxColumn : DataGridBoundColumn
     /// Display element: interactive CheckBox with TwoWay binding.
     /// Single click toggles the value directly, no edit mode needed.
     /// </summary>
+    internal override bool TryUpdateElement(DataGridCell cell, Control element, object? dataItem)
+    {
+        if (element is not AtomCheckBox checkBox)
+            return false;
+
+        checkBox.IsChecked = cell.OwningRow?.OwningGrid?.IsItemSelected(dataItem) == true;
+        return true;
+    }
+
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {
         var cb = new AtomCheckBox
