@@ -249,18 +249,21 @@
                         CellStyleClasses="commentColumn"
                         Header="Comment"
                         IsReadOnly="False"
-                        OptionsSource="{Binding CommentOptions}"
+                        OptionsAsyncLoader="{Binding CommentOptionsLoader}"
                         Width="200">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="atom:AutoCompleteOption">
-                                <StackPanel Margin="0,5">
-                                    <atom:TextBlock HorizontalAlignment="Left" Text="{Binding Content}" />
+                                <StackPanel Margin="0,2" Spacing="5">
+                                    <atom:TextBlock
+                                        HorizontalAlignment="Left"
+                                        Text="{Binding Content, FallbackValue=''}"
+                                        TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Header}"
-                                        TextWrapping="NoWrap" />
+                                        Text="{Binding Header, FallbackValue=''}"
+                                        TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
                         </controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
@@ -294,9 +297,22 @@
                     <customGrid:DataGridTextColumn Binding="{Binding Name}" Header="Name" IsReadOnly="False" Width="300" />
                     <customGrid:DataGridTextColumn Binding="{Binding Code}" Header="NCI Code" IsReadOnly="True" Width="200" />
                     <customGrid:DataGridComboBoxColumn Binding="{Binding Type}" Header="Type" IsReadOnly="False" ItemsSource="{Binding DataTypes}" Width="180" />
-                    <customGrid:DataGridAutoCompleteColumn Binding="{Binding CommentUniqueId, UpdateSourceTrigger=LostFocus}" Header="Comment" IsReadOnly="False" OptionsSource="{Binding CommentOptions}" Width="200">
+                    <customGrid:DataGridAutoCompleteColumn Binding="{Binding CommentUniqueId, UpdateSourceTrigger=LostFocus}" Header="Comment" IsReadOnly="False" OptionsAsyncLoader="{Binding CommentOptionsLoader}" Width="200">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="atom:AutoCompleteOption"><StackPanel Margin="0,5"><atom:TextBlock HorizontalAlignment="Left" Text="{Binding Content}" /><atom:TextBlock FontSize="12" Foreground="#1677ff" HorizontalAlignment="Left" Text="{Binding Header}" TextWrapping="NoWrap" /></StackPanel></DataTemplate>
+                            <DataTemplate x:DataType="atom:AutoCompleteOption">
+                                <StackPanel Margin="0,2" Spacing="5">
+                                    <atom:TextBlock
+                                        HorizontalAlignment="Left"
+                                        Text="{Binding Content, FallbackValue=''}"
+                                        TextWrapping="Wrap" />
+                                    <atom:TextBlock
+                                        FontSize="12"
+                                        Foreground="#1677ff"
+                                        HorizontalAlignment="Left"
+                                        Text="{Binding Header, FallbackValue=''}"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
                         </customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                         <customGrid:FloatingBar.FloatingBarTemplate>
                             <DataTemplate x:DataType="dto:CodeListDto">
@@ -304,9 +320,9 @@
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListViewModel)DataContext).AddCommentCommand}" CommandParameter="{Binding}" Content="Add New" IsVisible="{Binding !CommentExist}" SizeType="Small" />
                                         <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListViewModel)DataContext).EditCommentCommand}" CommandParameter="{Binding Comment}" Content="Open in Editor" IsVisible="{Binding CommentExist}" SizeType="Small" />
-                                        <Border Background="#D9D9D9" Height="18" IsVisible="{Binding CommentExist}" VerticalAlignment="Center" Width="1" />
+                                        <atom:VerticalSeparator Height="18" IsVisible="{Binding CommentExist}" VerticalAlignment="Center" />
                                         <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListViewModel)DataContext).LinkVariablesCommand}" CommandParameter="{Binding}" Content="Link Variables" IsVisible="{Binding CommentExist}" SizeType="Small" />
-                                        <Border Background="#D9D9D9" Height="18" IsVisible="{Binding CommentExist}" VerticalAlignment="Center" Width="1" />
+                                        <atom:VerticalSeparator Height="18" IsVisible="{Binding CommentExist}" VerticalAlignment="Center" />
                                         <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListViewModel)DataContext).DeleteCommentCommand}" CommandParameter="{Binding Comment}" Content="Delete" IsDanger="True" IsVisible="{Binding CommentExist}" SizeType="Small" />
                                     </StackPanel>
                                 </Border>

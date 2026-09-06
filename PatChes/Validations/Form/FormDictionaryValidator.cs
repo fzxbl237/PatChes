@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -6,6 +6,7 @@ using AtomUI.Controls;
 using PatChes.Models.Dto;
 using PatChes.Services.Interface;
 using FluentValidation;
+using FluentValidation.Internal;
 
 namespace PatChes.Validations.Form;
 
@@ -42,7 +43,11 @@ public class FormDictionaryValidator(
         {
             if (!string.IsNullOrWhiteSpace(replace))
             {
-                options.IncludeProperties(replace);
+                var selector = new IntersectingCompositeValidatorSelector([
+                    new MemberNameValidatorSelector([replace]),
+                    new RulesetValidatorSelector([RulesetValidatorSelector.DefaultRuleSetName])
+                ]);
+                options.UseCustomSelector(selector);
             }
         }, cancellationToken);
 

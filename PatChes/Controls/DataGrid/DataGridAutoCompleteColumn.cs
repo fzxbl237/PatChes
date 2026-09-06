@@ -83,7 +83,8 @@ public class DataGridAutoCompleteColumn : DataGridBoundColumn
             Margin = new Thickness(0),
             IsPopupMatchSelectWidth = true,
             MinimumPrefixLength = 0,
-            Filter = ValueFilterFactory.BuildFilter(ValueFilterMode.Contains),
+            //Filter = ValueFilterFactory.BuildFilter(ValueFilterMode.Contains),
+            Filter = new PassThroughValueFilter(),
             FilterValueSelector = ValueFilterPropertySelector
         };
 
@@ -171,4 +172,10 @@ public class DataGridAutoCompleteColumn : DataGridBoundColumn
         }
     }
     
+}
+
+public sealed class PassThroughValueFilter : IValueFilter
+{
+    public ValueFilterMode Mode => ValueFilterMode.None;
+    public bool Filter(object? value, object? filterValue) => true;
 }

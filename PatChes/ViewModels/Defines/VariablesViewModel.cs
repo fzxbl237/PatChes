@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
@@ -18,7 +19,6 @@ using PatChes.Constants;
 using PatChes.Controls.DataGrid;
 using PatChes.Extensions;
 using PatChes.Models;
-using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Models.Settings;
@@ -33,6 +33,7 @@ using MapsterMapper;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using PatChes.Messages;
+using PatChes.ViewModels.Dialogs;
 using NavigationContext = AsyncNavigation.NavigationContext;
 using ReactiveUI;
 using ReactiveUI.Primitives.Disposables;
@@ -77,9 +78,9 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     private IReadOnlyDictionary<TemplateVariableKey, TemplateVariableDefinition> _templateVariableDefinitions =
         new Dictionary<TemplateVariableKey, TemplateVariableDefinition>();
     
-    public AvaloniaList<IAutoCompleteOption> MethodOptions { get; set; } = [];
-    public AvaloniaList<IAutoCompleteOption> CommentOptions { get; set; } = [];
-    public AvaloniaList<IAutoCompleteOption> CodeListOptions { get; set; } = [];
+    public MethodOptionsAsyncLoader MethodOptionsLoader { get; }
+    public CommentOptionsAsyncLoader CommentOptionsLoader { get; }
+    public CodeListOptionsAsyncLoader CodeListOptionsLoader { get; }
 
     private readonly ReadOnlyObservableCollection<VariableDto> _variables;
     
@@ -114,6 +115,9 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         _mapper = mapper;
         _validator = validator;
         _lookupStore = lookupStore;
+        MethodOptionsLoader = new MethodOptionsAsyncLoader(methodService);
+        CommentOptionsLoader = CommentOptionsAsyncLoader.ForPlain(commentService);
+        CodeListOptionsLoader = CodeListOptionsAsyncLoader.ForVariables(codeListService, dictionaryService);
 
         var filter = Observable.Merge(
                 this.WhenValueChanged(t => t.SearchText)
@@ -128,24 +132,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             .SortAndBind(out _variables, SortExpressionComparer<VariableDto>.Ascending(o => o.DatasetName??string.Empty).ThenByAscending(o => o.Order))
             .Subscribe()
             .DisposeWith(_disposables);
-        lookupStore.Methods
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildMethodLookups);
 
-        lookupStore.Comments
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildCommentLookups);
-
-        Observable.CombineLatest(
-                lookupStore.CodeLists.ToCollection(),
-                lookupStore.Dictionaries.ToCollection(),
-                (codeLists, dictionaries) => (CodeLists: codeLists, Dictionaries: dictionaries))
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(x => RebuildCodeListAndDictionaryLookups(x.CodeLists, x.Dictionaries));
-        
-        
         // _sourceCache
         //     .Connect()
         //     .WhenAnyPropertyChanged()
@@ -199,10 +186,13 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         {
             await LoadVariablesAsync();
 
+            var synchronizationTimer = Stopwatch.StartNew();
             var target = _sourceCache.Count;
-            for (var attempts = 0; attempts < 30 && Variables.Count != target; attempts++)
-                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var attempts = 0;
+            // for (; attempts < 30 && Variables.Count != target; attempts++)
+            //     await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            // await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Debug.WriteLine($"[VariablesPerf] CollectionSync: {synchronizationTimer.Elapsed.TotalMilliseconds:F1} ms; attempts={attempts}; bound={Variables.Count}; source={target}; ui={Dispatcher.UIThread.CheckAccess()}");
 
             IsInitialLoadCompleted = IsDefineDataVersionCurrent(defineDataChangeVersion);
         }
@@ -229,25 +219,45 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         foreach (var variableDto in _sourceCache.Items)
             variableDto.PropertyChanged -= VariableDtoOnPropertyChanged;
 
-        var variableTask = _variableService.GetAllVariableDtosAsync();
-        var templateDefinitionsTask = _variableService.GetTemplateVariableDefinitionsAsync(
-            _currentProjectService.CdiscDataType);
+        var queryTimer = Stopwatch.StartNew();
+        var variableTask = MeasureLoadStageAsync("VariableQuery", () => _variableService.GetAllVariableDtosAsync());
+        var templateDefinitionsTask = MeasureLoadStageAsync("TemplateQueryAndDictionary", () =>
+            _variableService.GetTemplateVariableDefinitionsAsync(_currentProjectService.CdiscDataType));
         await Task.WhenAll(variableTask, templateDefinitionsTask);
+        Debug.WriteLine($"[VariablesPerf] QueriesCombined: {queryTimer.Elapsed.TotalMilliseconds:F1} ms");
 
         var list = await variableTask;
         _templateVariableDefinitions = await templateDefinitionsTask;
+        var validationTimer = Stopwatch.StartNew();
+        Debug.WriteLine($"[VariablesPerf] ValidationStart: variables={list.Count}; templates={_templateVariableDefinitions.Count}; ui={Dispatcher.UIThread.CheckAccess()}; thread={Environment.CurrentManagedThreadId}");
         foreach (var variableDto in list)
         {
             await _validator.ValidateDtoAsync(variableDto, _templateVariableDefinitions);
             variableDto.PropertyChanged += VariableDtoOnPropertyChanged;
         }
 
+        Debug.WriteLine($"[VariablesPerf] ValidationAndSubscriptions: {validationTimer.Elapsed.TotalMilliseconds:F1} ms; ui={Dispatcher.UIThread.CheckAccess()}");
+        var cacheTimer = Stopwatch.StartNew();
         _sourceCache.Edit(o =>
         {
             o.Clear();
             o.AddOrUpdate(list);
         });
+        Debug.WriteLine($"[VariablesPerf] SourceCacheEdit: {cacheTimer.Elapsed.TotalMilliseconds:F1} ms; bound={Variables.Count}; source={_sourceCache.Count}; ui={Dispatcher.UIThread.CheckAccess()}");
         HasChanges = false;
+    }
+
+    private static async Task<T> MeasureLoadStageAsync<T>(string stage, Func<Task<T>> action)
+    {
+        var timer = Stopwatch.StartNew();
+        try
+        {
+            return await action();
+        }
+        finally
+        {
+            Debug.WriteLine($"[VariablesPerf] {stage}: {timer.Elapsed.TotalMilliseconds:F1} ms; ui={Dispatcher.UIThread.CheckAccess()}; thread={Environment.CurrentManagedThreadId}");
+        }
     }
 
     private void VariableDtoOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -415,64 +425,6 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     }
 
 
-    private void RebuildMethodLookups(IReadOnlyCollection<Method> methods)
-    {
-        MethodOptions.Clear();
-        MethodOptions.AddRange(methods
-            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-            .Select(o => new VariableAutoCompleteOption
-            {
-                Header = $"{o.UniqueId} {o.Name}",
-                Content = o.UniqueId,
-                Method = o
-            }));
-    }
-
-    private void RebuildCommentLookups(IReadOnlyCollection<Comment> comments)
-    {
-        var validComments = comments
-            .Where(o => !o.HasErrors && !string.IsNullOrWhiteSpace(o.UniqueId))
-            .ToList();
-
-        CommentOptions.Clear();
-        CommentOptions.AddRange(validComments.Select(o => new VariableAutoCompleteOption
-        {
-            Header = $"{o.UniqueId} {o.Description}",
-            Content = o.UniqueId,
-            Comment = o
-        }));
-    }
-
-    private void RebuildCodeListAndDictionaryLookups(
-        IReadOnlyCollection<CodeList> codeLists,
-        IReadOnlyCollection<Dictionary> dictionaries)
-    {
-        CodeListOptions.Clear();
-        CodeListOptions.AddRange(dictionaries
-            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-            .Select(o => new VariableAutoCompleteOption
-            {
-                Header = $"{o.UniqueId} {o.Name}",
-                Content = o.UniqueId,
-                UniqueId = o.UniqueId,
-                Name = o.Name,
-                Color = "success",
-                Tag = "Dictionary"
-            }));
-
-        CodeListOptions.AddRange(codeLists
-            .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-            .Select(o => new VariableAutoCompleteOption
-            {
-                Header = $"{o.UniqueId} {o.Name}",
-                Content = o.UniqueId,
-                UniqueId = o.UniqueId,
-                Name = o.Name,
-                Color = "warning",
-                Tag = "CodeList"
-            }));
-    }
-    
     [RelayCommand]
     private async Task DeleteAsync(VariableDto variable)
     {
@@ -626,28 +578,19 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     [RelayCommand]
     private async Task DeleteCodeListAsync(VariableDto variable)
     {
-        if (variable.CodeList == null)
+        if (variable.CodeList == null || !await _referenceDeletionService.ConfirmAndDeleteCodeListAsync(variable.CodeList))
             return;
 
-        var codeList = variable.CodeList;
-        var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
+        var affectedVariables = _sourceCache.Items
+            .Where(item => item.CodeListId == variable.CodeList.Id)
+            .ToList();
+        foreach (var affectedVariable in affectedVariables)
         {
-            { "Title", "Delete Code List" },
-            { "Message", $"Are you sure you want to delete code list {codeList.UniqueId}? All references will be cleared." }
-        });
-        if (result.Result != DialogButtonResult.OK)
-            return;
-
-        await _codeListService.DeleteCodeListAsync(_mapper.Map<CodeListDto>(codeList));
-        var affectedVariables = _sourceCache.Items.Where(o => o.CodeListId == codeList.Id).ToList();
-        foreach (var item in affectedVariables)
-        {
-            item.CodeList = null;
-            item.CodeListId = 0;
-            item.CodeListUniqueId = string.Empty;
-            await _variableService.UpdateVariableAsync(item);
-            _sourceCache.AddOrUpdate(item);
+            affectedVariable.CodeList = null;
+            affectedVariable.CodeListId = 0;
+            affectedVariable.CodeListUniqueId = string.Empty;
         }
+        _sourceCache.Edit(cache => cache.AddOrUpdate(affectedVariables));
         _messageService.Success("Code list deleted successfully.");
     }
 
@@ -694,29 +637,20 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     [RelayCommand]
     private async Task DeleteDictionaryAsync(VariableDto variable)
     {
-        if (variable.Dictionary == null)
+        if (variable.Dictionary == null || !await _referenceDeletionService.ConfirmAndDeleteDictionaryAsync(variable.Dictionary))
             return;
 
-        var dictionary = variable.Dictionary;
-        var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
+        var affectedVariables = _sourceCache.Items
+            .Where(item => item.DictionaryId == variable.Dictionary.Id)
+            .ToList();
+        foreach (var affectedVariable in affectedVariables)
         {
-            { "Title", "Delete Dictionary" },
-            { "Message", $"Are you sure you want to delete dictionary {dictionary.UniqueId}? All references will be cleared." }
-        });
-        if (result.Result != DialogButtonResult.OK)
-            return;
-
-        await _dictionaryService.DeleteDictionaryAsync(_mapper.Map<DictionaryDto>(dictionary));
-        var affectedVariables = _sourceCache.Items.Where(o => o.DictionaryId == dictionary.Id).ToList();
-        foreach (var item in affectedVariables)
-        {
-            item.Dictionary = null;
-            item.DictionaryId = 0;
-            item.DictionaryUniqueId = string.Empty;
-            item.CodeListUniqueId = string.Empty;
-            await _variableService.UpdateVariableAsync(item);
-            _sourceCache.AddOrUpdate(item);
+            affectedVariable.Dictionary = null;
+            affectedVariable.DictionaryId = 0;
+            affectedVariable.DictionaryUniqueId = string.Empty;
+            affectedVariable.CodeListUniqueId = string.Empty;
         }
+        _sourceCache.Edit(cache => cache.AddOrUpdate(affectedVariables));
         _messageService.Success("Dictionary deleted successfully.");
     }
 
@@ -951,6 +885,15 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             variableDto.PropertyChanged -= VariableDtoOnPropertyChanged;
     }
 
+    private async Task LoadInitialDataOnNavigationAsync()
+    {
+        await ExecuteLoadingAsync(async () =>
+        {
+            await LoadInitialDataAsync();
+            CompleteInitialLoad();
+        });
+    }
+
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
         await base.OnNavigatedToAsync(navigationContext);
@@ -960,7 +903,13 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             ? ConstantOptions.SdtmOrigins
             : ConstantOptions.AdamOrigins;
         Origins.AddRange(origins.Distinct(StringComparer.OrdinalIgnoreCase));
-        if (IsInitialLoadCompleted)
+
+        if (!IsInitialLoadCompleted)
+        {
+            ShowLoading = true;
+            Dispatcher.UIThread.Post(()=>LoadInitialDataOnNavigationAsync().AwaitWithOpt());
+        }
+        else
         {
             foreach (var variableDto in _sourceCache.Items)
             {

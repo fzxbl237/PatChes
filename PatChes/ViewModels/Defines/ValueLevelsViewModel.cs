@@ -9,11 +9,9 @@ using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using PatChes.Extensions;
 using PatChes.Models;
-using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
@@ -29,9 +27,9 @@ using MapsterMapper;
 using Net.Pinnacle21.Define.Parser;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
+using PatChes.ViewModels.Dialogs;
 using NavigationContext = AsyncNavigation.NavigationContext;
-using DataGridCellPointerPressedEventArgs = Avalonia.Controls.DataGridCellPointerPressedEventArgs;
-using DataGridPreparingCellForEditEventArgs = Avalonia.Controls.DataGridPreparingCellForEditEventArgs;
+using DataGridPreparingCellForEditEventArgs = PatChes.Controls.DataGrid.DataGridPreparingCellForEditEventArgs;
 
 namespace PatChes.ViewModels.Defines;
 
@@ -46,12 +44,14 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     private readonly ICommentService _commentService;
     private readonly IReferenceDeletionService _referenceDeletionService;
     private readonly ICodeListService _codeListService;
+    private readonly IMethodService _methodService;
     private readonly IDialogHostService _dialogHostService;
     private readonly PatChes.Services.IDialogService _dialogService;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly ISdtmXptImportService _sdtmXptImportService;
     private readonly IMapper _mapper;
     private readonly IValidator<ValueLevelDto> _validator;
+    private readonly ILookupStore _lookupStore;
     private CancellationTokenSource? _valueLevelImportCancellationTokenSource;
 
     [ObservableProperty]
@@ -77,11 +77,11 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     [ObservableProperty]
     private string? _valueLevelImportProgressText;
 
-    [ObservableProperty] private AvaloniaList<IAutoCompleteOption> _datasetOptions = [];
-    [ObservableProperty] private AvaloniaList<IAutoCompleteOption> _variableOptions = [];
-    [ObservableProperty] private AvaloniaList<IAutoCompleteOption> _codeListOptions = [];
-    [ObservableProperty] private AvaloniaList<IAutoCompleteOption> _methodOptions = [];
-    [ObservableProperty] private AvaloniaList<IAutoCompleteOption> _commentOptions = [];
+    public DatasetOptionsAsyncLoader DatasetOptionsLoader { get; }
+    public VariableNameOptionsAsyncLoader VariableOptionsLoader { get; }
+    public CodeListOptionsAsyncLoader CodeListOptionsLoader { get; }
+    public MethodOptionsAsyncLoader MethodOptionsLoader { get; }
+    public CommentOptionsAsyncLoader CommentOptionsLoader { get; }
     
     public AvaloniaList<string> DataTypes { get; set; } = ["text", "integer", "float","datetime","date","time",
         "partialDate","partialTime","partialDateTime","incompleteDatetime","durationDatetime","intervalDatetime"];
@@ -106,6 +106,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         ICommentService commentService,
         IReferenceDeletionService referenceDeletionService,
         ICodeListService codeListService,
+        IMethodService methodService,
         IDialogHostService dialogHostService,
         PatChes.Services.IDialogService dialogService,
         ICurrentProjectService currentProjectService,
@@ -123,12 +124,19 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         _commentService = commentService;
         _referenceDeletionService = referenceDeletionService;
         _codeListService = codeListService;
+        _methodService = methodService;
         _dialogHostService = dialogHostService;
         _dialogService = dialogService;
         _currentProjectService = currentProjectService;
         _sdtmXptImportService = sdtmXptImportService;
         _mapper = mapper;
         _validator = validator;
+        _lookupStore = lookupStore;
+        DatasetOptionsLoader = new DatasetOptionsAsyncLoader(datasetService);
+        VariableOptionsLoader = new VariableNameOptionsAsyncLoader(variableService);
+        CodeListOptionsLoader = CodeListOptionsAsyncLoader.ForValueLevel(codeListService);
+        MethodOptionsLoader = new MethodOptionsAsyncLoader(methodService);
+        CommentOptionsLoader = CommentOptionsAsyncLoader.ForPlain(commentService);
 
         var filter = this.WhenValueChanged(t => t.SearchText)
             .Throttle(TimeSpan.FromMilliseconds(250))
@@ -143,27 +151,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                 .ThenByAscending(o=>o.Order))
             .DisposeMany()
             .Subscribe();
-
-        lookupStore.Datasets
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildDatasetOptions);
-
-        lookupStore.CodeLists
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildCodeListOptions);
-
-        lookupStore.Methods
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildMethodOptions);
-
-        lookupStore.Comments
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildCommentOptions);
-
     }
 
     private void ValueLevelDtoOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -238,23 +225,35 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                     break;
                 case nameof(ValueLevelDto.MethodUniqueId):
                 {
-                    var methodOption = MethodOptions
-                        .OfType<ValueLevelAutoCompleteOption>()
-                        .FirstOrDefault(o => string.Equals((string?)o.Content, valueLevelDto.MethodUniqueId,
-                            StringComparison.OrdinalIgnoreCase));
-                    valueLevelDto.Method = methodOption?.Method;
-                    valueLevelDto.MethodId = methodOption?.Method?.Id ?? 0;
+                    if (string.IsNullOrWhiteSpace(valueLevelDto.MethodUniqueId) ||
+                        !_lookupStore.MethodsByUniqueId.TryGetValue(valueLevelDto.MethodUniqueId, out var method))
+                    {
+                        valueLevelDto.Method = null;
+                        valueLevelDto.MethodId = 0;
+                    }
+                    else
+                    {
+                        valueLevelDto.Method = method;
+                        valueLevelDto.MethodId = method.Id;
+                        valueLevelDto.MethodUniqueId = method.UniqueId;
+                    }
                     await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.MethodUniqueId));
                     break;
                 }
                 case nameof(ValueLevelDto.CommentUniqueId):
                 {
-                    var commentOption = CommentOptions
-                        .OfType<ValueLevelAutoCompleteOption>()
-                        .FirstOrDefault(o => string.Equals((string?)o.Content, valueLevelDto.CommentUniqueId,
-                            StringComparison.OrdinalIgnoreCase));
-                    valueLevelDto.Comment = commentOption?.Comment;
-                    valueLevelDto.CommentId = commentOption?.Comment?.Id ?? 0;
+                    if (string.IsNullOrWhiteSpace(valueLevelDto.CommentUniqueId) ||
+                        !_lookupStore.CommentsByUniqueId.TryGetValue(valueLevelDto.CommentUniqueId, out var comment))
+                    {
+                        valueLevelDto.Comment = null;
+                        valueLevelDto.CommentId = 0;
+                    }
+                    else
+                    {
+                        valueLevelDto.Comment = comment;
+                        valueLevelDto.CommentId = comment.Id;
+                        valueLevelDto.CommentUniqueId = comment.UniqueId;
+                    }
                     await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.CommentUniqueId));
                     break;
                 }
@@ -723,23 +722,72 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     }
     
     [RelayCommand]
-    private async Task PreparingCellForEdit(DataGridCellPointerPressedEventArgs e)
+    private void PreparingCellForEdit(DataGridPreparingCellForEditEventArgs e)
     {
-        if(e.Column.Header is null) return;
-        if (e.Column.Header.ToString() != "Variable") return;
-        if (e.Row.DataContext is not ValueLevelDto valueLevelDto) return;
-        var variables = await _variableService
-            .GetAllVariablesByDatasetIdWithoutErrorAsync(valueLevelDto.DatasetId);
-        VariableOptions.Clear();
-        VariableOptions.AddRange(variables
-            .Where(o => !string.IsNullOrWhiteSpace(o.VariableName))
-            .Select(o => new ValueLevelAutoCompleteOption
-            {
-                Header = $"{o.VariableName} {o.Label}",
-                Content = o.VariableName,
-                Variable = o
-            }));
-       
+        if (!string.Equals(e.Column.Header?.ToString(), "Variable", StringComparison.Ordinal))
+            return;
+        if (e.Row.DataContext is not ValueLevelDto valueLevelDto)
+            return;
+
+        VariableOptionsLoader.DatasetId = valueLevelDto.DatasetId;
+    }
+
+    [RelayCommand]
+    private async Task AddCodeListAsync(ValueLevelDto valueLevel)
+    {
+        if (_currentProjectService.CurrentProject == null)
+            return;
+
+        var result = await _dialogHostService.ShowDialogAsync("CodeListDialog", new DialogParameters
+        {
+            { "SelectVariable", false }
+        });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<CodeList>("CodeList", out var codeList) ||
+            codeList == null)
+            return;
+
+        var entity = await _codeListService.InsertCodeListAsync(codeList);
+        valueLevel.CodeList = _mapper.Map<CodeList>(entity);
+        valueLevel.CodeListId = entity.Id;
+        valueLevel.CodeListUniqueId = entity.UniqueId;
+        await _valueLevelService.UpdateValueLevelAsync(valueLevel);
+        _sourceCache.AddOrUpdate(valueLevel);
+        _messageService.Success("Code list created and linked to the value level successfully.");
+    }
+
+    [RelayCommand]
+    private async Task EditCodeListAsync(ValueLevelDto valueLevel)
+    {
+        if (valueLevel.CodeList == null)
+            return;
+
+        var codeListDto = (await _codeListService.GetAllCodeListDtosAsync())
+            .FirstOrDefault(o => o.Id == valueLevel.CodeList.Id);
+        if (codeListDto == null)
+            return;
+
+        var result = await _dialogHostService.ShowDialogAsync("CodeListDialog", new DialogParameters
+        {
+            { "Model", codeListDto }
+        });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<CodeList>("CodeList", out var codeList) ||
+            codeList == null)
+            return;
+
+        codeListDto = _mapper.Map<CodeListDto>(codeList);
+        await _codeListService.UpdateCodeListWithTermsAsync(codeListDto);
+        var updatedCodeList = _mapper.Map<CodeList>(codeListDto);
+        foreach (var item in _sourceCache.Items.Where(o => o.CodeListId == codeListDto.Id).ToList())
+        {
+            item.CodeList = updatedCodeList;
+            item.CodeListId = codeListDto.Id;
+            item.CodeListUniqueId = codeListDto.UniqueId;
+            await _valueLevelService.UpdateValueLevelAsync(item);
+            _sourceCache.AddOrUpdate(item);
+        }
+        _messageService.Success("Code list updated successfully.");
     }
 
     [RelayCommand]
@@ -765,6 +813,25 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             _sourceCache.AddOrUpdate(item);
         }
         _messageService.Success("Terms updated successfully.");
+    }
+
+    [RelayCommand]
+    private async Task DeleteCodeListAsync(ValueLevelDto valueLevel)
+    {
+        if (valueLevel.CodeList == null || !await _referenceDeletionService.ConfirmAndDeleteCodeListAsync(valueLevel.CodeList))
+            return;
+
+        var affectedValueLevels = _sourceCache.Items
+            .Where(item => item.CodeListId == valueLevel.CodeList.Id)
+            .ToList();
+        foreach (var affectedValueLevel in affectedValueLevels)
+        {
+            affectedValueLevel.CodeList = null;
+            affectedValueLevel.CodeListId = 0;
+            affectedValueLevel.CodeListUniqueId = string.Empty;
+        }
+        _sourceCache.Edit(cache => cache.AddOrUpdate(affectedValueLevels));
+        _messageService.Success("Code list deleted successfully.");
     }
 
     [RelayCommand]
@@ -848,6 +915,55 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
+    private async Task AddMethodAsync(ValueLevelDto valueLevel)
+    {
+        if (_currentProjectService.CurrentProject == null)
+            return;
+
+        var result = await _dialogService.ShowAddMethodModelAsync(new MethodDto
+        {
+            ProjectId = _currentProjectService.CurrentProject.Id,
+            CdiscDataType = _currentProjectService.CdiscDataType,
+            UniqueId = $"{valueLevel.Dataset}.{valueLevel.Variable}",
+            Name = $"Algorithm to derive {valueLevel.Dataset}.{valueLevel.Variable}",
+            Type = "Computation"
+        });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<MethodDto>("Model", out var method) ||
+            method == null)
+            return;
+
+        var methodDto = await _methodService.InsertMethodAsync(_mapper.Map<Method>(method));
+        valueLevel.Method = _mapper.Map<Method>(methodDto);
+        valueLevel.MethodId = methodDto.Id;
+        valueLevel.MethodUniqueId = methodDto.UniqueId;
+        _sourceCache.AddOrUpdate(valueLevel);
+        await _valueLevelService.UpdateValueLevelAsync(valueLevel);
+        _messageService.Success("Method added and linked to the value level successfully.");
+    }
+
+    [RelayCommand]
+    private async Task EditMethodAsync(ValueLevelDto valueLevel)
+    {
+        if (valueLevel.Method == null)
+            return;
+
+        var result = await _dialogService.ShowEditMethodModelAsync(_mapper.Map<MethodDto>(valueLevel.Method));
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<MethodDto>("Model", out var method) ||
+            method == null)
+            return;
+
+        await _methodService.UpdateMethodAsync(method);
+        valueLevel.Method = _mapper.Map<Method>(method);
+        valueLevel.MethodId = method.Id;
+        valueLevel.MethodUniqueId = method.UniqueId;
+        _sourceCache.AddOrUpdate(valueLevel);
+        await _valueLevelService.UpdateValueLevelAsync(valueLevel);
+        _messageService.Success("Method updated successfully.");
+    }
+
+    [RelayCommand]
     private async Task LinkMethodVariablesAsync(ValueLevelDto valueLevel)
     {
         if (valueLevel.Method == null || valueLevel.MethodId == 0 || string.IsNullOrWhiteSpace(valueLevel.MethodUniqueId))
@@ -920,6 +1036,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             ? Constants.ConstantOptions.SdtmOrigins
             : Constants.ConstantOptions.AdamOrigins;
         Origins.AddRange(origins.Distinct(StringComparer.OrdinalIgnoreCase));
+        ScheduleLoading(LoadDataAsync);
         return Task.CompletedTask;
     }
 
@@ -956,7 +1073,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             UnregisterValueLevelDtoPropertyChanged(valueLevelDto);
 
         var dtoList = await _valueLevelService.GetAllValueLevelDtosAsync();
-        RebuildVariableOptions(await _variableService.GetAllVariablesWithoutErrorAsync());
         foreach (var dto in dtoList)
         {
             await _validator.ValidateDtoAsync(dto);
@@ -970,67 +1086,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
         MarkDuplicates();
         HasChanges = false;
-    }
-
-    private void RebuildDatasetOptions(IReadOnlyCollection<Dataset> datasets)
-    {
-        DatasetOptions.Clear();
-        DatasetOptions.AddRange(datasets
-            .Where(o => !string.IsNullOrWhiteSpace(o.Name))
-            .Select(o => new ValueLevelAutoCompleteOption
-            {
-                Header = $"{o.Name} {o.Label}",
-                Content = o.Name,
-                Dataset = o
-            }));
-    }
-
-    private void RebuildVariableOptions(IReadOnlyCollection<Variable> variables)
-    {
-        VariableOptions.Clear();
-        VariableOptions.AddRange(variables
-            .Where(o => !string.IsNullOrWhiteSpace(o.VariableName))
-            .Select(o => new ValueLevelAutoCompleteOption
-            {
-                Header = $"{o.VariableName} {o.Label}",
-                Content = o.VariableName,
-                Variable = o
-            }));
-    }
-
-    private void RebuildCodeListOptions(IReadOnlyCollection<CodeList> codeLists)
-    {
-        CodeListOptions.Clear();
-        CodeListOptions.AddRange(codeLists.Select(o => new ValueLevelAutoCompleteOption
-        {
-            Header = $"{o.UniqueId} {o.Name}",
-            Content = o.UniqueId,
-            CodeList = o
-        }));
-    }
-
-    private void RebuildMethodOptions(IReadOnlyCollection<Method> methods)
-    {
-        MethodOptions.Clear();
-        MethodOptions.AddRange(methods.Select(o => new ValueLevelAutoCompleteOption
-        {
-            Header = $"{o.UniqueId} {o.Name}",
-            Content = o.UniqueId,
-            Method = o
-        }));
-    }
-
-    private void RebuildCommentOptions(IReadOnlyCollection<Comment> comments)
-    {
-        CommentOptions.Clear();
-        CommentOptions.AddRange(comments
-            .Where(o => !o.HasErrors)
-            .Select(o => new ValueLevelAutoCompleteOption
-            {
-                Header = $"{o.UniqueId} {o.Description}",
-                Content = o.UniqueId,
-                Comment = o
-            }));
     }
 
     partial void OnIsErrorOnlyChanged(bool value) => _sourceCache.Refresh();

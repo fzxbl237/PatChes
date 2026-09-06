@@ -5,8 +5,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
-using PatChes.Diagnostics;
-using PatChes.Models;
 using PatChes.ViewModels;
 using Window = AtomUI.Desktop.Controls.Window;
 
@@ -48,18 +46,6 @@ public partial class MainWindow : Window
 
         saveCommand.Execute(null);
         e.Handled = true;
-    }
-
-    private void ProjectComboBoxOnSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        var comboBox = sender as ComboBox;
-        var viewModel = DataContext as MainWindowViewModel;
-        var added = e.AddedItems.Count > 0 ? string.Join(",", e.AddedItems.Cast<object>().Select(item => ProjectSwitchDiagnostics.Describe(item as Project))) : "<none>";
-        var removed = e.RemovedItems.Count > 0 ? string.Join(",", e.RemovedItems.Cast<object>().Select(item => ProjectSwitchDiagnostics.Describe(item as Project))) : "<none>";
-
-        ProjectSwitchDiagnostics.Write(
-            "ProjectComboBox.SelectionChanged",
-            $"added=[{added}],removed=[{removed}],selected={ProjectSwitchDiagnostics.Describe(comboBox?.SelectedItem as Project)},viewModel={ProjectSwitchDiagnostics.Describe(viewModel?.CurrentProject)},projectsCount={viewModel?.Projects.Count.ToString() ?? "<null>"}");
     }
 
     private void TitleBarOnPointerPressed(object? sender, PointerPressedEventArgs e)

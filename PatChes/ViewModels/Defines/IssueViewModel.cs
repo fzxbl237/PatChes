@@ -13,6 +13,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
+using NavigationContext = AsyncNavigation.NavigationContext;
 
 namespace PatChes.ViewModels.Defines;
 
@@ -36,6 +37,12 @@ public partial class IssueViewModel : ConfirmNavigationViewModelBase
         _currentProjectService = currentProjectService;
         _dialogHostService = dialogHostService;
         _messageService = messageService;
+    }
+
+    public override Task OnNavigatedToAsync(NavigationContext navigationContext)
+    {
+        ScheduleLoading(LoadDataAsync);
+        return Task.CompletedTask;
     }
 
     [RelayCommand]

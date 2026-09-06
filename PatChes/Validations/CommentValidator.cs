@@ -29,6 +29,15 @@ public class CommentValidator : AbstractValidator<CommentDto>
             .WithSeverity(Severity.Error)
             .WithMessage("Duplicate Id");
 
+        RuleSet("Exclude", () =>
+        {
+            RuleFor(x => x.UniqueId)
+                .Must((comment, _) => comment.IsReferenced)
+                .When(comment => comment.Id > 0)
+                .WithSeverity(Severity.Warning)
+                .WithMessage("Comment is not referenced");
+        });
+
         RuleFor(x => x.Description)
             .Empty()
             .When(o => o.IsDescriptionDuplicate)

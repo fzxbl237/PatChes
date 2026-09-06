@@ -53,7 +53,9 @@ public partial class ValueLevelDto:BaseDto
     
     [ObservableProperty] private int _codeListId;
     
-    [ObservableProperty] private CodeList? _codeList;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CodeListExist))]
+    private CodeList? _codeList;
     
     [ObservableProperty] private string? _codeListUniqueId;
     
@@ -65,7 +67,9 @@ public partial class ValueLevelDto:BaseDto
     
     [ObservableProperty] private int _methodId;
     
-    [ObservableProperty] private Method? _method;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MethodExist))]
+    private Method? _method;
     
     [ObservableProperty] private string? _methodUniqueId;
     
@@ -73,7 +77,9 @@ public partial class ValueLevelDto:BaseDto
     
     [ObservableProperty] private int _commentId;
     
-    [ObservableProperty] private Comment? _comment;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CommentExist))]
+    private Comment? _comment;
     
     [ObservableProperty] private string? _commentUniqueId;
     
@@ -84,5 +90,9 @@ public partial class ValueLevelDto:BaseDto
     [ObservableProperty] private bool _variableExist;
 
     [ObservableProperty] private bool _isWhereClauseDuplicate;
+
+    public bool CodeListExist => CodeList != null;
+    public bool MethodExist => Method != null;
+    public bool CommentExist => Comment != null;
     
 }

@@ -52,9 +52,8 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
     // private AvaloniaList<Comment> _comments = [];
     
     
-    [ObservableProperty]
-    private AvaloniaList<IAutoCompleteOption> _codeListOptions = [];
-    
+    public CodeListOptionsAsyncLoader CodeListOptionsLoader { get; }
+
     [ObservableProperty] private string? _searchText;
     [ObservableProperty] private TermDto? _scrollTarget;
     [ObservableProperty] private bool _isErrorOnly;
@@ -91,6 +90,7 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
         _validator = validator;
         _lookupStore = lookupStore;
         TermOptionsAsyncLoader = new TermOptionsAsyncLoader(codeListService);
+        CodeListOptionsLoader = CodeListOptionsAsyncLoader.ForTerm(codeListService);
 
         var filter = this.WhenValueChanged(t => t.SearchText)
             .Throttle(TimeSpan.FromMilliseconds(250))
@@ -123,10 +123,6 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
                 }
             });
 
-        lookupStore.CodeLists
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildCodeListLookups);
     }
 
     private void Attach(TermDto termDto)
@@ -302,17 +298,6 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
 
     }
 
-    private void RebuildCodeListLookups(IReadOnlyCollection<CodeList> codeLists)
-    {
-        CodeListOptions.Clear();
-        CodeListOptions.AddRange(codeLists.Select(codeList => new CodeListAutoCompleteOption
-        {
-            Header = $"{codeList.UniqueId} {codeList.Name}",
-            Content = codeList.UniqueId,
-            CodeList = codeList
-        }));
-    }
-    
     // private async Task LoadComments(int id, CdiscDataType cdiscDataType)
     // {
     //     var list = await _commentService.GetAllCommentsAsync(id,cdiscDataType);
@@ -470,6 +455,7 @@ public partial class TermViewModel:ConfirmNavigationViewModelBase
     
     public override Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
+        ScheduleLoading(LoadTermsAsync);
         return Task.CompletedTask;
     }
 

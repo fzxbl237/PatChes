@@ -53,6 +53,13 @@ public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueServi
             }, true)
             .ToListAsync();
     }
+
+    public async Task<Dictionary<string, CodeListDto>> GetAllCodeListDtosWithoutErrorDictionaryAsync()
+    {
+        var codeLists = await GetAllCodeListDtosWithoutErrorAsync();
+        return codeLists.ToUniqueDictionary(o => o.UniqueId);
+    }
+
     public async Task<List<CodeList>> GetAllCodeListsWithoutErrorAsync()
     {
         var (currentProjectId, currentDataType) = GetCurrentProjectContext();
@@ -86,6 +93,22 @@ public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueServi
         if (variables.Count > 0) references.Add("Variables", string.Join(", ", variables));
         if (valueLevels.Count > 0) references.Add("ValueLevels", string.Join(", ", valueLevels));
         return references;
+    }
+
+    public async Task<HashSet<int>> GetReferencedCodeListIdsAsync()
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var variableIds = await sqlSugar.Queryable<Variable>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.CodeListId > 0)
+            .Select(x => x.CodeListId)
+            .Distinct()
+            .ToListAsync();
+        var valueLevelIds = await sqlSugar.Queryable<ValueLevel>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.CodeListId > 0)
+            .Select(x => x.CodeListId)
+            .Distinct()
+            .ToListAsync();
+        return variableIds.Concat(valueLevelIds).ToHashSet();
     }
 
     public async Task<bool> DeleteCodeListAsync(CodeListDto codeList, bool clearReferences = true)

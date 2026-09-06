@@ -37,4 +37,7 @@ public partial class CommentDto : BaseDto
 
     [ObservableProperty]
     private bool _isDescriptionDuplicate;
+
+    [ObservableProperty]
+    private bool _isReferenced;
 }

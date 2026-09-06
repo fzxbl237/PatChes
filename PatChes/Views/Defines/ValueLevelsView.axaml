@@ -212,7 +212,7 @@
                         Binding="{Binding Dataset, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Header="Dataset"
                         IsReadOnly="False"
-                        OptionsSource="{Binding DatasetOptions}"
+                        OptionsAsyncLoader="{Binding DatasetOptionsLoader}"
                         Width="100">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
@@ -235,7 +235,7 @@
                         Binding="{Binding Variable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Header="Variable"
                         IsReadOnly="False"
-                        OptionsSource="{Binding VariableOptions}"
+                        OptionsAsyncLoader="{Binding VariableOptionsLoader}"
                         Width="100">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
@@ -308,20 +308,27 @@
                         Binding="{Binding CodeListUniqueId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Header="CodeList"
                         IsReadOnly="False"
-                        OptionsSource="{Binding CodeListOptions}"
+                        OptionsAsyncLoader="{Binding CodeListOptionsLoader}"
                         Width="220">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
-                                <StackPanel Margin="0,5">
-                                    <atom:TextBlock
-                                        HorizontalAlignment="Left"
-                                        Text="{Binding Content}"
-                                        TextWrapping="Wrap" />
+                            <DataTemplate x:DataType="autoOption:CodeListAutoCompleteOption">
+                                <StackPanel Margin="0,2" Spacing="5">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <atom:TextBlock
+                                            HorizontalAlignment="Left"
+                                            Text="{Binding Content, FallbackValue=''}"
+                                            TextWrapping="Wrap" />
+                                        <atom:Tag
+                                            FontSize="8"
+                                            TagColor="{Binding Color}"
+                                            Text="{Binding Tag}"
+                                            VerticalAlignment="Center" />
+                                    </StackPanel>
                                     <atom:TextBlock
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding CodeList.Name}"
+                                        Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -350,20 +357,20 @@
                         Binding="{Binding MethodUniqueId, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                         Header="Method"
                         IsReadOnly="False"
-                        OptionsSource="{Binding MethodOptions}"
+                        OptionsAsyncLoader="{Binding MethodOptionsLoader}"
                         Width="220">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
-                                <StackPanel Margin="0,5">
+                            <DataTemplate x:DataType="atom:AutoCompleteOption">
+                                <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Content}"
+                                        Text="{Binding Content, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Method.Name}"
+                                        Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -378,20 +385,20 @@
                         Binding="{Binding CommentUniqueId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Header="Comment"
                         IsReadOnly="False"
-                        OptionsSource="{Binding CommentOptions}"
+                        OptionsAsyncLoader="{Binding CommentOptionsLoader}"
                         Width="220">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
-                                <StackPanel Margin="0,5">
+                            <DataTemplate x:DataType="atom:AutoCompleteOption">
+                                <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Content}"
+                                        Text="{Binding Content, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Comment.Description}"
+                                        Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -420,6 +427,11 @@
                 SelectionMode="Extended"
                 SelectionUnit="Cell"
                 x:Name="ValueLevelsGrid">
+                <Interaction.Behaviors>
+                    <EventTriggerBehavior EventName="PreparingCellForEdit">
+                        <InvokeCommandAction Command="{Binding PreparingCellForEditCommand}" PassEventArgsToCommand="True" />
+                    </EventTriggerBehavior>
+                </Interaction.Behaviors>
                 <customGrid:DataGrid.Styles>
                     <Style Selector="customGrid|DataGridRow">
                         <Setter Property="ContextMenu">
@@ -482,7 +494,7 @@
                         Binding="{Binding Dataset}"
                         Header="Dataset"
                         IsReadOnly="False"
-                        OptionsSource="{Binding DatasetOptions}"
+                        OptionsAsyncLoader="{Binding DatasetOptionsLoader}"
                         Width="100">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
@@ -505,7 +517,7 @@
                         Binding="{Binding Variable}"
                         Header="Variable"
                         IsReadOnly="False"
-                        OptionsSource="{Binding VariableOptions}"
+                        OptionsAsyncLoader="{Binding VariableOptionsLoader}"
                         Width="100">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
@@ -553,12 +565,10 @@
                                             Content="Open in Editor"
                                             IsVisible="{Binding WhereClauseExist}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
                                             IsVisible="{Binding WhereClauseExist}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteWhereClauseCommand}"
@@ -613,20 +623,27 @@
                         Binding="{Binding CodeListUniqueId}"
                         Header="CodeList"
                         IsReadOnly="False"
-                        OptionsSource="{Binding CodeListOptions}"
+                        OptionsAsyncLoader="{Binding CodeListOptionsLoader}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
-                                <StackPanel Margin="0,5">
-                                    <atom:TextBlock
-                                        HorizontalAlignment="Left"
-                                        Text="{Binding Content}"
-                                        TextWrapping="Wrap" />
+                            <DataTemplate x:DataType="autoOption:CodeListAutoCompleteOption">
+                                <StackPanel Margin="0,2" Spacing="5">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <atom:TextBlock
+                                            HorizontalAlignment="Left"
+                                            Text="{Binding Content, FallbackValue=''}"
+                                            TextWrapping="Wrap" />
+                                        <atom:Tag
+                                            FontSize="8"
+                                            TagColor="{Binding Color}"
+                                            Text="{Binding Tag}"
+                                            VerticalAlignment="Center" />
+                                    </StackPanel>
                                     <atom:TextBlock
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding CodeList.Name}"
+                                        Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -643,10 +660,40 @@
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <atom:Button
                                             ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).AddCodeListCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Add CodeList"
+                                            IsVisible="{Binding !CodeListExist}"
+                                            SizeType="Small" />
+                                        <atom:Button
+                                            ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).EditCodeListCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Open in Editor"
+                                            IsVisible="{Binding CodeListExist}"
+                                            SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding CodeListExist}"
+                                            VerticalAlignment="Center" />
+                                        <atom:Button
+                                            ButtonType="Link"
                                             Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).EditTermsCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Edit Terms"
-                                            IsVisible="{Binding CodeList, Converter={x:Static converter:Converters.IsNotNull}}"
+                                            IsVisible="{Binding CodeListExist}"
+                                            SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding CodeListExist}"
+                                            VerticalAlignment="Center" />
+                                        <atom:Button
+                                            ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteCodeListCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Delete"
+                                            IsDanger="True"
+                                            IsVisible="{Binding CodeListExist}"
                                             SizeType="Small" />
                                     </StackPanel>
                                 </Border>
@@ -674,20 +721,20 @@
                         Binding="{Binding MethodUniqueId, UpdateSourceTrigger=LostFocus}"
                         Header="Method"
                         IsReadOnly="False"
-                        OptionsSource="{Binding MethodOptions}"
+                        OptionsAsyncLoader="{Binding MethodOptionsLoader}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
-                                <StackPanel Margin="0,5">
+                            <DataTemplate x:DataType="atom:AutoCompleteOption">
+                                <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Content}"
+                                        Text="{Binding Content, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Method.Name}"
+                                        Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -704,10 +751,40 @@
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <atom:Button
                                             ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).AddMethodCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Add New"
+                                            IsVisible="{Binding !MethodExist}"
+                                            SizeType="Small" />
+                                        <atom:Button
+                                            ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).EditMethodCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Open in Editor"
+                                            IsVisible="{Binding MethodExist}"
+                                            SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding MethodExist}"
+                                            VerticalAlignment="Center" />
+                                        <atom:Button
+                                            ButtonType="Link"
                                             Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).LinkMethodVariablesCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Link Variables"
-                                            IsVisible="{Binding Method, Converter={x:Static converter:Converters.IsNotNull}}"
+                                            IsVisible="{Binding MethodExist}"
+                                            SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding MethodExist}"
+                                            VerticalAlignment="Center" />
+                                        <atom:Button
+                                            ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteMethodCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Delete"
+                                            IsDanger="True"
+                                            IsVisible="{Binding MethodExist}"
                                             SizeType="Small" />
                                     </StackPanel>
                                 </Border>
@@ -723,20 +800,20 @@
                         Binding="{Binding CommentUniqueId}"
                         Header="Comment"
                         IsReadOnly="False"
-                        OptionsSource="{Binding CommentOptions}"
+                        OptionsAsyncLoader="{Binding CommentOptionsLoader}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
-                                <StackPanel Margin="0,5">
+                            <DataTemplate x:DataType="atom:AutoCompleteOption">
+                                <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Content}"
+                                        Text="{Binding Content, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Comment.Description}"
+                                        Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -756,41 +833,37 @@
                                             Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).AddCommentCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Add New"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNull}}"
+                                            IsVisible="{Binding !CommentExist}"
                                             SizeType="Small" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).EditCommentCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Open in Editor"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
+                                            IsVisible="{Binding CommentExist}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            IsVisible="{Binding CommentExist}"
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).LinkVariablesCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Link Variables"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
+                                            IsVisible="{Binding CommentExist}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            IsVisible="{Binding CommentExist}"
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteCommentCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Delete"
                                             IsDanger="True"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
+                                            IsVisible="{Binding CommentExist}"
                                             SizeType="Small" />
                                     </StackPanel>
                                 </Border>

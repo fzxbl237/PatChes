@@ -51,6 +51,12 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
             .ToListAsync();
     }
 
+    public async Task<Dictionary<string, MethodDto>> GetAllMethodDtosWithoutErrorDictionaryAsync()
+    {
+        var methods = await GetAllMethodDtosWithoutErrorAsync();
+        return methods.ToUniqueDictionary(o => o.UniqueId);
+    }
+
     public async Task<List<Method>> GetAllMethodsWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
@@ -60,6 +66,13 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
             .ToListAsync();
 
         return list;
+    }
+
+    public async Task<bool> MethodExistsAsync(string methodUniqueId)
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        return await sqlSugar.Queryable<Method>().AnyAsync(x =>
+            x.ProjectId == projectId && x.CdiscDataType == dataType && x.UniqueId == methodUniqueId);
     }
 
     public async Task<Dictionary<string, string>> ConfirmMethodReferenceAsync(MethodDto methodDto)
@@ -77,6 +90,23 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
         if (variables.Count > 0) references.Add("Variables", string.Join(", ", variables));
         if (valueLevels.Count > 0) references.Add("ValueLevels", string.Join(", ", valueLevels));
         return references;
+    }
+
+    public async Task<HashSet<int>> GetReferencedMethodIdsAsync()
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var variableMethodIds = await sqlSugar.Queryable<Variable>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.MethodId > 0)
+            .Select(x => x.MethodId)
+            .Distinct()
+            .ToListAsync();
+        var valueLevelMethodIds = await sqlSugar.Queryable<ValueLevel>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.MethodId > 0)
+            .Select(x => x.MethodId)
+            .Distinct()
+            .ToListAsync();
+
+        return variableMethodIds.Concat(valueLevelMethodIds).ToHashSet();
     }
 
     public async Task<int> DeleteMethodAsync(MethodDto methodDto, bool clearReferences = true)

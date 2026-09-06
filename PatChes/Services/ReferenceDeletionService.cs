@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Threading.Tasks;
 using PatChes.Models;
 using PatChes.Models.Dto;
@@ -12,6 +12,8 @@ namespace PatChes.Services;
 public sealed class ReferenceDeletionService(
     ICommentService commentService,
     IMethodService methodService,
+    ICodeListService codeListService,
+    IDictionaryService dictionaryService,
     IDialogHostService dialogHostService,
     IMapper mapper) : IReferenceDeletionService
 {
@@ -56,6 +58,34 @@ public sealed class ReferenceDeletionService(
             return false;
 
         await methodService.DeleteMethodAsync(methodDto, clearReferences.Value);
+        return true;
+    }
+
+    public async Task<bool> ConfirmAndDeleteCodeListAsync(CodeList codeList)
+    {
+        var codeListDto = mapper.Map<CodeListDto>(codeList);
+        var clearReferences = await ConfirmReferenceDeletionAsync(
+            $"Delete code list {codeList.UniqueId}?",
+            "Code list",
+            await codeListService.ConfirmCodeListReferenceAsync(codeListDto));
+        if (clearReferences == null)
+            return false;
+
+        await codeListService.DeleteCodeListAsync(codeListDto, clearReferences.Value);
+        return true;
+    }
+
+    public async Task<bool> ConfirmAndDeleteDictionaryAsync(Dictionary dictionary)
+    {
+        var dictionaryDto = mapper.Map<DictionaryDto>(dictionary);
+        var clearReferences = await ConfirmReferenceDeletionAsync(
+            $"Delete dictionary {dictionary.UniqueId}?",
+            "Dictionary",
+            await dictionaryService.ConfirmDictionaryReferenceAsync(dictionaryDto));
+        if (clearReferences == null)
+            return false;
+
+        await dictionaryService.DeleteDictionaryAsync(dictionaryDto, clearReferences.Value);
         return true;
     }
 }

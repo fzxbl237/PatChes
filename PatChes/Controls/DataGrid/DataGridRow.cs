@@ -199,6 +199,7 @@ public class DataGridRow : Control
                 cellX = pos - hOff;
             }
 
+            cell.ZIndex = colIdx < leftFrozen || colIdx >= totalCount - rightFrozen ? 2 : 0;
             cell.Arrange(new Rect(cellX + grid.RowDragHandleOffset, 0, w, finalSize.Height));
         }
 
@@ -209,14 +210,6 @@ public class DataGridRow : Control
     public void UpdateCells()
     {
         var grid = OwningGrid;
-
-        // Remove only previously-built cells, keep the persistent horizontal line
-        foreach (var cell in _cells)
-        {
-            LogicalChildren.Remove(cell);
-            VisualChildren.Remove(cell);
-        }
-        _cells.Clear();
         if (grid == null || DataContext == null)
             return;
 
@@ -225,29 +218,87 @@ public class DataGridRow : Control
         int rightFrozen = Math.Min(grid.RightFrozenColumnCount, columns.Count);
         int totalCount = columns.Count;
 
+        var needed = new HashSet<DataGridColumn>();
         for (int ci = 0; ci < columns.Count; ci++)
         {
-            if (!columns[ci].IsVisible) continue;
-            if (ci >= leftFrozen && ci < totalCount - rightFrozen)
-            {
-                var column = columns[ci];
-                var cell = new DataGridCell { Column = column, DataItem = DataContext, OwningRow = this, Width = column.GetEffectiveWidth() };
-                cell.EnsureBuilt();
-                _cells.Add(cell); LogicalChildren.Add(cell); VisualChildren.Add(cell);
-            }
+            if (!columns[ci].IsVisible || !grid.ShouldRealizeColumn(ci))
+                continue;
+            needed.Add(columns[ci]);
         }
-        for (int ci = 0; ci < columns.Count; ci++)
+
+        // During a scrollbar drag the viewport can briefly report an invalid size.
+        // Keep the current cells instead of allowing a transient empty set.
+        if (needed.Count == 0)
         {
-            if (!columns[ci].IsVisible) continue;
-            if (ci < leftFrozen || ci >= totalCount - rightFrozen)
+            if (_cells.Count > 0)
+                return;
+            for (int ci = 0; ci < columns.Count; ci++)
             {
-                var column = columns[ci];
-                var cell = new DataGridCell { Column = column, DataItem = DataContext, OwningRow = this, Width = column.GetEffectiveWidth() };
-                cell.EnsureBuilt();
-                _cells.Add(cell); LogicalChildren.Add(cell); VisualChildren.Add(cell);
+                if (!columns[ci].IsVisible)
+                    continue;
+                needed.Add(columns[ci]);
             }
         }
 
+        var retained = new HashSet<DataGridColumn>();
+        for (int i = _cells.Count - 1; i >= 0; i--)
+        {
+            var cell = _cells[i];
+            if (cell.Column != null && needed.Contains(cell.Column))
+            {
+                retained.Add(cell.Column);
+                if (!ReferenceEquals(cell.DataItem, DataContext))
+                {
+                    cell.DataItem = DataContext;
+                    if (!cell.TryReuseDisplay())
+                        cell.ResetDisplay();
+                }
+                continue;
+            }
+
+            if (cell.IsEditing)
+                cell.CancelEdit();
+            LogicalChildren.Remove(cell);
+            VisualChildren.Remove(cell);
+            _cells.RemoveAt(i);
+        }
+
+        void AddCell(DataGridColumn column, bool frozen)
+        {
+            if (retained.Contains(column))
+                return;
+            var cell = new DataGridCell
+            {
+                Column = column,
+                DataItem = DataContext,
+                OwningRow = this,
+                Width = column.GetEffectiveWidth(),
+                ZIndex = frozen ? 2 : 0,
+            };
+            grid.RecordFirstViewportCellCreated();
+            cell.EnsureBuilt();
+            _cells.Add(cell);
+            LogicalChildren.Add(cell);
+            VisualChildren.Add(cell);
+        }
+
+        for (int ci = 0; ci < columns.Count; ci++)
+        {
+            if (!needed.Contains(columns[ci]))
+                continue;
+            if (ci >= leftFrozen && ci < totalCount - rightFrozen)
+                AddCell(columns[ci], frozen: false);
+        }
+        for (int ci = 0; ci < columns.Count; ci++)
+        {
+            if (!needed.Contains(columns[ci]))
+                continue;
+            if (ci < leftFrozen || ci >= totalCount - rightFrozen)
+                AddCell(columns[ci], frozen: true);
+        }
+
+        InvalidateMeasure();
+        InvalidateArrange();
         RefreshVisuals();
     }
 

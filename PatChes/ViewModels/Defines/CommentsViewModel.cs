@@ -19,6 +19,7 @@ using PatChes.Models.Enums;
 using PatChes.Services;
 using PatChes.Services.Interface;
 using PatChes.Validations;
+using PatChes.ViewModels.Dialogs;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DynamicData;
@@ -58,8 +59,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     [ObservableProperty]
     private bool _isErrorOnly;
 
-    [ObservableProperty]
-    private AvaloniaList<IAutoCompleteOption> _documentOptions = [];
+    public DocumentOptionsAsyncLoader DocumentOptionsLoader { get; }
     
     private readonly SourceCache<CommentDto, int> _sourceCache = new(o => o.Id);
     private readonly ReadOnlyObservableCollection<CommentDto> _comments;
@@ -91,6 +91,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         _validator = validator;
         _referenceDeletionService = referenceDeletionService;
         _lookupStore = lookupStore;
+        DocumentOptionsLoader = new DocumentOptionsAsyncLoader(documentService);
 
         var filter = this.WhenValueChanged(t => t.SearchText)
             .Throttle(TimeSpan.FromMilliseconds(250))
@@ -102,11 +103,6 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             .SortAndBind(out _comments, SortExpressionComparer<CommentDto>.Ascending(o => o.UniqueId ?? string.Empty))
             .DisposeMany()
             .Subscribe();
-
-        lookupStore.Documents
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildDocumentLookups);
     }
 
     partial void OnIsErrorOnlyChanged(bool value) => _sourceCache.Refresh();
@@ -129,6 +125,16 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
 
         if (e.PropertyName == nameof(CommentDto.HasChanged))
             return;
+
+        if (e.PropertyName == nameof(CommentDto.IsReferenced))
+        {
+            Observable.StartAsync(async () =>
+            {
+                await _validator.ValidateDtoAsync(commentDto, nameof(CommentDto.UniqueId));
+                _sourceCache.AddOrUpdate(commentDto);
+            });
+            return;
+        }
 
         var duplicateFlagProperty = e.PropertyName switch
         {
@@ -223,7 +229,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
 
     private void ApplyDocument(CommentDto commentDto, string? documentUniqueId)
     {
-        if (documentUniqueId == commentDto.DocumentUniqueId) return;
+        if (documentUniqueId == commentDto.Document?.UniqueId) return;
         if (string.IsNullOrWhiteSpace(documentUniqueId) ||
             !_lookupStore.DocumentsByUniqueId.TryGetValue(documentUniqueId, out var document))
         {
@@ -400,9 +406,27 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         HasChanges = false;
     }
 
-    public override Task OnNavigatedToAsync(NavigationContext navigationContext)
+    public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        return Task.CompletedTask;
+        ScheduleLoading(LoadDataAsync);
+        await RefreshReferencedFlagsAsync();
+    }
+
+    private async Task RefreshReferencedFlagsAsync()
+    {
+        if (_sourceCache.Count == 0)
+            return;
+
+        await ApplyReferencedFlagsAsync(_sourceCache.Items);
+        foreach (var commentDto in _sourceCache.Items)
+            await _validator.ValidateDtoAsync(commentDto, nameof(CommentDto.UniqueId));
+    }
+
+    private async Task ApplyReferencedFlagsAsync(IEnumerable<CommentDto> comments)
+    {
+        var referencedIds = await _commentService.GetReferencedCommentIdsAsync();
+        foreach (var commentDto in comments)
+            commentDto.IsReferenced = referencedIds.Contains(commentDto.Id);
     }
 
     public async Task LoadDataAsync()
@@ -457,6 +481,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             UnregisterCommentDtoPropertyChanged(commentDto);
 
         var list = await _commentService.GetAllCommentDtosAsync();
+        await ApplyReferencedFlagsAsync(list);
         foreach (var commentDto in list)
         {
             await _validator.ValidateDtoAsync(commentDto);
@@ -470,17 +495,5 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         });
         MarkDuplicates();
         HasChanges = false;
-    }
-    
-    private void RebuildDocumentLookups(IReadOnlyCollection<Document> documents)
-    {
-        DocumentOptions.Clear();
-        DocumentOptions.AddRange(documents.Select(document => new DocumentAutoCompleteOption
-        {
-            Header = $"{document.UniqueId} {document.Title}",
-            Content = document.UniqueId,
-            Document = document
-        }));
-
     }
 }

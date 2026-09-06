@@ -97,20 +97,20 @@
                     Binding="{Binding DocumentUniqueId}"
                     Header="Document"
                     IsReadOnly="False"
-                    OptionsSource="{Binding DocumentOptions}"
+                    OptionsAsyncLoader="{Binding DocumentOptionsLoader}"
                     Width="200">
                     <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                        <DataTemplate x:DataType="autoOption:DocumentAutoCompleteOption">
-                            <StackPanel Margin="0,5">
+                        <DataTemplate x:DataType="atom:AutoCompleteOption">
+                            <StackPanel Margin="0,2" Spacing="5">
                                 <atom:TextBlock
                                     HorizontalAlignment="Left"
-                                    Text="{Binding Content}"
+                                    Text="{Binding Content, FallbackValue=''}"
                                     TextWrapping="Wrap" />
                                 <atom:TextBlock
                                     FontSize="12"
                                     Foreground="#1677ff"
                                     HorizontalAlignment="Left"
-                                    Text="{Binding Document.Title}"
+                                    Text="{Binding Header, FallbackValue=''}"
                                     TextWrapping="Wrap" />
                             </StackPanel>
                         </DataTemplate>
@@ -201,20 +201,20 @@
                         Binding="{Binding DocumentUniqueId}"
                         Header="Document"
                         IsReadOnly="False"
-                        OptionsSource="{Binding DocumentOptions}"
+                        OptionsAsyncLoader="{Binding DocumentOptionsLoader}"
                         Width="200">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:DocumentAutoCompleteOption">
-                                <StackPanel Margin="0,5">
+                            <DataTemplate x:DataType="atom:AutoCompleteOption">
+                                <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Content}"
+                                        Text="{Binding Content, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Document.Title}"
+                                        Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>

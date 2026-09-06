@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using PatChes.Models.Dto;
 using FluentValidation;
 using FluentValidation.Results;
@@ -34,6 +34,15 @@ public class MethodValidator : AbstractValidator<MethodDto>
             .When(o => o.HasUniqueIdDuplicate)
             .WithSeverity(Severity.Error)
             .WithMessage("Method id is duplicate");
+
+        RuleSet("Exclude", () =>
+        {
+            RuleFor(x => x.UniqueId)
+                .Must((method, _) => method.IsReferenced)
+                .When(method => method.Id > 0)
+                .WithSeverity(Severity.Warning)
+                .WithMessage("Method is not referenced");
+        });
 
         RuleFor(x => x.Name)
             .Empty()

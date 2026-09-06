@@ -33,6 +33,8 @@ public partial class CodeListDto:BaseDto
     
     [ObservableProperty] private bool _commentExist;
 
+    [ObservableProperty] private bool _isReferenced;
+
     partial void OnCommentChanged(Comment? value)
     {
         CommentExist = value!=null;

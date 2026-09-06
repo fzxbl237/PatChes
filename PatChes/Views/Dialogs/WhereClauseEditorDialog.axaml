@@ -89,7 +89,7 @@
                     Binding="{Binding Variable}"
                     Header="Variable"
                     IsReadOnly="False"
-                    OptionsSource="{Binding #Root.((vm:WhereClauseEditorViewModel)DataContext).VariableOptions}"
+                    OptionsAsyncLoader="{Binding #Root.((vm:WhereClauseEditorViewModel)DataContext).VariableOptionsLoader}"
                     Width="320">
                     <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                         <DataTemplate x:DataType="autoCompleteOption:ValueLevelAutoCompleteOption">

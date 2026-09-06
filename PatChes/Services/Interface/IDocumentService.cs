@@ -10,6 +10,7 @@ public interface IDocumentService
 {
     Task<List<DocumentDto>> GetAllDocumentDtosAsync();
     Task<List<DocumentDto>> GetAllDocumentDtosWithoutErrorAsync();
+    Task<Dictionary<string, DocumentDto>> GetAllDocumentDtosWithoutErrorDictionaryAsync();
     Task<List<Document>> GetAllDocumentsWithoutErrorAsync();
 
     Task<List<Document>> GetAllDocumentsAsync();

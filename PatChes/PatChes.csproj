@@ -18,8 +18,8 @@
 
     <ItemGroup>
         <PackageReference Include="AsyncNavigation.Avalonia" Version="2.0.2" />
-        <PackageReference Include="AtomUI.Desktop.Controls" Version="6.1.5" />
-        <PackageReference Include="AtomUI.Desktop.Controls.DataGrid" Version="6.1.5" />
+        <PackageReference Include="AtomUI.Desktop.Controls" Version="6.1.7" />
+        <PackageReference Include="AtomUI.Desktop.Controls.DataGrid" Version="6.1.7" />
         <PackageReference Include="Avalonia" Version="12.1.1" />
         <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.0" />
         <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />

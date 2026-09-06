@@ -17,6 +17,7 @@ using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
 using PatChes.Services.Interface;
+using PatChes.ViewModels.Dialogs;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dm.util;
@@ -52,14 +53,9 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     public AvaloniaList<string> Sources {get;set;} = ["","Investigator","Subject"];
     
     [ObservableProperty]
-    private AvaloniaList<Comment> _comments = [];
-    
-    [ObservableProperty]
     private AvaloniaList<string?> _terminologies = [];
-    
-    
-    [ObservableProperty]
-    private AvaloniaList<IAutoCompleteOption> _commentOptions = [];
+
+    public CommentOptionsAsyncLoader CommentOptionsLoader { get; }
     
 
     [ObservableProperty] private string? _searchText;
@@ -95,6 +91,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
         _mapper = mapper;
         _validator = validator;
         _lookupStore = lookupStore;
+        CommentOptionsLoader = CommentOptionsAsyncLoader.ForPlain(commentService);
 
         var filter = this.WhenValueChanged(t => t.SearchText)
             .Throttle(TimeSpan.FromMilliseconds(250))
@@ -106,11 +103,6 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
             .SortAndBind(out _codeLists,SortExpressionComparer<CodeListDto>.Ascending(o => o.UniqueId??string.Empty))
             .DisposeMany()
             .Subscribe();
-
-        lookupStore.Comments
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildCommentLookups);
     }
 
     private void MarkDuplicates()
@@ -161,6 +153,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
         }
 
         var list = await _codeListService.GetAllCodeListDtosAsync();
+        await ApplyReferencedFlagsAsync(list);
         foreach (var codeListDto in list)
         {
             await _validator.ValidateDtoAsync(codeListDto);
@@ -177,6 +170,16 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     private void CodeListDtoOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not CodeListDto codeListDto) return;
+
+        if (e.PropertyName == nameof(CodeListDto.IsReferenced))
+        {
+            Observable.StartAsync(async () =>
+            {
+                await _validator.ValidateDtoAsync(codeListDto, nameof(CodeListDto.UniqueId));
+                _sourceCache.AddOrUpdate(codeListDto);
+            });
+            return;
+        }
 
         var duplicateFlagProperty = e.PropertyName switch
         {
@@ -232,19 +235,6 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
             codeListDto.Comment = null;
         }
         // _sourceCache.AddOrUpdate(codeListDto);
-    }
-    
-    private void RebuildCommentLookups(IReadOnlyCollection<Comment> comments)
-    {
-        Comments.Clear();
-        Comments.AddRange(comments);
-
-        CommentOptions.Clear();
-        CommentOptions.AddRange(comments.Select(comment => new AutoCompleteOption
-        {
-            Header = comment.Description,
-            Content = comment.UniqueId
-        }));
     }
 
     [RelayCommand]
@@ -484,17 +474,27 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     }
     
     
-    public override Task OnNavigatedToAsync(NavigationContext navigationContext)
+    public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        // var navigationContextParameters = navigationContext.Parameters;
-        // navigationContextParameters.TryGetValue("CdiscDataType",out CdiscDataType cdiscDataType);
-        // CdiscDataType = cdiscDataType;
-        // if (_currentProjectService.CurrentProject != null)
-        // {
-        //     //LoadCodeLists(_currentProjectService.CurrentProject.Id,CdiscDataType).Await();
-        //     //LoadComments().Await();
-        // }
-                return Task.CompletedTask;
+        ScheduleLoading(LoadCodeLists);
+        await RefreshReferencedFlagsAsync();
+    }
+
+    private async Task RefreshReferencedFlagsAsync()
+    {
+        if (_sourceCache.Count == 0)
+            return;
+
+        await ApplyReferencedFlagsAsync(_sourceCache.Items);
+        foreach (var codeListDto in _sourceCache.Items)
+            await _validator.ValidateDtoAsync(codeListDto, nameof(CodeListDto.UniqueId));
+    }
+
+    private async Task ApplyReferencedFlagsAsync(IEnumerable<CodeListDto> codeLists)
+    {
+        var referencedIds = await _codeListService.GetReferencedCodeListIdsAsync();
+        foreach (var codeListDto in codeLists)
+            codeListDto.IsReferenced = referencedIds.Contains(codeListDto.Id);
     }
 
 

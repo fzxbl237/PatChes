@@ -1,4 +1,5 @@
 ﻿﻿using System;
+using System.Diagnostics;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -50,6 +51,12 @@ public enum DataGridSelectionMode
 public class DataGrid : TemplatedControl
 {
     private bool _viewportUpdateScheduled;
+    private bool _columnRefreshScheduled;
+    private bool _horizontalOffsetUpdateScheduled;
+    private double _pendingHorizontalOffset;
+    private double _lastRealizedHorizontalOffset = double.NaN;
+    private double _lastViewportWidth;
+    private int? _realizedColumnSignature;
     private int _realizedFirstIndex = -1;
     private int _realizedLastIndex = -1;
     private DataGridScrollPanel? _scrollPanel;
@@ -84,6 +91,10 @@ public class DataGrid : TemplatedControl
     private double _lastArrangeHeight;
     private bool _itemsDirty = true;
     private List<object>? _cachedItems;
+    private Stopwatch? _firstViewportTimer;
+    private int _firstViewportCellCreatedCount;
+    private bool _firstViewportStarted;
+    private bool _firstViewportLogged;
     private TextBlock? _statusBar;
     private DataGridRow? _draggedRow;
     private DataGridRow? _dragPreviewRow;
@@ -1023,6 +1034,7 @@ public class DataGrid : TemplatedControl
         if (e.Delta.X != 0)
         {
             _horizontalOffset = Math.Clamp(_horizontalOffset - e.Delta.X * 30, 0, maxH);
+            ScheduleRealizedRowColumnRefresh();
             SyncHorizontalOffset();
         }
 
@@ -1063,11 +1075,25 @@ public class DataGrid : TemplatedControl
 
     private double GetViewportWidth()
     {
+        double vpW;
         if (_scrollPanel != null && _scrollPanel.Bounds.Width > 1)
-            return _scrollPanel.Bounds.Width;
+        {
+            vpW = _scrollPanel.Bounds.Width;
+        }
+        else
+        {
+            vpW = Bounds.Width;
+            if (_vScrollBar != null && _vScrollBar.IsVisible)
+                vpW -= _vScrollBar.DesiredSize.Width;
+            if (double.IsNaN(vpW) || double.IsInfinity(vpW) || vpW < 0)
+                vpW = 0;
+        }
 
-        double vpW = Bounds.Width;
-        if (_vScrollBar != null && _vScrollBar.IsVisible) vpW -= _vScrollBar.DesiredSize.Width;
+        if (vpW > 1)
+            _lastViewportWidth = vpW;
+        else if (_lastViewportWidth > 1)
+            return _lastViewportWidth;
+
         return Math.Max(0, vpW);
     }
 
@@ -1108,8 +1134,30 @@ public class DataGrid : TemplatedControl
     private void OnHScrollBarChanged(object? sender, RoutedEventArgs e)
     {
         if (_updatingScrollBars) return;
-        _horizontalOffset = _hScrollBar!.Value;
-        SyncHorizontalOffset();
+        ScheduleHorizontalOffsetUpdate(_hScrollBar!.Value);
+    }
+
+    private void ScheduleHorizontalOffsetUpdate(double offset)
+    {
+        _pendingHorizontalOffset = offset;
+        if (_horizontalOffsetUpdateScheduled)
+            return;
+
+        _horizontalOffsetUpdateScheduled = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _horizontalOffsetUpdateScheduled = false;
+            if (!_templateApplied)
+                return;
+
+            var nextOffset = _pendingHorizontalOffset;
+            if (Math.Abs(_horizontalOffset - nextOffset) < 0.5)
+                return;
+
+            _horizontalOffset = nextOffset;
+            SyncHorizontalOffset();
+            RefreshRealizedRowColumnsIfNeeded();
+        }, DispatcherPriority.Render);
     }
 
     private void UpdateScrollBars()
@@ -1304,6 +1352,7 @@ public class DataGrid : TemplatedControl
         _scrollPanel?.InvalidateArrange();
         UpdateScrollBars();
         UpdateViewport();
+        ScheduleRealizedRowColumnRefresh();
     }
 
     internal void OnColumnVisibilityChanged(DataGridColumn column)
@@ -1333,8 +1382,102 @@ public class DataGrid : TemplatedControl
         }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
+    internal bool ShouldRealizeColumn(int columnIndex)
+    {
+        if (columnIndex < 0 || columnIndex >= Columns.Count || !Columns[columnIndex].IsVisible)
+            return false;
+
+        int leftFrozen = Math.Min(LeftFrozenColumnCount, Columns.Count);
+        int rightFrozen = Math.Min(RightFrozenColumnCount, Columns.Count - leftFrozen);
+        if (columnIndex < leftFrozen || columnIndex >= Columns.Count - rightFrozen)
+            return true;
+
+        double leftFrozenWidth = 0;
+        for (var i = 0; i < leftFrozen; i++)
+            leftFrozenWidth += Columns[i].GetEffectiveWidth();
+
+        double rightFrozenWidth = 0;
+        for (var i = Columns.Count - rightFrozen; i < Columns.Count; i++)
+            rightFrozenWidth += Columns[i].GetEffectiveWidth();
+
+        var viewportWidth = GetViewportWidth();
+        if (viewportWidth <= leftFrozenWidth + rightFrozenWidth)
+            return true;
+
+        var viewportLeft = Math.Max(0, HorizontalOffset);
+        var scrollableViewportWidth = viewportWidth - leftFrozenWidth - rightFrozenWidth;
+        var viewportRight = viewportLeft + scrollableViewportWidth;
+        var columnLeft = 0d;
+        for (var i = leftFrozen; i < columnIndex; i++)
+            columnLeft += Columns[i].GetEffectiveWidth();
+        var columnRight = columnLeft + Columns[columnIndex].GetEffectiveWidth();
+
+        // Keep one column of overscan on either side to avoid rebuilding on every pixel of scrolling.
+        var overscan = Math.Max(Columns[columnIndex].GetEffectiveWidth(), 120);
+        return columnRight >= viewportLeft - overscan && columnLeft <= viewportRight + overscan;
+    }
+
+    private int ComputeRealizedColumnSignature()
+    {
+        unchecked
+        {
+            var hash = 17;
+            for (var i = 0; i < Columns.Count; i++)
+            {
+                if (ShouldRealizeColumn(i))
+                    hash = hash * 31 + (i + 1);
+            }
+            return hash * 31 + Columns.Count;
+        }
+    }
+
+    private void RefreshRealizedRowColumnsIfNeeded()
+    {
+        if (!_templateApplied)
+            return;
+
+        var signature = ComputeRealizedColumnSignature();
+        if (_realizedColumnSignature == signature)
+            return;
+
+        _lastRealizedHorizontalOffset = HorizontalOffset;
+        _realizedColumnSignature = signature;
+        foreach (var row in _realizedRows)
+            row.UpdateCells();
+        _scrollPanel?.InvalidateMeasure();
+        _scrollPanel?.InvalidateArrange();
+    }
+
+    private void ScheduleRealizedRowColumnRefresh()
+    {
+        if (_columnRefreshScheduled)
+            return;
+
+        _columnRefreshScheduled = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _columnRefreshScheduled = false;
+            RefreshRealizedRowColumnsIfNeeded();
+        }, DispatcherPriority.Render);
+    }
+
+    internal void RecordFirstViewportCellCreated()
+    {
+        if (_firstViewportStarted && !_firstViewportLogged)
+            _firstViewportCellCreatedCount++;
+    }
+
     private void UpdateViewport()
     {
+        var currentItemCount = ItemsSource == null ? 0 : GetItemCount();
+        if (!_firstViewportStarted && currentItemCount > 0 && Bounds.Width > 0 && Bounds.Height > 0)
+        {
+            _firstViewportStarted = true;
+            _firstViewportCellCreatedCount = 0;
+            _firstViewportTimer = Stopwatch.StartNew();
+            Debug.WriteLine($"[VariablesPerf] DataGridFirstViewportStart: items={currentItemCount}; bounds={Bounds.Width:F0}x{Bounds.Height:F0}; ui={Dispatcher.UIThread.CheckAccess()}");
+        }
+
         if (_scrollPanel == null || ItemsSource == null)
         {
             ClearRows();
@@ -1418,6 +1561,16 @@ public class DataGrid : TemplatedControl
         if (SelectionUnit == DataGridSelectionUnit.Cell)
             ApplyCellSelectionVisuals();
         RestorePendingCurrentCell();
+
+        if (_firstViewportStarted && !_firstViewportLogged)
+        {
+            _firstViewportLogged = true;
+            var retainedCellCount = _realizedRows.Sum(row => row.Cells.Count);
+            var columnsPerRow = _realizedRows.Count == 0
+                ? 0
+                : (double)retainedCellCount / _realizedRows.Count;
+            Debug.WriteLine($"[VariablesPerf] DataGridFirstViewportReady: {_firstViewportTimer?.Elapsed.TotalMilliseconds ?? 0:F1} ms; range={first}-{last}; realized={_realizedRows.Count}; cellsCreated={_firstViewportCellCreatedCount}; cellsRetained={retainedCellCount}; columnsPerRow={columnsPerRow:F1}; ui={Dispatcher.UIThread.CheckAccess()}");
+        }
     }
 
     private DataGridRow ReuseOrCreateRow(int index, IList items)
@@ -1471,6 +1624,14 @@ public class DataGrid : TemplatedControl
     private void ReturnRowToPool(DataGridRow row)
     {
         var currentCellInRow = row.Cells.Any(cell => ReferenceEquals(cell, _currentCell));
+        foreach (var cell in row.Cells)
+        {
+            if (cell.IsEditing)
+                cell.CancelEdit();
+        }
+
+        if (currentCellInRow)
+            _isEditing = false;
 
         if (currentCellInRow && _currentCell?.Column is { } column)
         {
@@ -1537,6 +1698,8 @@ public class DataGrid : TemplatedControl
         _realizedRows.Clear();
         _realizedFirstIndex = -1;
         _realizedLastIndex = -1;
+        _realizedColumnSignature = null;
+        _lastRealizedHorizontalOffset = double.NaN;
     }
 
     private void InvalidateItemsCache()
@@ -1604,6 +1767,17 @@ public class DataGrid : TemplatedControl
 
     private void RefreshAfterFilterChange()
     {
+        if (_isEditing && _currentCell != null)
+        {
+            var editingCell = _currentCell;
+            CommitEdit();
+            if (editingCell.IsEditing)
+            {
+                editingCell.CancelEdit();
+                _isEditing = false;
+            }
+        }
+
         _verticalOffset = 0;
         SelectedIndex = -1;
         _selectionAnchorIndex = -1;

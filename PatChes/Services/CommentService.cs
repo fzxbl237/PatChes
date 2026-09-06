@@ -56,6 +56,15 @@ public class CommentService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServ
             .ToListAsync();
     }
 
+    public async Task<Dictionary<string, CommentDto>> GetAllCommentDtosWithoutErrorDictionaryAsync()
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        return await sqlSugar.Queryable<Comment>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && !x.HasErrors)
+            .Select<CommentDto>()
+            .ToDictionaryAsync<CommentDto>(o => o.UniqueId, o => o);
+    }
+
     public async Task<bool> CommentExistsAsync(string commentUniqueId)
     {
         var (projectId, dataType) = GetCurrentProjectContext();
@@ -128,6 +137,38 @@ public class CommentService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServ
         if (terms.Count > 0) dictionary.Add("Terms", string.Join(", ", terms));
         if (valueLevels.Count > 0) dictionary.Add("ValueLevels", string.Join(", ", valueLevels));
         return dictionary;
+    }
+
+    public async Task<HashSet<int>> GetReferencedCommentIdsAsync()
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var datasetIds = await sqlSugar.Queryable<Dataset>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.CommentId > 0)
+            .Select(x => x.CommentId)
+            .Distinct()
+            .ToListAsync();
+        var variableIds = await sqlSugar.Queryable<Variable>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.CommentId > 0)
+            .Select(x => x.CommentId)
+            .Distinct()
+            .ToListAsync();
+        var codeListIds = await sqlSugar.Queryable<CodeList>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.CommentId > 0)
+            .Select(x => x.CommentId)
+            .Distinct()
+            .ToListAsync();
+        var termIds = await sqlSugar.Queryable<Term>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.CommentId > 0)
+            .Select(x => x.CommentId)
+            .Distinct()
+            .ToListAsync();
+        var valueLevelIds = await sqlSugar.Queryable<ValueLevel>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.CommentId > 0)
+            .Select(x => x.CommentId)
+            .Distinct()
+            .ToListAsync();
+
+        return datasetIds.Concat(variableIds).Concat(codeListIds).Concat(termIds).Concat(valueLevelIds).ToHashSet();
     }
 
     public async Task<int> DeleteCommentAsync(Comment? comment, bool clearReferences = true)

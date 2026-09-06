@@ -36,5 +36,8 @@ public partial class DictionaryDto : BaseDto
 
     [ObservableProperty]
     private bool _isDictionaryNameDuplicate;
+
+    [ObservableProperty]
+    private bool _isReferenced;
     
 }

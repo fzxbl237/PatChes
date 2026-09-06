@@ -11,9 +11,11 @@ public interface ICodeListService
 {
     Task<List<CodeListDto>> GetAllCodeListDtosAsync();
     Task<List<CodeListDto>> GetAllCodeListDtosWithoutErrorAsync();
+    Task<Dictionary<string, CodeListDto>> GetAllCodeListDtosWithoutErrorDictionaryAsync();
     Task<List<CodeList>> GetAllCodeListsWithoutErrorAsync();
     Task<List<CodeList>> GetAllCodeListsAsync();
     Task<Dictionary<string, string>> ConfirmCodeListReferenceAsync(CodeListDto codeListDto);
+    Task<HashSet<int>> GetReferencedCodeListIdsAsync();
 
     Task<bool> DeleteCodeListAsync(CodeListDto codeListDto, bool clearReferences = true);
     

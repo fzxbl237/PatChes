@@ -43,4 +43,17 @@ public static class EnumerableExtensions
             }
         }
     }
+
+    public static Dictionary<string, T> ToUniqueDictionary<T>(
+        this IEnumerable<T> source,
+        Func<T, string?> uniqueSelector)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(uniqueSelector);
+
+        return source
+            .Where(item => !string.IsNullOrWhiteSpace(uniqueSelector(item)))
+            .GroupBy(item => uniqueSelector(item)!, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+    }
 }

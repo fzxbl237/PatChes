@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Threading;
-using PatChes.Diagnostics;
 using PatChes.Messages;
 using PatChes.Models;
 using PatChes.Models.Enums;
@@ -21,19 +20,14 @@ public class CurrentProjectService : ICurrentProjectService
         get => _currentProject;
         set
         {
-            ProjectSwitchDiagnostics.Write("CurrentProjectService.set.start", $"old={ProjectSwitchDiagnostics.Describe(_currentProject)},new={ProjectSwitchDiagnostics.Describe(value)}");
             if (ReferenceEquals(_currentProject, value))
             {
-                ProjectSwitchDiagnostics.Write("CurrentProjectService.set.ignored", "same object reference");
                 return;
             }
 
             _currentProject = value;
-            ProjectSwitchDiagnostics.Write("CurrentProjectService.set.changed", $"value={ProjectSwitchDiagnostics.Describe(_currentProject)}");
             WeakReferenceMessenger.Default.Send(new DefineDataChangedMessage(DefineDataChangeReason.CurrentProjectChanged));
-            ProjectSwitchDiagnostics.Write("CurrentProjectService.changedMessage.sent", "reason=CurrentProjectChanged");
             Changed?.Invoke();
-            ProjectSwitchDiagnostics.Write("CurrentProjectService.changedEvent.completed", "Changed invoked");
         }
     }
 

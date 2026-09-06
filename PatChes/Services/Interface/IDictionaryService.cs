@@ -11,6 +11,7 @@ public interface IDictionaryService
     Task<List<Dictionary>> GetAllDictionariesWithoutErrorAsync();
     Task<List<DictionaryDto>> GetAllDictionaryDtosAsync();
     Task<List<DictionaryDto>> GetAllDictionaryDtosWithoutErrorAsync();
+    Task<Dictionary<string, DictionaryDto>> GetAllDictionaryDtosWithoutErrorDictionaryAsync();
     Task<List<string?>> GetDictionaryVersionsByDictionaryNameAsync(string dictionaryName);
     Task<List<string>> GetAllDictionaryNamesAsync();
     Task<bool> DictionaryExistsAsync(string dictionaryUniqueId);
@@ -18,6 +19,7 @@ public interface IDictionaryService
     Task<Dictionary> InsertDictionaryAsync(DictionaryDto dictionary);
     Task<Dictionary> UpdateDictionaryAsync(DictionaryDto dictionary);
     Task<Dictionary<string, string>> ConfirmDictionaryReferenceAsync(DictionaryDto dictionary);
+    Task<HashSet<int>> GetReferencedDictionaryIdsAsync();
     Task<int> DeleteDictionaryAsync(DictionaryDto dictionary, bool clearReferences = true);
     Task<int> SaveDictionariesAsync(List<DictionaryDto> dictionaries);
 }

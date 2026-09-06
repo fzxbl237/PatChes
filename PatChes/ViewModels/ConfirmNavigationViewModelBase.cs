@@ -7,7 +7,6 @@ using AsyncNavigation.Core;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
-using PatChes.Diagnostics;
 using PatChes.Extensions;
 using PatChes.Messages;
 using PatChes.Services;
@@ -33,13 +32,8 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
 
     private void ReceiveDefineDataChanged(DefineDataChangedMessage message)
     {
-        ProjectSwitchDiagnostics.Write(
-            "DefineDataChanged.received",
-            $"reason={message.Reason},isLoading={IsLoading},version={DefineDataChangeVersion}");
-
         if (message.Reason == DefineDataChangeReason.LookupRefreshed)
         {
-            ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.schedule.requested", "source=LookupRefreshed");
             ScheduleActiveProjectRefresh();
             return;
         }
@@ -49,16 +43,12 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
             lock (_activeRefreshGate)
             {
                 var cancellation = _activeRefreshCancellation;
-                ProjectSwitchDiagnostics.Write(
-                    "ActiveProjectRefresh.cancel.requested",
-                    $"hasRefreshToken={cancellation != null},isCancellationRequested={cancellation?.IsCancellationRequested.ToString() ?? "<null>"},isLoading={IsLoading}");
                 cancellation?.Cancel();
                 _activeRefreshCancellation = null;
             }
         }
 
         var version = Interlocked.Increment(ref _defineDataChangeVersion);
-        ProjectSwitchDiagnostics.Write("DefineDataChanged.dispatch", $"reason={message.Reason},version={version}");
         OnDefineDataChanged(message);
     }
 
@@ -69,7 +59,6 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
             _activeProjectRefresh = refresh;
         }
 
-        ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.registered", $"viewModel={GetType().Name}");
         return new ActiveRefreshRegistration(this, refresh);
     }
 
@@ -80,7 +69,6 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
         {
             if (_activeProjectRefresh == null)
             {
-                ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.schedule.skipped", "reason=no-registration");
                 return;
             }
 
@@ -88,23 +76,16 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
             previousCancellation?.Cancel();
             cancellation = new CancellationTokenSource();
             _activeRefreshCancellation = cancellation;
-            ProjectSwitchDiagnostics.Write(
-                "ActiveProjectRefresh.schedule.created",
-                $"viewModel={GetType().Name},cancelledPrevious={previousCancellation != null}");
         }
 
         Dispatcher.UIThread.Post(() =>
         {
-            ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.dispatch", $"viewModel={GetType().Name}");
-            RunActiveProjectRefreshAsync(cancellation).AwaitWithOpt(
-                () => ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.completed", $"viewModel={GetType().Name}"),
-                exception => ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.failed", $"viewModel={GetType().Name},{exception.GetType().Name}: {exception.Message}"));
+            RunActiveProjectRefreshAsync(cancellation).AwaitWithOpt();
         });
     }
 
     private async Task RunActiveProjectRefreshAsync(CancellationTokenSource cancellation)
     {
-        ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.run.start", $"viewModel={GetType().Name}");
         try
         {
             var waitingLogged = false;
@@ -112,7 +93,6 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
             {
                 if (!waitingLogged)
                 {
-                    ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.waiting", $"viewModel={GetType().Name},reason=is-loading");
                     waitingLogged = true;
                 }
 
@@ -128,14 +108,11 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
 
             if (refresh != null)
             {
-                ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.action.start", $"viewModel={GetType().Name}");
                 await refresh();
-                ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.action.end", $"viewModel={GetType().Name}");
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.cancelled", $"viewModel={GetType().Name}");
         }
         finally
         {
@@ -146,7 +123,6 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
             }
 
             cancellation.Dispose();
-            ProjectSwitchDiagnostics.Write("ActiveProjectRefresh.run.end", $"viewModel={GetType().Name}");
         }
     }
 
@@ -166,25 +142,26 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
     [ObservableProperty]
     private bool _isLoading;
 
+    protected void ScheduleLoading(Func<Task> action)
+    {
+        Dispatcher.UIThread.Post(() => ExecuteLoadingAsync(action).AwaitWithOpt());
+    }
+
     public async Task ExecuteLoadingAsync(Func<Task> action)
     {
         if (IsLoading)
         {
-            ProjectSwitchDiagnostics.Write("ExecuteLoading.skipped", $"viewModel={GetType().Name},reason=is-loading");
             return;
         }
 
-        ProjectSwitchDiagnostics.Write("ExecuteLoading.start", $"viewModel={GetType().Name}");
         try
         {
             IsLoading = true;
             await action();
-            ProjectSwitchDiagnostics.Write("ExecuteLoading.completed", $"viewModel={GetType().Name}");
         }
         finally
         {
             IsLoading = false;
-            ProjectSwitchDiagnostics.Write("ExecuteLoading.end", $"viewModel={GetType().Name}");
         }
     }
 

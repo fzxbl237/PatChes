@@ -24,6 +24,15 @@ public class DictionaryValidator : AbstractValidator<DictionaryDto>
             .WithSeverity(Severity.Error)
             .WithMessage("Dictionary unique id is duplicate");
 
+        RuleSet("Exclude", () =>
+        {
+            RuleFor(x => x.UniqueId)
+                .Must((dictionary, _) => dictionary.IsReferenced)
+                .When(dictionary => dictionary.Id > 0)
+                .WithSeverity(Severity.Warning)
+                .WithMessage("Dictionary is not referenced");
+        });
+
         RuleFor(x => x.Name)
             .Empty()
             .When(o => o.IsNameDuplicate)

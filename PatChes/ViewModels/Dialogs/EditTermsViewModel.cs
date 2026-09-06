@@ -89,7 +89,8 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
             return;
         }
 
-        _codeList = _mapper.Map<CodeListDto>(model);
+        //_codeList = _mapper.Map<CodeListDto>(model);
+        _codeList = model;
         Title = $"Edit Terms: {_codeList.UniqueId}";
 
         TermOptionsAsyncLoader.CodeListCode = _codeList.Code;
@@ -103,6 +104,7 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         var terms = await _termService.GetTermDtosByCodeListIdAsync(_codeList.Id) ?? [];
         Terms.AddRange(terms);
         //SetTerms(_mapper.Map<List<TermDto>>(terms.OrderBy(term => term.Order)));
+
         UpdateTermsDuplicate();
         UpdateDecodedValueConsistent();
         await ValidateTermsAsync();

@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -6,6 +6,7 @@ using AtomUI.Controls;
 using PatChes.Models.Dto;
 using PatChes.Services.Interface;
 using FluentValidation;
+using FluentValidation.Internal;
 
 namespace PatChes.Validations.Form;
 
@@ -47,7 +48,11 @@ public class FormCommentValidator : AbstractFormValidator
         {
             if (!string.IsNullOrWhiteSpace(fieldName))
             {
-                options.IncludeProperties(fieldName);
+                var selector = new IntersectingCompositeValidatorSelector([
+                    new MemberNameValidatorSelector([fieldName]),
+                    new RulesetValidatorSelector([RulesetValidatorSelector.DefaultRuleSetName])
+                ]);
+                options.UseCustomSelector(selector);
             }
         }, cancellationToken);
 

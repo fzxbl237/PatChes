@@ -18,6 +18,7 @@ using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
 using PatChes.Services.Interface;
+using PatChes.ViewModels.Dialogs;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DynamicData;
@@ -56,8 +57,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
     [ObservableProperty]
     private bool _isErrorOnly;
 
-    [ObservableProperty]
-    private AvaloniaList<IAutoCompleteOption> _documentOptions = [];
+    public DocumentOptionsAsyncLoader DocumentOptionsLoader { get; }
     
     [ObservableProperty] private AvaloniaList<string> _types = ["Computation", "Imputation"];
     
@@ -89,6 +89,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         _validator = validator;
         _referenceDeletionService = referenceDeletionService;
         _lookupStore = lookupStore;
+        DocumentOptionsLoader = new DocumentOptionsAsyncLoader(documentService);
 
         var filter = this.WhenValueChanged(t => t.SearchText)
             .Throttle(TimeSpan.FromMilliseconds(250))
@@ -102,12 +103,6 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
                 .ThenByAscending(o=>o.Name?? string.Empty))
             .DisposeMany()
             .Subscribe();
-
-        lookupStore.Documents
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildDocumentLookups);
-
     }
 
     private void MethodDtoOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -117,6 +112,16 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
         if (e.PropertyName is nameof(MethodDto.HasChanged) or nameof(MethodDto.IsSelected))
             return;
+
+        if (e.PropertyName == nameof(MethodDto.IsReferenced))
+        {
+            Observable.StartAsync(async () =>
+            {
+                await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.UniqueId));
+                _sourceCache.AddOrUpdate(methodDto);
+            });
+            return;
+        }
 
         Observable.StartAsync(async () =>
         {
@@ -193,6 +198,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
             UnregisterMethodDtoPropertyChanged(methodDto);
 
         var list = await _methodService.GetAllMethodDtosAsync();
+        await ApplyReferencedFlagsAsync(list);
         foreach (var methodDto in list)
         {
             await _validator.ValidateDtoAsync(methodDto);
@@ -208,18 +214,6 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         HasChanges = false;
     }
 
-    private void RebuildDocumentLookups(IReadOnlyCollection<Document> documents)
-    {
-        DocumentOptions.Clear();
-        DocumentOptions.AddRange(documents.Select(document => new DocumentAutoCompleteOption
-        {
-            Header = $"{document.UniqueId} {document.Title}",
-            Content = document.UniqueId,
-            Document = document
-        }));
-
-    }
-    
 
     private void MarkDuplicates()
     {
@@ -267,7 +261,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
     private void ApplyDocument(MethodDto methodDto, string? documentUniqueId)
     {
-        if (documentUniqueId == methodDto.DocumentUniqueId) return;
+        if (documentUniqueId == methodDto.Document?.UniqueId) return;
         if (string.IsNullOrWhiteSpace(documentUniqueId) ||
             !_lookupStore.DocumentsByUniqueId.TryGetValue(documentUniqueId, out var document))
         {
@@ -414,9 +408,27 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         await LoadMethods();
     }
 
-    public override Task OnNavigatedToAsync(NavigationContext navigationContext)
+    public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        return Task.CompletedTask;
+        ScheduleLoading(LoadDataAsync);
+        await RefreshReferencedFlagsAsync();
+    }
+
+    private async Task RefreshReferencedFlagsAsync()
+    {
+        if (_sourceCache.Count == 0)
+            return;
+
+        await ApplyReferencedFlagsAsync(_sourceCache.Items);
+        foreach (var methodDto in _sourceCache.Items)
+            await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.UniqueId));
+    }
+
+    private async Task ApplyReferencedFlagsAsync(IEnumerable<MethodDto> methods)
+    {
+        var referencedIds = await _methodService.GetReferencedMethodIdsAsync();
+        foreach (var methodDto in methods)
+            methodDto.IsReferenced = referencedIds.Contains(methodDto.Id);
     }
 
     public async Task LoadDataAsync()
@@ -445,4 +457,5 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
         return Task.CompletedTask;
     }
+    
 }

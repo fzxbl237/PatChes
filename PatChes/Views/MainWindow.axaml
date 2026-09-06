@@ -159,7 +159,6 @@
                             ItemsSource="{Binding Projects}"
                             MinWidth="220"
                             SelectedItem="{Binding CurrentProject}"
-                            SelectionChanged="ProjectComboBoxOnSelectionChanged"
                             VerticalAlignment="Center" />
                     </StackPanel>
                 </DockPanel>

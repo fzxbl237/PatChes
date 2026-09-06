@@ -89,6 +89,7 @@ public partial class MethodViewModel : ObservableObject, IDialogHostAware
         Method.ProjectId = _projectId;
         Method.CdiscDataType = _cdiscDataType;
         
+        _formMethodValidator.IsInEditMode = IsInEditMode;
         _formMethodValidator.MethodDto = Method;
         _formMethodValidator.Validator = _validator;
         Validators.Add(_formMethodValidator);

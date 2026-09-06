@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
@@ -37,6 +38,12 @@ public class DocumentService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
             .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && !x.HasErrors)
             .Select<DocumentDto>()
             .ToListAsync();
+    }
+
+    public async Task<Dictionary<string, DocumentDto>> GetAllDocumentDtosWithoutErrorDictionaryAsync()
+    {
+        var documents = await GetAllDocumentDtosWithoutErrorAsync();
+        return documents.ToUniqueDictionary(o => o.UniqueId);
     }
 
     public async Task<List<Document>> GetAllDocumentsWithoutErrorAsync()

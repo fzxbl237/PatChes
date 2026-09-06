@@ -53,6 +53,12 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
             .ToListAsync();
     }
 
+    public async Task<Dictionary<string, DictionaryDto>> GetAllDictionaryDtosWithoutErrorDictionaryAsync()
+    {
+        var dictionaries = await GetAllDictionaryDtosWithoutErrorAsync();
+        return dictionaries.ToUniqueDictionary(o => o.UniqueId);
+    }
+
     public async Task<List<string?>> GetDictionaryVersionsByDictionaryNameAsync(string dictionaryName)
     {
         if (string.IsNullOrWhiteSpace(dictionaryName))
@@ -112,6 +118,17 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
 
         if (variables.Count > 0) references.Add("Variables", string.Join(", ", variables));
         return references;
+    }
+
+    public async Task<HashSet<int>> GetReferencedDictionaryIdsAsync()
+    {
+        var (projectId, dataType) = (CurrentProjectId, CurrentDataType);
+        var variableIds = await sqlSugar.Queryable<Variable>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.DictionaryId > 0)
+            .Select(x => x.DictionaryId)
+            .Distinct()
+            .ToListAsync();
+        return variableIds.ToHashSet();
     }
 
     public async Task<int> DeleteDictionaryAsync(DictionaryDto dictionary, bool clearReferences = true)

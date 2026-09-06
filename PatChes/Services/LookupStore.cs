@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Messaging;
-using PatChes.Diagnostics;
 using PatChes.Extensions;
 using PatChes.Messages;
 using PatChes.Models;
@@ -82,9 +81,6 @@ public sealed class LookupStore : ILookupStore
             var previousCancellation = _scheduledRefreshCancellation;
             previousCancellation?.Cancel();
             _scheduledRefreshCancellation = new CancellationTokenSource();
-            ProjectSwitchDiagnostics.Write(
-                "LookupRefresh.schedule",
-                $"cancelledPrevious={previousCancellation != null},alreadyPosted={_refreshPosted}");
 
             if (_refreshPosted)
                 return;
@@ -94,10 +90,7 @@ public sealed class LookupStore : ILookupStore
 
         Dispatcher.UIThread.Post(() =>
         {
-            ProjectSwitchDiagnostics.Write("LookupRefresh.dispatch", "source=CurrentProjectService.Changed");
-            RunScheduledRefreshAsync().AwaitWithOpt(
-                () => ProjectSwitchDiagnostics.Write("LookupRefresh.completed", "source=CurrentProjectService.Changed"),
-                exception => ProjectSwitchDiagnostics.Write("LookupRefresh.failed", $"{exception.GetType().Name}: {exception.Message}"));
+            RunScheduledRefreshAsync().AwaitWithOpt();
         });
     }
 

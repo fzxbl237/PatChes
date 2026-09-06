@@ -25,477 +25,7 @@
 
     <Grid>
         <Grid RowDefinitions="50,*,50">
-            <!-- Original native toolbar retained for migration reference.
-            <DockPanel Margin="10,8">
-                <atom:LineEdit
-                    DockPanel.Dock="Left"
-                    IsAllowClear="True"
-                    MinWidth="200"
-                    PlaceholderText="Please input search string"
-                    Text="{Binding SearchText}" />
-                <StackPanel
-                    DockPanel.Dock="Right"
-                    HorizontalAlignment="Right"
-                    Orientation="Horizontal"
-                    Spacing="10">
-                    <atom:Button
-                        ButtonType="Primary"
-                        Command="{Binding AddVariableCommand}"
-                        Content="Add New"
-                        Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />
-                </StackPanel>
-            </DockPanel>
-            -->
-            <!-- Original native DataGrid retained for migration reference.
-            <DataGrid
-                CanUserSortColumns="False"
-                FrozenColumnCount="3"
-                Grid.Row="1"
-                GridLinesVisibility="All"
-                HeadersVisibility="Column"
-                HorizontalScrollBarVisibility="Visible"
-                IsReadOnly="False"
-                ItemsSource="{Binding Variables}"
-                SelectionMode="Single"
-                SelectionUnit="Cell"
-                UseLogicalScrollable="True">
-                <DataGrid.RowHeightEstimator>
-                    <AdvancedRowHeightEstimator DefaultRowHeight="40" />
-                </DataGrid.RowHeightEstimator>
-                <DataGrid.Styles>
-                    <Style Selector="atom|FlyoutHost">
-                        <Setter Property="IsArrowVisible" Value="False" />
-                        <Setter Property="ShouldUseOverlayPopup" Value="False" />
-                        <Setter Property="Trigger" Value="Hover" />
-                        <Setter Property="IsMotionEnabled" Value="False" />
-                    </Style>
-                    <Style Selector="atom|FlyoutHost atom|ArrowDecoratedBox">
-                        <Setter Property="Background" Value="#262626" />
-                        <Setter Property="Foreground" Value="White" />
-                    </Style>
-                    <Style Selector="atom|FlyoutHost atom|HyperLinkTextBlock[IsEnabled=True]">
-                        <Setter Property="Foreground" Value="White" />
-                    </Style>
-                    <Style Selector="atom|FlyoutHost atom|HyperLinkTextBlock:pointerover">
-                        <Setter Property="Foreground" Value="LightGray" />
-                    </Style>
-                    <Style Selector="atom|FlyoutHost atom|HyperLinkTextBlock:pressed">
-                        <Setter Property="Foreground" Value="LightGray" />
-                    </Style>
-                    <Style Selector="DataGridCell.keyVariablesColumn">
-                        <Setter Property="Template">
-                            <ControlTemplate>
-                                <atom:FlyoutHost>
-                                    <atom:FlyoutHost.Flyout>
-                                        <atom:Flyout>
-                                            <StackPanel
-                                                Name="StackPanel"
-                                                Orientation="Horizontal"
-                                                Spacing="15">
-                                                <atom:HyperLinkTextBlock
-                                                    Background="White"
-                                                    Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).EditKeyVariablesCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    Text="Open in Editor"
-                                                    x:DataType="model:DatasetDto" />
-                                            </StackPanel>
-                                        </atom:Flyout>
-                                    </atom:FlyoutHost.Flyout>
-                                    <Border
-                                        Background="{TemplateBinding Background}"
-                                        BorderBrush="{TemplateBinding BorderBrush}"
-                                        BorderThickness="{TemplateBinding BorderThickness}"
-                                        CornerRadius="{TemplateBinding CornerRadius}"
-                                        x:Name="CellBorder">
-                                        <Grid ColumnDefinitions="*,Auto" x:Name="PART_CellRoot">
-                                            <Rectangle
-                                                Fill="Transparent"
-                                                HorizontalAlignment="Stretch"
-                                                IsHitTestVisible="False"
-                                                IsVisible="False"
-                                                Stroke="{DynamicResource DataGridCurrencyVisualPrimaryBrush}"
-                                                StrokeThickness="1"
-                                                VerticalAlignment="Stretch"
-                                                x:Name="CurrencyVisual" />
-                                            <Grid
-                                                Grid.Column="0"
-                                                IsHitTestVisible="False"
-                                                IsVisible="False"
-                                                x:Name="FocusVisual">
-                                                <Rectangle
-                                                    Fill="Transparent"
-                                                    HorizontalAlignment="Stretch"
-                                                    IsHitTestVisible="False"
-                                                    Stroke="{DynamicResource DataGridCellFocusVisualPrimaryBrush}"
-                                                    StrokeThickness="2"
-                                                    VerticalAlignment="Stretch" />
-                                                <Rectangle
-                                                    Fill="Transparent"
-                                                    HorizontalAlignment="Stretch"
-                                                    IsHitTestVisible="False"
-                                                    Margin="2"
-                                                    Stroke="{DynamicResource DataGridCellFocusVisualSecondaryBrush}"
-                                                    StrokeThickness="1"
-                                                    VerticalAlignment="Stretch" />
-                                            </Grid>
-                                            <DataValidationErrors
-                                                Content="{TemplateBinding Content}"
-                                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                                Foreground="{TemplateBinding Foreground}"
-                                                Grid.Column="0"
-                                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                Name="PART_CellValidationErrors"
-                                                Padding="{TemplateBinding Padding}"
-                                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                                            <Rectangle
-                                                Grid.Column="0"
-                                                HorizontalAlignment="Stretch"
-                                                IsHitTestVisible="False"
-                                                IsVisible="False"
-                                                Stroke="{DynamicResource DataGridCellInvalidBrush}"
-                                                StrokeThickness="1"
-                                                VerticalAlignment="Stretch"
-                                                x:Name="InvalidVisualElement" />
-                                            <Rectangle
-                                                Fill="{DynamicResource DataGridFillerColumnGridLinesBrush}"
-                                                Grid.Column="1"
-                                                Name="PART_RightGridLine"
-                                                VerticalAlignment="Stretch"
-                                                Width="1" />
-                                        </Grid>
-                                    </Border>
-                                </atom:FlyoutHost>
-                            </ControlTemplate>
-                        </Setter>
-                    </Style>
-                    <Style Selector="DataGridCell.commentColumn">
-                        <Setter Property="Template">
-                            <ControlTemplate>
-                                <atom:FlyoutHost>
-                                    <atom:FlyoutHost.Flyout>
-                                        <atom:Flyout>
-                                            <StackPanel>
-                                                <ContentPresenter x:Name="Presenter">
-                                                    <ContentPresenter.Content>
 
-                                                        <StackPanel
-                                                            Name="StackPanel"
-                                                            Orientation="Horizontal"
-                                                            Spacing="15">
-                                                            <atom:HyperLinkTextBlock
-                                                                Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AddCommentCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                IsVisible="{Binding !CommentExist}"
-                                                                Text="Add New"
-                                                                x:DataType="model:VariableDto" />
-                                                            <atom:HyperLinkTextBlock
-                                                                Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditCommentCommand}"
-                                                                CommandParameter="{Binding}"
-                                                                IsVisible="{Binding CommentExist}"
-                                                                Text="Open in Editor"
-                                                                x:DataType="model:VariableDto" />
-                                                            [comment]  <atom:HyperLinkTextBlock  [/comment]
-                                                            [comment]  Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCommentCommand}"  [/comment]
-                                                            [comment]  CommandParameter="{Binding Comment}"  [/comment]
-                                                            [comment]  IsVisible="{Binding CommentExist}"  [/comment]
-                                                            [comment]  Text="Delete"  [/comment]
-                                                            [comment]  x:DataType="model:VariableDto" />  [/comment]
-                                                        </StackPanel>
-                                                    </ContentPresenter.Content>
-                                                </ContentPresenter>
-
-                                            </StackPanel>
-
-                                        </atom:Flyout>
-                                    </atom:FlyoutHost.Flyout>
-                                    <Border
-                                        Background="{TemplateBinding Background}"
-                                        BorderBrush="{TemplateBinding BorderBrush}"
-                                        BorderThickness="{TemplateBinding BorderThickness}"
-                                        CornerRadius="{TemplateBinding CornerRadius}"
-                                        x:Name="CellBorder">
-                                        <Grid ColumnDefinitions="*,Auto" x:Name="PART_CellRoot">
-                                            <Rectangle
-                                                Fill="Transparent"
-                                                HorizontalAlignment="Stretch"
-                                                IsHitTestVisible="False"
-                                                IsVisible="False"
-                                                Stroke="{DynamicResource DataGridCurrencyVisualPrimaryBrush}"
-                                                StrokeThickness="1"
-                                                VerticalAlignment="Stretch"
-                                                x:Name="CurrencyVisual" />
-                                            <Grid
-                                                Grid.Column="0"
-                                                IsHitTestVisible="False"
-                                                IsVisible="False"
-                                                x:Name="FocusVisual">
-                                                <Rectangle
-                                                    Fill="Transparent"
-                                                    HorizontalAlignment="Stretch"
-                                                    IsHitTestVisible="False"
-                                                    Stroke="{DynamicResource DataGridCellFocusVisualPrimaryBrush}"
-                                                    StrokeThickness="2"
-                                                    VerticalAlignment="Stretch" />
-                                                <Rectangle
-                                                    Fill="Transparent"
-                                                    HorizontalAlignment="Stretch"
-                                                    IsHitTestVisible="False"
-                                                    Margin="2"
-                                                    Stroke="{DynamicResource DataGridCellFocusVisualSecondaryBrush}"
-                                                    StrokeThickness="1"
-                                                    VerticalAlignment="Stretch" />
-                                            </Grid>
-                                            <DataValidationErrors
-                                                Content="{TemplateBinding Content}"
-                                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                                Foreground="{TemplateBinding Foreground}"
-                                                Grid.Column="0"
-                                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                Name="PART_CellValidationErrors"
-                                                Padding="{TemplateBinding Padding}"
-                                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                                            <Rectangle
-                                                Grid.Column="0"
-                                                HorizontalAlignment="Stretch"
-                                                IsHitTestVisible="False"
-                                                IsVisible="False"
-                                                Stroke="{DynamicResource DataGridCellInvalidBrush}"
-                                                StrokeThickness="1"
-                                                VerticalAlignment="Stretch"
-                                                x:Name="InvalidVisualElement" />
-                                            <Rectangle
-                                                Fill="{DynamicResource DataGridFillerColumnGridLinesBrush}"
-                                                Grid.Column="1"
-                                                Name="PART_RightGridLine"
-                                                VerticalAlignment="Stretch"
-                                                Width="1" />
-                                        </Grid>
-                                    </Border>
-                                </atom:FlyoutHost>
-                            </ControlTemplate>
-                        </Setter>
-                    </Style>
-                </DataGrid.Styles>
-                <DataGrid.Styles>
-                    <Style Selector="DataGridRow">
-                        <Setter Property="ContextMenu">
-                            <atom:ContextMenu x:DataType="model:VariableDto">
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:VariablesViewModel)DataContext).CreateCodeListCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Create CodeList"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                            </atom:ContextMenu>
-                        </Setter>
-                    </Style>
-                </DataGrid.Styles>
-                <DataGrid.Columns>
-                    <controls:DataGridAtomNumericUpDownColumn
-                        Binding="{Binding Order}"
-                        Header="Order"
-                        Increment="1"
-                        IsReadOnly="False"
-                        Minimum="1"
-                        Width="100" />
-                    <controls:DataGridAtomLineEditColumn
-                        Binding="{Binding DatasetName}"
-                        Header="Dataset"
-                        IsReadOnly="False"
-                        Width="100" />
-                    <controls:DataGridAtomLineEditColumn
-                        Binding="{Binding VariableName}"
-                        Header="Variable"
-                        IsReadOnly="False"
-                        Width="120" />
-                    <controls:DataGridAtomLineEditColumn
-                        Binding="{Binding Label}"
-                        Header="Label"
-                        IsReadOnly="False"
-                        Width="300" />
-
-                    <controls:DataGridAtomComboBoxColumn
-                        Binding="{Binding DataType}"
-                        Header="Data Type"
-                        IsReadOnly="False"
-                        ItemsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).DataTypes}"
-                        Width="120" />
-
-                    <controls:DataGridAtomNumericUpDownColumn
-                        Binding="{Binding Length}"
-                        Header="Length"
-                        Increment="1"
-                        IsReadOnly="False"
-                        Minimum="1"
-                        Width="100" />
-
-                    <controls:DataGridAtomNumericUpDownColumn
-                        Binding="{Binding SignificantDigits}"
-                        Header="Significant Digits"
-                        Increment="1"
-                        IsReadOnly="False"
-                        Maximum="8"
-                        Minimum="1"
-                        Width="150" />
-
-                    <controls:DataGridAtomLineEditColumn
-                        Binding="{Binding Format}"
-                        Header="Format"
-                        IsReadOnly="False"
-                        Width="120" />
-
-                    <controls:DataGridAtomComboBoxColumn
-                        Binding="{Binding Mandatory}"
-                        Header="Mandatory"
-                        IsReadOnly="False"
-                        ItemsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).Yns}"
-                        Width="120" />
-
-                    <controls:DataGridAtomAutoCompleteColumn
-                        Binding="{Binding CodeListUniqueId}"
-                        Header="CodeList"
-                        IsReadOnly="False"
-                        OptionsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).CodeListOptions}"
-                        Width="220">
-                        <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
-                                <StackPanel Margin="0,2" Spacing="5">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <atom:TextBlock
-                                            HorizontalAlignment="Left"
-                                            Text="{Binding UniqueId, FallbackValue=''}"
-                                            TextWrapping="Wrap" />
-                                        <atom:Tag
-                                            FontSize="8"
-                                            TagColor="{Binding Color}"
-                                            Text="{Binding Tag}"
-                                            VerticalAlignment="Center" />
-                                    </StackPanel>
-
-                                    <atom:TextBlock
-                                        FontSize="12"
-                                        Foreground="#1677ff"
-                                        HorizontalAlignment="Left"
-                                        Text="{Binding Name, FallbackValue=''}"
-                                        TextWrapping="Wrap" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                    </controls:DataGridAtomAutoCompleteColumn>
-
-                    <controls:DataGridAtomComboBoxColumn
-                        Binding="{Binding Origin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        Header="Origin"
-                        IsReadOnly="False"
-                        ItemsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).Origins}"
-                        Width="120" />
-
-                    <controls:DataGridAtomComboBoxColumn
-                        Binding="{Binding Source}"
-                        Header="Source"
-                        IsReadOnly="False"
-                        ItemsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).Sources}"
-                        Width="120" />
-
-                    <controls:DataGridAtomLineEditColumn
-                        Binding="{Binding Pages}"
-                        Header="Pages"
-                        IsReadOnly="False"
-                        Width="120" />
-
-                    [comment]  <controls:DataGridAtomLineEditColumn  [/comment]
-                    [comment]  Binding="{Binding AssignedValue}"  [/comment]
-                    [comment]  Header="Assigned Value"  [/comment]
-                    [comment]  Width="200" />  [/comment]
-
-                    [comment]  <controls:DataGridAtomLineEditColumn  [/comment]
-                    [comment]  Binding="{Binding Core}"  [/comment]
-                    [comment]  Header="Core"  [/comment]
-                    [comment]  Width="100" />  [/comment]
-
-                    <controls:DataGridAtomAutoCompleteColumn
-                        Binding="{Binding MethodUniqueId}"
-                        Header="Method"
-                        IsReadOnly="False"
-                        OptionsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).MethodOptions}"
-                        Width="220">
-                        <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
-                                <StackPanel Margin="0,2" Spacing="5">
-                                    <atom:TextBlock
-                                        HorizontalAlignment="Left"
-                                        Text="{Binding Method.UniqueId, FallbackValue=''}"
-                                        TextWrapping="Wrap" />
-                                    <atom:TextBlock
-                                        FontSize="12"
-                                        Foreground="#1677ff"
-                                        HorizontalAlignment="Left"
-                                        Text="{Binding Method.Name, FallbackValue=''}"
-                                        TextWrapping="Wrap" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                    </controls:DataGridAtomAutoCompleteColumn>
-
-                    <controls:DataGridAtomLineEditColumn
-                        Binding="{Binding Predecessor}"
-                        Header="Predecessor"
-                        IsReadOnly="False"
-                        Width="120" />
-
-                    <controls:DataGridAtomLineEditColumn
-                        Binding="{Binding Role}"
-                        Header="Role"
-                        IsReadOnly="False"
-                        Width="200" />
-
-                    <controls:DataGridAtomComboBoxColumn
-                        Binding="{Binding HasNoData}"
-                        Header="Has No Data"
-                        IsReadOnly="False"
-                        ItemsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).Yns}"
-                        Width="120" />
-
-
-                    <controls:DataGridAtomAutoCompleteColumn
-                        Binding="{Binding CommentUniqueId}"
-                        CellStyleClasses="commentColumn"
-                        Header="Comment"
-                        IsReadOnly="False"
-                        OptionsSource="{Binding #Root.((vm:VariablesViewModel)DataContext).CommentOptions}"
-                        Width="220">
-                        <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
-                                <StackPanel Margin="0,2" Spacing="5">
-                                    <atom:TextBlock
-                                        HorizontalAlignment="Left"
-                                        Text="{Binding Comment.UniqueId, FallbackValue=''}"
-                                        TextWrapping="Wrap" />
-                                    <atom:TextBlock
-                                        FontSize="12"
-                                        Foreground="#1677ff"
-                                        HorizontalAlignment="Left"
-                                        Text="{Binding Comment.Description, FallbackValue=''}"
-                                        TextWrapping="Wrap" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
-                    </controls:DataGridAtomAutoCompleteColumn>
-
-
-                    <controls:DataGridAtomLineEditColumn
-                        Binding="{Binding DeveloperNotes}"
-                        Header="Developer Notes"
-                        IsReadOnly="False"
-                        Width="200" />
-
-                </DataGrid.Columns>
-            </DataGrid>
-            -->
             <customGrid:DataGrid
                 Background="White"
                 BorderBrush="#D0D0D0"
@@ -523,12 +53,14 @@
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
-                                    Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
+                                    Foreground="{atom:SharedTokenResource ColorError}"
+                                    Header="Delete"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteSelectedCommand}"
                                     CommandParameter="{Binding #VariablesGrid.SelectedItems}"
-                                    Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
+                                    Foreground="{atom:SharedTokenResource ColorError}"
+                                    Header="Delete Selected"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                             </atom:ContextMenu>
                         </Setter>
@@ -609,15 +141,15 @@
                         Binding="{Binding CodeListUniqueId}"
                         Header="CodeList"
                         IsReadOnly="False"
-                        OptionsSource="{Binding CodeListOptions}"
+                        OptionsAsyncLoader="{Binding CodeListOptionsLoader}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
+                            <DataTemplate x:DataType="autoOption:CodeListAutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <atom:TextBlock
                                             HorizontalAlignment="Left"
-                                            Text="{Binding UniqueId, FallbackValue=''}"
+                                            Text="{Binding Content, FallbackValue=''}"
                                             TextWrapping="Wrap" />
                                         <atom:Tag
                                             FontSize="8"
@@ -629,7 +161,7 @@
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Name, FallbackValue=''}"
+                                        Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -651,12 +183,10 @@
                                             Content="Add CodeList"
                                             IsVisible="{Binding CodeListOrDictionaryEmpty}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
                                             IsVisible="{Binding CodeListOrDictionaryEmpty}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AddDictionaryCommand}"
@@ -671,6 +201,10 @@
                                             Content="Open in Editor"
                                             IsVisible="{Binding CodeListExist}"
                                             SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding CodeListExist}"
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditTermsCommand}"
@@ -678,12 +212,10 @@
                                             Content="Edit Terms"
                                             IsVisible="{Binding CodeListExist}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
                                             IsVisible="{Binding CodeListExist}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCodeListCommand}"
@@ -692,12 +224,10 @@
                                             IsDanger="True"
                                             IsVisible="{Binding CodeListExist}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
                                             IsVisible="{Binding CodeListAndDictionaryExist}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditDictionaryCommand}"
@@ -705,12 +235,10 @@
                                             Content="Open in Editor"
                                             IsVisible="{Binding DictionaryExist}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
                                             IsVisible="{Binding DictionaryExist}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteDictionaryCommand}"
@@ -745,20 +273,20 @@
                         Binding="{Binding MethodUniqueId}"
                         Header="Method"
                         IsReadOnly="False"
-                        OptionsSource="{Binding MethodOptions}"
+                        OptionsAsyncLoader="{Binding MethodOptionsLoader}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
+                            <DataTemplate x:DataType="atom:AutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Method.UniqueId, FallbackValue=''}"
+                                        Text="{Binding Content, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Method.Name, FallbackValue=''}"
+                                        Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -787,12 +315,10 @@
                                             Content="Open in Editor"
                                             IsVisible="{Binding MethodExist}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
                                             IsVisible="{Binding MethodExist}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:VariablesViewModel)DataContext).LinkVariablesCommand}"
@@ -800,12 +326,10 @@
                                             Content="Link Variables"
                                             IsVisible="{Binding MethodExist}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
                                             IsVisible="{Binding MethodExist}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteMethodCommand}"
@@ -839,20 +363,20 @@
                         Binding="{Binding CommentUniqueId}"
                         Header="Comment"
                         IsReadOnly="False"
-                        OptionsSource="{Binding CommentOptions}"
+                        OptionsAsyncLoader="{Binding CommentOptionsLoader}"
                         Width="220">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
-                            <DataTemplate x:DataType="autoOption:VariableAutoCompleteOption">
+                            <DataTemplate x:DataType="atom:AutoCompleteOption">
                                 <StackPanel Margin="0,2" Spacing="5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Comment.UniqueId, FallbackValue=''}"
+                                        Text="{Binding Content, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
                                         Foreground="#1677ff"
                                         HorizontalAlignment="Left"
-                                        Text="{Binding Comment.Description, FallbackValue=''}"
+                                        Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -881,12 +405,10 @@
                                             Content="Open in Editor"
                                             IsVisible="{Binding CommentExist}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
                                             IsVisible="{Binding CommentExist}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:VariablesViewModel)DataContext).LinkVariablesCommand}"
@@ -894,12 +416,10 @@
                                             Content="Link Variables"
                                             IsVisible="{Binding CommentExist}"
                                             SizeType="Small" />
-                                        <Border
-                                            Background="#D9D9D9"
+                                        <atom:VerticalSeparator
                                             Height="18"
                                             IsVisible="{Binding CommentExist}"
-                                            VerticalAlignment="Center"
-                                            Width="1" />
+                                            VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
                                             Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCommentCommand}"
@@ -947,9 +467,7 @@
             </StackPanel>
         </Grid>
 
-        <Border
-            Background="White"
-            IsVisible="{Binding ShowLoading, FallbackValue=True}">
+        <Border Background="White" IsVisible="{Binding ShowLoading, FallbackValue=True}">
             <atom:Skeleton
                 HorizontalAlignment="Stretch"
                 IsActive="True"

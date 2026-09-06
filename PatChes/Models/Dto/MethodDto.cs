@@ -40,4 +40,7 @@ public partial class MethodDto : BaseDto
     [ObservableProperty]
     private bool _hasNameDuplicate;
 
+    [ObservableProperty]
+    private bool _isReferenced;
+
 }

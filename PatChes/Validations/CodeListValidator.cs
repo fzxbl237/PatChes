@@ -30,6 +30,15 @@ public class CodeListValidator : AbstractValidator<CodeListDto>
             .When(o=>o.IsUniqueIdDuplicate)
             .WithSeverity(Severity.Error)
             .WithMessage("CodeList Id is duplicate");
+
+        RuleSet("Exclude", () =>
+        {
+            RuleFor(x => x.UniqueId)
+                .Must((codeList, _) => codeList.IsReferenced)
+                .When(codeList => codeList.Id > 0)
+                .WithSeverity(Severity.Warning)
+                .WithMessage("CodeList is not referenced");
+        });
         
         RuleFor(x=>x.Name).Empty()
             .When(o=>o.IsNameDuplicate)

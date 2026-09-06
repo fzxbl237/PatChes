@@ -325,6 +325,7 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
 
     public override Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
+        ScheduleLoading(LoadDataAsync);
         return Task.CompletedTask;
     }
 

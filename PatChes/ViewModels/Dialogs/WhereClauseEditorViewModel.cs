@@ -17,7 +17,6 @@ using Avalonia.Data;
 using PatChes.Controls.DataGrid;
 using PatChes.Extensions;
 using PatChes.Models;
-using PatChes.Models.AutoCompleteOption;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
@@ -46,6 +45,7 @@ public partial class WhereClauseEditorViewModel : ObservableObject, IDialogHostA
     {
         _variableService = variableService;
         _termService = termService;
+        VariableOptionsLoader = new VariableNameOptionsAsyncLoader(variableService);
         WhereClauses.CollectionChanged += OnWhereClausesCollectionChanged;
     }
 
@@ -58,7 +58,7 @@ public partial class WhereClauseEditorViewModel : ObservableObject, IDialogHostA
     [ObservableProperty]
     private ValueLevelDto? _valueLevelDto;
     
-    [ObservableProperty] private AvaloniaList<IAutoCompleteOption> _variableOptions = [];
+    public VariableNameOptionsAsyncLoader VariableOptionsLoader { get; }
 
     [ObservableProperty]
     private string? _expressionPreview;
@@ -126,19 +126,11 @@ public partial class WhereClauseEditorViewModel : ObservableObject, IDialogHostA
     
     private async Task LoadLookups(int datasetId)
     {
+        VariableOptionsLoader.DatasetId = datasetId;
         var variables = await _variableService.GetAllVariablesByDatasetIdAsync(datasetId);
         _frozenVariableDictionary = variables
             .Where(o => !string.IsNullOrWhiteSpace(o.VariableName))
             .ToFrozenDictionary(o => o.VariableName ?? string.Empty, o => o);
-        VariableOptions.Clear();
-        VariableOptions.AddRange(variables
-            .Where(o => !string.IsNullOrWhiteSpace(o.VariableName))
-            .Select(o => new ValueLevelAutoCompleteOption
-            {
-                Header = $"{o.VariableName} {o.Label}",
-                Content = o.VariableName,
-                Variable = o
-            }).ToList());
     }
 
     private async Task ApplyVariableEntity(WhereClauseDto? clause)

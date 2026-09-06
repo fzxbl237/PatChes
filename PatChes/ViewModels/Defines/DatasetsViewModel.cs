@@ -18,6 +18,7 @@ using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
 using PatChes.Services.Interface;
+using PatChes.ViewModels.Dialogs;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DynamicData;
@@ -47,7 +48,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     public AvaloniaList<string> Yns { get; set; } = ["Yes", "No"];
     public AvaloniaList<string> Classes { get; set; } = [];
     public AvaloniaList<string> Standards { get; set; } = [];
-    public AvaloniaList<IAutoCompleteOption> CommentOptions { get; set; } = [];
+    public CommentOptionsAsyncLoader CommentOptionsLoader { get; }
 
     [ObservableProperty] private string? _searchText;
     [ObservableProperty] private DatasetDto? _scrollTarget;
@@ -84,6 +85,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         _mapper = mapper;
         _validator = validator;
         _lookupStore = lookupStore;
+        CommentOptionsLoader = CommentOptionsAsyncLoader.ForPlain(commentService);
 
         _sourceCache.Connect()
             .AutoRefresh(o => o.HasErrors)
@@ -92,10 +94,6 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
             .SortAndBind(out _datasets, SortExpressionComparer<DatasetDto>.Ascending(o => o.Name ?? string.Empty))
             .DisposeMany()
             .Subscribe();
-        lookupStore.Comments
-            .ToCollection()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
-            .Subscribe(RebuildCommentLookups);
     }
 
     public async Task LoadInitialDataAsync()
@@ -241,21 +239,6 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         });
         MarkDuplicates();
         HasChanges = false;
-    }
-
-    private void RebuildCommentLookups(IReadOnlyCollection<Comment> comments)
-    {
-        var validComments = comments
-            .Where(o => !o.HasErrors && !string.IsNullOrWhiteSpace(o.UniqueId))
-            .ToList();
-
-        CommentOptions.Clear();
-        CommentOptions.AddRange(validComments.Select(o => new DatasetAutoCompleteOption
-        {
-            Header = $"{o.UniqueId} {o.Description}",
-            Content = o.UniqueId,
-            Comment = o
-        }));
     }
 
     [RelayCommand]
@@ -529,6 +512,9 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
+        if (!IsInitialLoadCompleted)
+            ScheduleLoading(async () => await LoadInitialDataAsync());
+
         if (_currentProjectService.CdiscDataType == CdiscDataType.Sdtm)
         {
             if (!Classes.SequenceEqual(ConstantOptions.Classes))

@@ -12,6 +12,8 @@ public interface ICommentService
     Task<List<CommentDto>> GetAllCommentDtosAsync();
     
     Task<List<CommentDto>> GetAllCommentDtosWithoutErrorAsync();
+
+    Task<Dictionary<string, CommentDto>> GetAllCommentDtosWithoutErrorDictionaryAsync();
     
     Task<bool> CommentExistsAsync(string commentUniqueId);
     
@@ -20,6 +22,7 @@ public interface ICommentService
     Task<List<Comment>> GetAllCommentsAsync();
 
     Task<Dictionary<string,string>> ConfirmCommentRefenceAsync(Comment? comment);
+    Task<HashSet<int>> GetReferencedCommentIdsAsync();
     
     Task<int> DeleteCommentAsync(Comment? comment, bool clearReferences = true);
     

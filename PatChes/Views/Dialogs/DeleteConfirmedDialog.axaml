@@ -10,10 +10,10 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Height="560" Margin="20" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="15" Width="460">
+    <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="15" Width="460">
         <atom:TextBlock FontSize="18" FontWeight="Bold" Text="{Binding Title}" TextWrapping="Wrap" />
         <atom:TextBlock Grid.Row="1" Text="当前引用位置：" />
-        <Border Background="#207f8fa6" CornerRadius="3" Grid.Row="2" Padding="10">
+        <Border Background="#207f8fa6" CornerRadius="3" Grid.Row="2" MaxHeight="360" Padding="10">
             <Grid>
                 <atom:TextBlock
                     HorizontalAlignment="Center"

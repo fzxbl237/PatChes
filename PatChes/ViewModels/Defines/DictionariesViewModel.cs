@@ -94,6 +94,12 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         if (e.PropertyName == nameof(DictionaryDto.HasChanged))
             return;
 
+        if (e.PropertyName == nameof(DictionaryDto.IsReferenced))
+        {
+            Observable.StartAsync(() => _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.UniqueId)));
+            return;
+        }
+
         if (e.PropertyName == nameof(DictionaryDto.HasErrors))
         {
             RefreshDictionaries();
@@ -260,9 +266,27 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         HasChanges = false;
     }
 
-    public override Task OnNavigatedToAsync(NavigationContext navigationContext)
+    public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        return Task.CompletedTask;
+        ScheduleLoading(LoadDataAsync);
+        await RefreshReferencedFlagsAsync();
+    }
+
+    private async Task RefreshReferencedFlagsAsync()
+    {
+        if (_allDictionaries.Count == 0)
+            return;
+
+        await ApplyReferencedFlagsAsync(_allDictionaries);
+        foreach (var dictionaryDto in _allDictionaries)
+            await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.UniqueId));
+    }
+
+    private async Task ApplyReferencedFlagsAsync(IEnumerable<DictionaryDto> dictionaries)
+    {
+        var referencedIds = await _dictionaryService.GetReferencedDictionaryIdsAsync();
+        foreach (var dictionaryDto in dictionaries)
+            dictionaryDto.IsReferenced = referencedIds.Contains(dictionaryDto.Id);
     }
 
     public async Task LoadDataAsync()
@@ -299,6 +323,7 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
             UnregisterDictionaryDtoPropertyChanged(dictionaryDto);
 
         var list = await _dictionaryService.GetAllDictionaryDtosAsync();
+        await ApplyReferencedFlagsAsync(list);
         foreach (var dictionaryDto in list)
         {
             await _validator.ValidateDtoAsync(dictionaryDto);
