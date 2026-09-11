@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Linq;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
@@ -56,12 +55,10 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     private readonly IValidator<VariableDto> _validator;
     private readonly ILookupStore _lookupStore;
 
-    public AvaloniaList<string> Yns { get; set; } = ["Yes", "No"]; 
-    public AvaloniaList<string> DataTypes { get; set; } = [.. ConstantOptions.DataTypes];
-    
-    public AvaloniaList<string> Origins { get; set; } = [];
-    
-    public AvaloniaList<string> Sources { get; set; } = [..ConstantOptions.Sources];
+    public AvaloniaList<string> YesNoOptions { get; set; } = [.. ConstantOptions.YesNoOptions];
+    public AvaloniaList<string> DataTypeOptions { get; set; } = [.. ConstantOptions.DataTypes];
+    public AvaloniaList<string> OriginOptions { get; set; } = [];
+    public AvaloniaList<string> SourceOptions { get; set; } = [.. ConstantOptions.Sources];
     
     private readonly SourceCache<VariableDto, int> _sourceCache = new(o => o.Id);
 
@@ -85,6 +82,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     private readonly ReadOnlyObservableCollection<VariableDto> _variables;
     
     private readonly CompositeDisposable _disposables = new();
+    private IDisposable? _activeProjectRefresh;
     public ReadOnlyObservableCollection<VariableDto> Variables => _variables;
 
     public VariablesViewModel(
@@ -175,7 +173,9 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         return (!string.IsNullOrWhiteSpace(value) && value.Contains(searchText!, StringComparison.OrdinalIgnoreCase));
     }
     
-    public async Task LoadInitialDataAsync()
+    public Task LoadInitialDataAsync() => LoadInitialDataAsync(CancellationToken.None);
+
+    public async Task LoadInitialDataAsync(CancellationToken cancellationToken)
     {
         if (IsInitialLoadCompleted)
             return;
@@ -184,22 +184,24 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         ShowLoading = true;
         try
         {
-            await LoadVariablesAsync();
-
-            var synchronizationTimer = Stopwatch.StartNew();
-            var target = _sourceCache.Count;
-            var attempts = 0;
-            // for (; attempts < 30 && Variables.Count != target; attempts++)
-            //     await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            // await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            Debug.WriteLine($"[VariablesPerf] CollectionSync: {synchronizationTimer.Elapsed.TotalMilliseconds:F1} ms; attempts={attempts}; bound={Variables.Count}; source={target}; ui={Dispatcher.UIThread.CheckAccess()}");
+            await LoadVariablesAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
             IsInitialLoadCompleted = IsDefineDataVersionCurrent(defineDataChangeVersion);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {
             ShowLoading = false;
             throw;
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested && IsInitialLoadCompleted)
+                ShowLoading = false;
         }
     }
 
@@ -211,53 +213,77 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
     protected override void OnDefineDataChanged(DefineDataChangedMessage message)
     {
+        base.OnDefineDataChanged(message);
         IsInitialLoadCompleted = false;
+        if (!IsPageActive)
+            return;
+        ShowLoading = true;
     }
 
-    public async Task LoadVariablesAsync()
+    private async Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
     {
-        foreach (var variableDto in _sourceCache.Items)
-            variableDto.PropertyChanged -= VariableDtoOnPropertyChanged;
+        if (IsInitialLoadCompleted)
+            return;
 
-        var queryTimer = Stopwatch.StartNew();
-        var variableTask = MeasureLoadStageAsync("VariableQuery", () => _variableService.GetAllVariableDtosAsync());
-        var templateDefinitionsTask = MeasureLoadStageAsync("TemplateQueryAndDictionary", () =>
-            _variableService.GetTemplateVariableDefinitionsAsync(_currentProjectService.CdiscDataType));
-        await Task.WhenAll(variableTask, templateDefinitionsTask);
-        Debug.WriteLine($"[VariablesPerf] QueriesCombined: {queryTimer.Elapsed.TotalMilliseconds:F1} ms");
-
-        var list = await variableTask;
-        _templateVariableDefinitions = await templateDefinitionsTask;
-        var validationTimer = Stopwatch.StartNew();
-        Debug.WriteLine($"[VariablesPerf] ValidationStart: variables={list.Count}; templates={_templateVariableDefinitions.Count}; ui={Dispatcher.UIThread.CheckAccess()}; thread={Environment.CurrentManagedThreadId}");
-        foreach (var variableDto in list)
+        await ExecuteLoadingAsync(async () =>
         {
-            await _validator.ValidateDtoAsync(variableDto, _templateVariableDefinitions);
-            variableDto.PropertyChanged += VariableDtoOnPropertyChanged;
-        }
+            await LoadInitialDataAsync(cancellationToken);
+            CompleteInitialLoad();
+        });
+    }
 
-        Debug.WriteLine($"[VariablesPerf] ValidationAndSubscriptions: {validationTimer.Elapsed.TotalMilliseconds:F1} ms; ui={Dispatcher.UIThread.CheckAccess()}");
-        var cacheTimer = Stopwatch.StartNew();
+    public Task LoadVariablesAsync() => LoadVariablesAsync(CancellationToken.None);
+
+    public async Task LoadVariablesAsync(CancellationToken cancellationToken)
+    {
+        var cdiscDataType = _currentProjectService.CdiscDataType;
+
+        // SQLite 的 async API 实际同步执行，查询与逐行校验必须离开 UI 线程，否则切换 Project 时界面会冻结。
+        // 此处的 DTO 尚未进入 _sourceCache，也未订阅 PropertyChanged，因此后台线程上校验不会触碰任何 UI 绑定。
+        var (list, templateDefinitions) = await Task.Run(async () =>
+        {
+            var variableTask = _variableService.GetAllVariableDtosAsync();
+            var templateDefinitionsTask = _variableService.GetTemplateVariableDefinitionsAsync(cdiscDataType);
+            await Task.WhenAll(variableTask, templateDefinitionsTask);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var variables = await variableTask;
+            var templates = await templateDefinitionsTask;
+
+            foreach (var variableDto in variables)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await _validator.ValidateDtoAsync(variableDto, templates);
+            }
+
+            return (variables, templates);
+        }, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        foreach (var variableDto in _sourceCache.Items)
+            UnregisterVariableDtoPropertyChanged(variableDto);
+
+        _templateVariableDefinitions = templateDefinitions;
+        foreach (var variableDto in list)
+            RegisterVariableDtoPropertyChanged(variableDto);
+
         _sourceCache.Edit(o =>
         {
             o.Clear();
             o.AddOrUpdate(list);
         });
-        Debug.WriteLine($"[VariablesPerf] SourceCacheEdit: {cacheTimer.Elapsed.TotalMilliseconds:F1} ms; bound={Variables.Count}; source={_sourceCache.Count}; ui={Dispatcher.UIThread.CheckAccess()}");
         HasChanges = false;
     }
 
-    private static async Task<T> MeasureLoadStageAsync<T>(string stage, Func<Task<T>> action)
+    private void RegisterVariableDtoPropertyChanged(VariableDto variableDto)
     {
-        var timer = Stopwatch.StartNew();
-        try
-        {
-            return await action();
-        }
-        finally
-        {
-            Debug.WriteLine($"[VariablesPerf] {stage}: {timer.Elapsed.TotalMilliseconds:F1} ms; ui={Dispatcher.UIThread.CheckAccess()}; thread={Environment.CurrentManagedThreadId}");
-        }
+        variableDto.PropertyChanged += VariableDtoOnPropertyChanged;
+    }
+
+    private void UnregisterVariableDtoPropertyChanged(VariableDto variableDto)
+    {
+        variableDto.PropertyChanged -= VariableDtoOnPropertyChanged;
     }
 
     private void VariableDtoOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -436,7 +462,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         if (result.Result != DialogButtonResult.OK)
             return;
 
-        variable.PropertyChanged -= VariableDtoOnPropertyChanged;
+        UnregisterVariableDtoPropertyChanged(variable);
         await _variableService.DeleteVariableAsync(variable);
         _sourceCache.Edit(o =>
         {
@@ -465,7 +491,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
         foreach (var variable in selectedVariables)
         {
-            variable.PropertyChanged -= VariableDtoOnPropertyChanged;
+            UnregisterVariableDtoPropertyChanged(variable);
             await _variableService.DeleteVariableAsync(variable);
         }
 
@@ -474,7 +500,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     }
     
     [RelayCommand]
-    private async Task AddVariable()
+    private async Task ImportSettingVariablesAsync()
     {
         if (_currentProjectService.CurrentProject == null) return;
 
@@ -712,7 +738,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     }
     
     [RelayCommand]
-    private async Task Save()
+    private async Task SaveAsync()
     {
         if (!HasChanges) return;
         await _variableService.SaveVariablesAsync(_sourceCache.Items.Where(o=>o.HasChanged).ToList());
@@ -723,7 +749,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     }
     
     [RelayCommand]
-    private async Task Discard()
+    private async Task DiscardAsync()
     {
         if (!HasChanges || _currentProjectService.CurrentProject == null) return;
         await LoadVariablesAsync();
@@ -767,7 +793,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task LinkVariablesAsync(VariableDto variable)
+    private async Task AssignMethodVariablesAsync(VariableDto variable)
     {
         if (variable.MethodId == 0 || string.IsNullOrWhiteSpace(variable.MethodUniqueId))
         {
@@ -880,9 +906,11 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = null;
         await base.OnNavigatedFromAsync(navigationContext);
         foreach (var variableDto in _sourceCache.Items)
-            variableDto.PropertyChanged -= VariableDtoOnPropertyChanged;
+            UnregisterVariableDtoPropertyChanged(variableDto);
     }
 
     private async Task LoadInitialDataOnNavigationAsync()
@@ -897,12 +925,14 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
         await base.OnNavigatedToAsync(navigationContext);
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
         var cdiscDataType = _currentProjectService.CdiscDataType;
-        Origins.Clear();
+        OriginOptions.Clear();
         var origins = cdiscDataType == CdiscDataType.Sdtm
             ? ConstantOptions.SdtmOrigins
             : ConstantOptions.AdamOrigins;
-        Origins.AddRange(origins.Distinct(StringComparer.OrdinalIgnoreCase));
+        OriginOptions.AddRange(origins.Distinct(StringComparer.OrdinalIgnoreCase));
 
         if (!IsInitialLoadCompleted)
         {
@@ -913,8 +943,8 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         {
             foreach (var variableDto in _sourceCache.Items)
             {
-                variableDto.PropertyChanged -= VariableDtoOnPropertyChanged;
-                variableDto.PropertyChanged += VariableDtoOnPropertyChanged;
+                UnregisterVariableDtoPropertyChanged(variableDto);
+                RegisterVariableDtoPropertyChanged(variableDto);
             }
         }
     }

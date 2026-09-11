@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d"
@@ -160,19 +160,19 @@
                         Binding="{Binding HasNoData}"
                         Header="Has No Data"
                         IsReadOnly="False"
-                        ItemsSource="{Binding Yns}"
+                        ItemsSource="{Binding YesNoOptions}"
                         Width="120" />
                     <controls:DataGridComboBoxColumn
                         Binding="{Binding Repeating}"
                         Header="Repeating"
                         IsReadOnly="False"
-                        ItemsSource="{Binding Yns}"
+                        ItemsSource="{Binding YesNoOptions}"
                         Width="120" />
                     <controls:DataGridComboBoxColumn
                         Binding="{Binding ReferenceData}"
                         Header="Reference Data"
                         IsReadOnly="False"
-                        ItemsSource="{Binding Yns}"
+                        ItemsSource="{Binding YesNoOptions}"
                         Width="150" />
                     <controls:DataGridAutoCompleteColumn
                         Binding="{Binding CommentUniqueId}"
@@ -226,7 +226,7 @@
                                             VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
-                                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).LinkVariablesCommand}"
+                                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).AssignCommentVariablesCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Link Variables"
                                             IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"

@@ -1,9 +1,9 @@
-﻿<UserControl
+<UserControl
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d"
-    x:Class="PatChes.Views.Defines.CodeListView"
-    x:DataType="vm:CodeListViewModel"
+    x:Class="PatChes.Views.Defines.CodeListsView"
+    x:DataType="vm:CodeListsViewModel"
     x:Name="Root"
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
@@ -64,7 +64,7 @@
                         <Setter Property="ContextMenu">
                             <atom:ContextMenu x:DataType="dto:CodeListDto">
                                 <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CodeListViewModel)DataContext).DeleteCommand}"
+                                    Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
                                     Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
@@ -105,19 +105,19 @@
                                                             Orientation="Horizontal"
                                                             Spacing="15">
                                                             <atom:HyperLinkTextBlock
-                                                                Command="{Binding #Root.((vm:CodeListViewModel)DataContext).EditCommentCommand}"
+                                                                Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditCommentCommand}"
                                                                 CommandParameter="{Binding Comment}"
                                                                 IsVisible="{Binding CommentExist}"
                                                                 Text="Open in Editor"
                                                                 x:DataType="dto:CodeListDto" />
                                                             <atom:HyperLinkTextBlock
-                                                                Command="{Binding #Root.((vm:CodeListViewModel)DataContext).DeleteCommentCommand}"
+                                                                Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteCommentCommand}"
                                                                 CommandParameter="{Binding Comment}"
                                                                 IsVisible="{Binding CommentExist}"
                                                                 Text="Delete"
                                                                 x:DataType="dto:CodeListDto" />
                                                             <atom:HyperLinkTextBlock
-                                                                Command="{Binding #Root.((vm:CodeListViewModel)DataContext).AddCommentCommand}"
+                                                                Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).AddCommentCommand}"
                                                                 CommandParameter="{Binding}"
                                                                 IsVisible="{Binding !CommentExist}"
                                                                 Text="Add New"
@@ -236,7 +236,7 @@
                             <DataTemplate>
                                 <atom:ComboBox
                                     HorizontalAlignment="Stretch"
-                                    ItemsSource="{Binding #Root.((vm:CodeListViewModel)DataContext).DataTypes}"
+                                    ItemsSource="{Binding #Root.((vm:CodeListsViewModel)DataContext).DataTypeOptions}"
                                     SelectedItem="{Binding Type}"
                                     StyleVariant="Borderless"
                                     VerticalAlignment="Stretch" />
@@ -275,7 +275,7 @@
             -->
             <customGrid:DataGrid x:Name="CodeListsGrid" Grid.Row="0" Grid.RowSpan="2" Background="White" BorderBrush="#D0D0D0" BorderThickness="1" ColumnHeaderHeight="34" ItemsSource="{Binding CodeLists}" LeftFrozenColumnCount="2" Margin="8,4" RowHeight="32" ScrollIntoViewItem="{Binding ScrollTarget}" SelectScrollIntoViewItem="True" SelectionMode="Extended" SelectionUnit="Cell">
                 <customGrid:DataGrid.Styles>
-                    <Style Selector="customGrid|DataGridRow"><Setter Property="ContextMenu"><atom:ContextMenu x:DataType="dto:CodeListDto"><atom:MenuItem Command="{Binding #Root.((vm:CodeListViewModel)DataContext).EditCodeListCommand}" CommandParameter="{Binding}" Header="Edit CodeList" Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListViewModel)DataContext).EditTermsCommand}" CommandParameter="{Binding}" Header="Edit Terms" Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}" Header="Delete" Foreground="{atom:SharedTokenResource ColorError}" Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListViewModel)DataContext).DeleteSelectedCommand}" CommandParameter="{Binding #CodeListsGrid.SelectedItems}" Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}" Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListViewModel)DataContext).MergeSelectedCodeListsCommand}" CommandParameter="{Binding #CodeListsGrid.SelectedItems}" Header="Merge" Icon="{antd-icons:AntDesignIconProvider Kind=MergeCellsOutlined}" /></atom:ContextMenu></Setter></Style>
+                    <Style Selector="customGrid|DataGridRow"><Setter Property="ContextMenu"><atom:ContextMenu x:DataType="dto:CodeListDto"><atom:MenuItem Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditCodeListCommand}" CommandParameter="{Binding}" Header="Edit CodeList" Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditTermsCommand}" CommandParameter="{Binding}" Header="Edit Terms" Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}" Header="Delete" Foreground="{atom:SharedTokenResource ColorError}" Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteSelectedCommand}" CommandParameter="{Binding #CodeListsGrid.SelectedItems}" Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}" Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).MergeSelectedCodeListsCommand}" CommandParameter="{Binding #CodeListsGrid.SelectedItems}" Header="Merge" Icon="{antd-icons:AntDesignIconProvider Kind=MergeCellsOutlined}" /></atom:ContextMenu></Setter></Style>
                 </customGrid:DataGrid.Styles>
                 <customGrid:DataGrid.SearchBarRightContent>
                     <StackPanel Orientation="Horizontal" Spacing="10">
@@ -296,7 +296,7 @@
                     <customGrid:DataGridTextColumn Binding="{Binding UniqueId}" Header="ID" IsReadOnly="False" Width="150" />
                     <customGrid:DataGridTextColumn Binding="{Binding Name}" Header="Name" IsReadOnly="False" Width="300" />
                     <customGrid:DataGridTextColumn Binding="{Binding Code}" Header="NCI Code" IsReadOnly="True" Width="200" />
-                    <customGrid:DataGridComboBoxColumn Binding="{Binding Type}" Header="Type" IsReadOnly="False" ItemsSource="{Binding DataTypes}" Width="180" />
+                    <customGrid:DataGridComboBoxColumn Binding="{Binding Type}" Header="Type" IsReadOnly="False" ItemsSource="{Binding DataTypeOptions}" Width="180" />
                     <customGrid:DataGridAutoCompleteColumn Binding="{Binding CommentUniqueId, UpdateSourceTrigger=LostFocus}" Header="Comment" IsReadOnly="False" OptionsAsyncLoader="{Binding CommentOptionsLoader}" Width="200">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="atom:AutoCompleteOption">
@@ -318,12 +318,12 @@
                             <DataTemplate x:DataType="dto:CodeListDto">
                                 <Border Background="White" BorderBrush="{atom:SharedTokenResource ColorPrimary}" BorderThickness="0.5" BoxShadow="0 1 6 0 #18000000" CornerRadius="4" Padding="2">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListViewModel)DataContext).AddCommentCommand}" CommandParameter="{Binding}" Content="Add New" IsVisible="{Binding !CommentExist}" SizeType="Small" />
-                                        <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListViewModel)DataContext).EditCommentCommand}" CommandParameter="{Binding Comment}" Content="Open in Editor" IsVisible="{Binding CommentExist}" SizeType="Small" />
+                                        <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).AddCommentCommand}" CommandParameter="{Binding}" Content="Add New" IsVisible="{Binding !CommentExist}" SizeType="Small" />
+                                        <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditCommentCommand}" CommandParameter="{Binding Comment}" Content="Open in Editor" IsVisible="{Binding CommentExist}" SizeType="Small" />
                                         <atom:VerticalSeparator Height="18" IsVisible="{Binding CommentExist}" VerticalAlignment="Center" />
-                                        <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListViewModel)DataContext).LinkVariablesCommand}" CommandParameter="{Binding}" Content="Link Variables" IsVisible="{Binding CommentExist}" SizeType="Small" />
+                                        <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).AssignCommentVariablesCommand}" CommandParameter="{Binding}" Content="Link Variables" IsVisible="{Binding CommentExist}" SizeType="Small" />
                                         <atom:VerticalSeparator Height="18" IsVisible="{Binding CommentExist}" VerticalAlignment="Center" />
-                                        <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListViewModel)DataContext).DeleteCommentCommand}" CommandParameter="{Binding Comment}" Content="Delete" IsDanger="True" IsVisible="{Binding CommentExist}" SizeType="Small" />
+                                        <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteCommentCommand}" CommandParameter="{Binding Comment}" Content="Delete" IsDanger="True" IsVisible="{Binding CommentExist}" SizeType="Small" />
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>

@@ -1,9 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
+using Avalonia.Threading;
+using PatChes.Extensions;
 using PatChes.Models.Dto;
 using PatChes.Services;
 using PatChes.Services.Interface;
@@ -15,7 +18,7 @@ using NavigationContext = AsyncNavigation.NavigationContext;
 
 namespace PatChes.ViewModels.Defines;
 
-public partial class DefineIssueViewModel : ConfirmNavigationViewModelBase
+public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
 {
     private readonly IDefineIssueService _defineIssueService;
     private readonly ICurrentProjectService _currentProjectService;
@@ -26,7 +29,9 @@ public partial class DefineIssueViewModel : ConfirmNavigationViewModelBase
     [ObservableProperty]
     private AvaloniaList<DefineIssueDto> _issues = [];
 
-    public DefineIssueViewModel(
+    private IDisposable? _activeProjectRefresh;
+
+    public DefineIssuesViewModel(
         IDefineIssueService defineIssueService,
         ICurrentProjectService currentProjectService,
         IDialogHostService dialogHostService,
@@ -40,11 +45,24 @@ public partial class DefineIssueViewModel : ConfirmNavigationViewModelBase
         _defineXmlValidationService = defineXmlValidationService;
     }
 
-    public override Task OnNavigatedToAsync(NavigationContext navigationContext)
+    public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        ScheduleLoading(LoadDataAsync);
-        return Task.CompletedTask;
+        await base.OnNavigatedToAsync(navigationContext);
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
+        if (!ProjectDataLoadCompleted)
+            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
     }
+
+    public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
+    {
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = null;
+        return base.OnNavigatedFromAsync(navigationContext);
+    }
+
+    private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
+        => RefreshProjectDataAsync(LoadDataAsync, cancellationToken);
 
     [RelayCommand]
     private async Task ValidateDefineXmlAsync()
@@ -72,7 +90,9 @@ public partial class DefineIssueViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    public async Task LoadDataAsync()
+    public Task LoadDataAsync() => LoadDataAsync(CancellationToken.None);
+
+    public async Task LoadDataAsync(CancellationToken cancellationToken)
     {
         var project = _currentProjectService.CurrentProject;
         if (project == null)
@@ -81,9 +101,12 @@ public partial class DefineIssueViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        var issues = await _defineIssueService.GetProjectIssuesAsync(
-            project.Id,
-            _currentProjectService.CdiscDataType);
+        var projectId = project.Id;
+        var cdiscDataType = _currentProjectService.CdiscDataType;
+        var issues = await Task.Run(
+            () => _defineIssueService.GetProjectIssuesAsync(projectId, cdiscDataType),
+            cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         Issues.Clear();
         Issues.AddRange(issues.OrderBy(issue => issue.Pinnacle21Id, StringComparer.Ordinal));
     }

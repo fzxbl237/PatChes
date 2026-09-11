@@ -4,9 +4,9 @@ using ReactiveUI;
 
 namespace PatChes.Views.Defines;
 
-public partial class DefineIssueView : UserControl, IActivatableView, IView
+public partial class CodeListsView : UserControl, IActivatableView, IView
 {
-    public DefineIssueView()
+    public CodeListsView()
     {
         InitializeComponent();
     }

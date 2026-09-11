@@ -17,7 +17,7 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
 {
     private readonly object _activeRefreshGate = new();
     private CancellationTokenSource? _activeRefreshCancellation;
-    private Func<Task>? _activeProjectRefresh;
+    private Func<CancellationToken, Task>? _activeProjectRefresh;
     private long _defineDataChangeVersion;
 
     protected ConfirmNavigationViewModelBase()
@@ -30,11 +30,14 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
 
     protected bool IsDefineDataVersionCurrent(long version) => DefineDataChangeVersion == version;
 
+    protected bool IsPageActive { get; private set; }
+
     private void ReceiveDefineDataChanged(DefineDataChangedMessage message)
     {
         if (message.Reason == DefineDataChangeReason.LookupRefreshed)
         {
-            ScheduleActiveProjectRefresh();
+            if (IsPageActive)
+                ScheduleActiveProjectRefresh();
             return;
         }
 
@@ -52,7 +55,7 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
         OnDefineDataChanged(message);
     }
 
-    public IDisposable RegisterActiveProjectRefresh(Func<Task> refresh)
+    public IDisposable RegisterActiveProjectRefresh(Func<CancellationToken, Task> refresh)
     {
         lock (_activeRefreshGate)
         {
@@ -99,7 +102,7 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
                 await Task.Delay(25, cancellation.Token);
             }
 
-            Func<Task>? refresh;
+            Func<CancellationToken, Task>? refresh;
             lock (_activeRefreshGate)
             {
                 cancellation.Token.ThrowIfCancellationRequested();
@@ -108,7 +111,7 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
 
             if (refresh != null)
             {
-                await refresh();
+                await refresh(cancellation.Token);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -126,7 +129,7 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
         }
     }
 
-    private void UnregisterActiveProjectRefresh(Func<Task> refresh)
+    private void UnregisterActiveProjectRefresh(Func<CancellationToken, Task> refresh)
     {
         lock (_activeRefreshGate)
         {
@@ -167,6 +170,7 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
 
     public override Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
+        IsPageActive = true;
         return Task.CompletedTask;
     }
 
@@ -177,11 +181,30 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
+        IsPageActive = false;
         return Task.CompletedTask;
     }
 
+    protected bool ProjectDataLoadCompleted { get; set; }
+
     protected virtual void OnDefineDataChanged(DefineDataChangedMessage message)
     {
+        ProjectDataLoadCompleted = false;
+    }
+
+    protected Task RefreshProjectDataAsync(Func<CancellationToken, Task> loadAsync, CancellationToken cancellationToken)
+    {
+        if (ProjectDataLoadCompleted)
+            return Task.CompletedTask;
+
+        return ExecuteLoadingAsync(async () =>
+        {
+            var version = DefineDataChangeVersion;
+            await loadAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (IsDefineDataVersionCurrent(version))
+                ProjectDataLoadCompleted = true;
+        });
     }
 
     protected async Task<bool> ConfirmUnsavedChangesAsync(
@@ -249,7 +272,7 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
 
     private sealed class ActiveRefreshRegistration(
         ConfirmNavigationViewModelBase owner,
-        Func<Task> refresh) : IDisposable
+        Func<CancellationToken, Task> refresh) : IDisposable
     {
         private ConfirmNavigationViewModelBase? _owner = owner;
 

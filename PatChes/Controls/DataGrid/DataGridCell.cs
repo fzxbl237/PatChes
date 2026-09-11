@@ -1,6 +1,8 @@
 ﻿﻿
+using System;
 using System.Linq;
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -91,7 +93,10 @@ public class DataGridCell : Control
         var grid = OwningRow?.OwningGrid;
         if (_border == null)
         {
-            _border = new Border { ClipToBounds = true };
+            _border = new Border
+            {
+                ClipToBounds = true,
+            };
             LogicalChildren.Add(_border);
             VisualChildren.Add(_border);
         }
@@ -128,7 +133,16 @@ public class DataGridCell : Control
         _errorIconBorder = new Border
         {
             Width = 22,
-            IsVisible = false,
+            IsVisible = true,
+            Opacity = 0,
+            Transitions = new Transitions
+            {
+                new DoubleTransition
+                {
+                    Property = Border.OpacityProperty,
+                    Duration = TimeSpan.FromMilliseconds(500),
+                },
+            },
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
             IsHitTestVisible = true,
@@ -175,6 +189,8 @@ public class DataGridCell : Control
         if (_border == null || _displayElement == null || _cellContentElement == null || Column == null)
             return false;
 
+        ResetValidationForReuse();
+
         if (!Column.TryUpdateElement(this, _cellContentElement, DataItem))
             return false;
 
@@ -189,6 +205,7 @@ public class DataGridCell : Control
     public void ResetDisplay()
     {
         if (_border == null) return;
+        ResetValidationForReuse();
         _cellContentElement = Column?.GenerateElement(this, DataItem);
         _displayElement = _cellContentElement;
         if (_displayElement != null && Column != null && DataItem != null)
@@ -316,6 +333,18 @@ public class DataGridCell : Control
         }
     }
 
+    internal void ResetValidationForReuse()
+    {
+        _validationMessage = null;
+        SetValue(IsValidProperty, true);
+        SetValue(ValidationSeverityProperty, DataGridValidationSeverity.None);
+        RunWithoutTransitions(() =>
+        {
+            UpdateValidationIcon();
+            UpdateBg();
+        });
+    }
+
     internal void SetValidationMessage(string? message, DataGridValidationSeverity severity, Color iconColor)
     {
         if (_validationMessage == message && ValidationSeverity == severity)
@@ -324,6 +353,27 @@ public class DataGridCell : Control
         _validationMessage = message;
         ValidationSeverity = severity;
         UpdateValidationIcon();
+    }
+
+    private void RunWithoutTransitions(Action action)
+    {
+        var borderTransitions = _border?.Transitions;
+        var iconTransitions = _errorIconBorder?.Transitions;
+        if (_border != null)
+            _border.Transitions = null;
+        if (_errorIconBorder != null)
+            _errorIconBorder.Transitions = null;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            if (_border != null)
+                _border.Transitions = borderTransitions;
+            if (_errorIconBorder != null)
+                _errorIconBorder.Transitions = iconTransitions;
+        }
     }
 
     private static void SuppressTextBoxValidation(Control ctrl)
@@ -337,8 +387,9 @@ public class DataGridCell : Control
 
         bool hasSeverity = ValidationSeverity != DataGridValidationSeverity.None && !string.IsNullOrEmpty(_validationMessage);
 
-        _errorIconBorder.IsVisible = hasSeverity && !IsEditing;
-        _errorIcon.IsVisible = hasSeverity && !IsEditing;
+        _errorIconBorder.IsVisible = !IsEditing;
+        _errorIcon.IsVisible = !IsEditing;
+        _errorIconBorder.Opacity = hasSeverity && !IsEditing ? 1 : 0;
         if (_innerPanel != null && _innerPanel.ColumnDefinitions.Count > 0)
             _innerPanel.ColumnDefinitions[0].Width = new GridLength(hasSeverity ? 22 : 0, GridUnitType.Pixel);
         InvalidateMeasure();

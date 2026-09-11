@@ -45,7 +45,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     private readonly IMapper _mapper;
     private readonly IValidator<DatasetDto> _validator;
     private readonly ILookupStore _lookupStore;
-    public AvaloniaList<string> Yns { get; set; } = ["Yes", "No"];
+    public AvaloniaList<string> YesNoOptions { get; set; } = [.. ConstantOptions.YesNoOptions];
     public AvaloniaList<string> Classes { get; set; } = [];
     public AvaloniaList<string> Standards { get; set; } = [];
     public CommentOptionsAsyncLoader CommentOptionsLoader { get; }
@@ -59,6 +59,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
     private readonly SourceCache<DatasetDto, int> _sourceCache = new(o => o.Id);
     private readonly ReadOnlyObservableCollection<DatasetDto> _datasets;
+    private IDisposable? _activeProjectRefresh;
     public ReadOnlyObservableCollection<DatasetDto> Datasets => _datasets;
 
     public DatasetsViewModel(
@@ -96,7 +97,9 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
             .Subscribe();
     }
 
-    public async Task LoadInitialDataAsync()
+    public Task LoadInitialDataAsync() => LoadInitialDataAsync(CancellationToken.None);
+
+    public async Task LoadInitialDataAsync(CancellationToken cancellationToken)
     {
         if (IsInitialLoadCompleted)
             return;
@@ -105,18 +108,41 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         ShowLoading = true;
         try
         {
-            await LoadDatasetsAsync();
+            await LoadDatasetsAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             IsInitialLoadCompleted = IsDefineDataVersionCurrent(defineDataChangeVersion);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            ShowLoading = false;
+            throw;
         }
         finally
         {
-            ShowLoading = false;
+            if (!cancellationToken.IsCancellationRequested && IsInitialLoadCompleted)
+                ShowLoading = false;
         }
     }
 
     protected override void OnDefineDataChanged(DefineDataChangedMessage message)
     {
+        base.OnDefineDataChanged(message);
         IsInitialLoadCompleted = false;
+        if (!IsPageActive)
+            return;
+        ShowLoading = true;
+    }
+
+    private async Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
+    {
+        if (IsInitialLoadCompleted)
+            return;
+
+        await ExecuteLoadingAsync(() => LoadInitialDataAsync(cancellationToken));
     }
 
     partial void OnIsErrorOnlyChanged(bool value) => _sourceCache.Refresh();
@@ -220,17 +246,32 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
             key => !string.IsNullOrWhiteSpace(key));
     }
 
-    public async Task LoadDatasetsAsync()
+    public Task LoadDatasetsAsync() => LoadDatasetsAsync(CancellationToken.None);
+
+    public async Task LoadDatasetsAsync(CancellationToken cancellationToken)
     {
+        // SQLite 的 async API 实际同步执行，查询与逐行校验必须离开 UI 线程，否则切换 Project 时界面会冻结。
+        // 此处的 DTO 尚未进入 _sourceCache，也未订阅 PropertyChanged，因此后台线程上校验不会触碰任何 UI 绑定。
+        var list = await Task.Run(async () =>
+        {
+            var datasets = await _datasetService.GetAllDatasetsAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var datasetDto in datasets)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await _validator.ValidateDtoAsync(datasetDto);
+            }
+
+            return datasets;
+        }, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
         foreach (var datasetDto in Datasets)
             UnregisterDatasetDtoPropertyChanged(datasetDto);
 
-        var list = await _datasetService.GetAllDatasetsAsync();
         foreach (var datasetDto in list)
-        {
-            await _validator.ValidateDtoAsync(datasetDto);
             RegisterDatasetDtoPropertyChanged(datasetDto);
-        }
 
         _sourceCache.Edit(cache =>
         {
@@ -339,7 +380,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task Save()
+    private async Task SaveAsync()
     {
         if (!HasChanges) return;
         await _datasetService.SaveDatasetsAsync(_sourceCache.Items.Where(dataset => dataset.HasChanged).ToList());
@@ -349,7 +390,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task Discard()
+    private async Task DiscardAsync()
     {
         if (!HasChanges || _currentProjectService.CurrentProject == null) return;
 
@@ -412,7 +453,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task LinkVariablesAsync(DatasetDto dataset)
+    private async Task AssignCommentVariablesAsync(DatasetDto dataset)
     {
         if (dataset.Comment == null || dataset.CommentId == 0 || string.IsNullOrWhiteSpace(dataset.CommentUniqueId))
             return;
@@ -504,6 +545,8 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = null;
         await base.OnNavigatedFromAsync(navigationContext);
 
         foreach (var datasetDto in Datasets)
@@ -512,6 +555,10 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
+        await base.OnNavigatedToAsync(navigationContext);
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
+
         if (!IsInitialLoadCompleted)
             ScheduleLoading(async () => await LoadInitialDataAsync());
 

@@ -538,6 +538,7 @@ public partial class FileViewModel : ViewModelBase
             // todo: need dynamic Terminology;
             Terminology = "SDTM 2025-09-26",
             UniqueId = $"{datasetName}.{variableName}.{refName}",
+            CodeListRef = codeListReference?.CodeListRef,
             Name = codeListReference?.CodeListName,
             Terms = await BuildTermsAsync(codeListRefName, entries, projectId)
         };

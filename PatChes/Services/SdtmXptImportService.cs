@@ -53,6 +53,56 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             cancellationToken);
     }
 
+    public async Task<SdtmXptDataResult?> ReadDataAsync(
+        ProjectFile file,
+        CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(
+            () => ReadDataCore(file, cancellationToken),
+            cancellationToken);
+    }
+
+    private SdtmXptDataResult? ReadDataCore(
+        ProjectFile file,
+        CancellationToken cancellationToken)
+    {
+        if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
+            return null;
+
+        using var sourceStream = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
+        var factory = new DataEntryFactory(ValidationOptions.CreateBuilder().Build());
+        var sourceOptions = SourceOptions.builder()
+            .WithName(Path.GetFileNameWithoutExtension(file.FileName).ToUpperInvariant())
+            .WithStream(sourceStream, file.Size)
+            .WithType(SourceOptions.StandardTypes.SasTransport)
+            .Build();
+
+        using var dataSource = new SasTransportDataSource(sourceOptions, factory);
+        var columns = dataSource.GetVariables().ToList();
+        var rows = new List<IReadOnlyList<string?>>();
+        while (dataSource.HasRecords())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var records = dataSource.GetRecords(BatchSize);
+            if (records.Count == 0)
+                break;
+
+            foreach (var record in records)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                rows.Add(columns
+                    .Select(column =>
+                    {
+                        var entry = record.GetValue(column);
+                        return entry?.HasValue == true ? entry.ToString() : null;
+                    })
+                    .ToList());
+            }
+        }
+
+        return new SdtmXptDataResult(columns, rows);
+    }
+
     private IReadOnlyList<string> ReadDistinctValuesCore(
         ProjectFile file,
         string variableName,

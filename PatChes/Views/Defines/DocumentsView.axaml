@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d"
@@ -144,7 +144,7 @@
                             VerticalAlignment="Center" />
                         <atom:Button
                             Color="Default"
-                            Command="{Binding ImportFromSettingsCommand}"
+                            Command="{Binding ImportSettingDocumentsCommand}"
                             Content="Import from Settings"
                             Icon="{antd-icons:AntDesignIconProvider Kind=ImportOutlined}"
                             Variant="Solid" />

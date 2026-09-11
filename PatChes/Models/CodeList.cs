@@ -14,6 +14,9 @@ public class CodeList
     public string? UniqueId { get; set; }
     
     [SugarColumn(IsNullable = true)]
+    public string? CodeListRef { get; set; }
+    
+    [SugarColumn(IsNullable = true)]
     public string? Name { get; set; }
     
     [SugarColumn(IsNullable = true)]

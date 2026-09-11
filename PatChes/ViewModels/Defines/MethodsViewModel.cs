@@ -11,6 +11,8 @@ using System.Threading.Tasks;
 using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Threading;
+using PatChes.Constants;
 using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.AutoCompleteOption;
@@ -59,10 +61,11 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
     public DocumentOptionsAsyncLoader DocumentOptionsLoader { get; }
     
-    [ObservableProperty] private AvaloniaList<string> _types = ["Computation", "Imputation"];
+    [ObservableProperty] private AvaloniaList<string> _typeOptions = [.. ConstantOptions.MethodTypes];
     
     private readonly SourceCache<MethodDto, int> _sourceCache = new(o => o.Id);
     private readonly ReadOnlyObservableCollection<MethodDto> _methods;
+    private IDisposable? _activeProjectRefresh;
     public ReadOnlyObservableCollection<MethodDto> Methods => _methods;
 
     public MethodsViewModel(
@@ -151,7 +154,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
                 case nameof(MethodDto.HasNameDuplicate):
                     await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.Name));
                     break;
-                case nameof(MethodDto.HasUniqueIdDuplicate):
+                case nameof(MethodDto.IsUniqueIdDuplicate):
                     await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.UniqueId));
                     break;
                 default:
@@ -192,18 +195,31 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         return method => (!IsErrorOnly || method.HasErrors) && searchFilter(method);
     }
     
-    public async Task LoadMethods()
+    public Task LoadMethodsAsync() => LoadMethodsAsync(CancellationToken.None);
+
+    public async Task LoadMethodsAsync(CancellationToken cancellationToken)
     {
+        var list = await Task.Run(async () =>
+        {
+            var methods = await _methodService.GetAllMethodDtosAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            await ApplyReferencedFlagsAsync(methods);
+            foreach (var methodDto in methods)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await _validator.ValidateDtoAsync(methodDto);
+            }
+
+            return methods;
+        }, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
         foreach (var methodDto in _sourceCache.Items)
             UnregisterMethodDtoPropertyChanged(methodDto);
 
-        var list = await _methodService.GetAllMethodDtosAsync();
-        await ApplyReferencedFlagsAsync(list);
         foreach (var methodDto in list)
-        {
-            await _validator.ValidateDtoAsync(methodDto);
             RegisterMethodDtoPropertyChanged(methodDto);
-        }
 
         _sourceCache.Edit(o =>
         {
@@ -219,7 +235,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
     {
         _sourceCache.Items.MarkDuplicates(
             o => o.UniqueId ?? string.Empty,
-            (method, isDuplicate) => method.HasUniqueIdDuplicate = isDuplicate,
+            (method, isDuplicate) => method.IsUniqueIdDuplicate = isDuplicate,
             key => !string.IsNullOrWhiteSpace(key));
 
         _sourceCache.Items.MarkDuplicates(
@@ -320,7 +336,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task AssignVariablesAsync(MethodDto methodDto)
+    private async Task AssignMethodVariablesAsync(MethodDto methodDto)
     {
         if (methodDto.Id == 0 || string.IsNullOrWhiteSpace(methodDto.UniqueId))
         {
@@ -390,29 +406,50 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task Save()
+    private async Task SaveAsync()
     {
-        await _methodService.SaveMethodsAsync(Methods.ToList());
+        var changedMethods = Methods.Where(method => method.HasChanged).ToList();
+        if (changedMethods.Count == 0)
+            return;
+
+        await _methodService.SaveMethodsAsync(changedMethods);
         HasChanges = false;
         _messageService.Success("Methods saved successfully.");
         if (_currentProjectService.CurrentProject != null)
-            await LoadMethods();
+            await LoadMethodsAsync();
     }
 
     [RelayCommand]
-    private async Task Discard()
+    private async Task DiscardAsync()
     {
         if (!HasChanges || _currentProjectService.CurrentProject == null)
             return;
 
-        await LoadMethods();
+        await LoadMethodsAsync();
     }
 
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        ScheduleLoading(LoadDataAsync);
+        await base.OnNavigatedToAsync(navigationContext);
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
+
+        if (!ProjectDataLoadCompleted)
+        {
+            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
+            return;
+        }
+
+        foreach (var methodDto in _sourceCache.Items)
+        {
+            UnregisterMethodDtoPropertyChanged(methodDto);
+            RegisterMethodDtoPropertyChanged(methodDto);
+        }
         await RefreshReferencedFlagsAsync();
     }
+
+    private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
+        => RefreshProjectDataAsync(LoadDataAsync, cancellationToken);
 
     private async Task RefreshReferencedFlagsAsync()
     {
@@ -431,12 +468,14 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
             methodDto.IsReferenced = referencedIds.Contains(methodDto.Id);
     }
 
-    public async Task LoadDataAsync()
+    public Task LoadDataAsync() => LoadDataAsync(CancellationToken.None);
+
+    public async Task LoadDataAsync(CancellationToken cancellationToken)
     {
         if (_currentProjectService.CurrentProject == null)
             return;
 
-        await LoadMethods();
+        await LoadMethodsAsync(cancellationToken);
     }
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
@@ -452,10 +491,12 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = null;
         foreach (var methodDto in _sourceCache.Items)
             UnregisterMethodDtoPropertyChanged(methodDto);
 
-        return Task.CompletedTask;
+        return base.OnNavigatedFromAsync(navigationContext);
     }
     
 }

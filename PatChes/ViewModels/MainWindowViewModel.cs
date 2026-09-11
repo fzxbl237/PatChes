@@ -39,6 +39,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty] private Project? _currentProject;
     [ObservableProperty] private bool _isNavigationCollapsed;
+    private CancellationTokenSource? _saveCurrentProjectCts;
     
     public int NavigationWidth => IsNavigationCollapsed ? 80 : 220;
 
@@ -91,7 +92,8 @@ public partial class MainWindowViewModel : ObservableObject
     [new(){ Header = "Projects",Icon = new ProjectOutlined(),ItemKey = "Projects"},
         new(){ Header = "Files",Icon = new FileAddOutlined(),ItemKey = "Files"},
         new(){ Header = "SDTM Define",Icon = new DatabaseOutlined(),ItemKey = "SdtmDefine"},
-        new(){ Header = "Terminology",Icon = new CodeOutlined(),ItemKey = "Terminology"}
+        new(){ Header = "Terminology",Icon = new CodeOutlined(),ItemKey = "Terminology"},
+        new(){ Header = "XPT",Icon = new DatabaseOutlined(),ItemKey = "Xpt"}
 
     ];
 
@@ -123,10 +125,38 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _currentProjectService.CurrentProject = value;
 
-        if (value?.Id != null)
+        if (value?.Id == null)
+            return;
+
+        _settingsService.SetAsync(CurrentProjectIdKey, value.Id).AwaitWithOpt();
+        ScheduleSaveCurrentProject();
+    }
+
+    private void ScheduleSaveCurrentProject()
+    {
+        _saveCurrentProjectCts?.Cancel();
+        _saveCurrentProjectCts?.Dispose();
+        var cancellation = new CancellationTokenSource();
+        _saveCurrentProjectCts = cancellation;
+        SaveCurrentProjectAsync(cancellation).AwaitWithOpt();
+    }
+
+    private async Task SaveCurrentProjectAsync(CancellationTokenSource cancellation)
+    {
+        try
         {
-            _settingsService.SetAsync(CurrentProjectIdKey, value.Id).AwaitWithOpt();
-            _settingsService.SaveAsync().AwaitWithOpt();
+            await Task.Delay(400, cancellation.Token);
+            await _settingsService.SaveAsync();
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(_saveCurrentProjectCts, cancellation))
+                _saveCurrentProjectCts = null;
+
+            cancellation.Dispose();
         }
     }
 

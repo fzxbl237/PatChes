@@ -1,5 +1,4 @@
 ﻿﻿using System;
-using System.Diagnostics;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -91,10 +90,6 @@ public class DataGrid : TemplatedControl
     private double _lastArrangeHeight;
     private bool _itemsDirty = true;
     private List<object>? _cachedItems;
-    private Stopwatch? _firstViewportTimer;
-    private int _firstViewportCellCreatedCount;
-    private bool _firstViewportStarted;
-    private bool _firstViewportLogged;
     private TextBlock? _statusBar;
     private DataGridRow? _draggedRow;
     private DataGridRow? _dragPreviewRow;
@@ -1049,8 +1044,8 @@ public class DataGrid : TemplatedControl
         int total = GetTotalItemCount();
         int filtered = GetItemCount();
         _statusBar.Text = total == filtered
-            ? $"共 {total} 行"
-            : $"共 {filtered} 行（筛选自 {total} 行）";
+            ? $"{total} rows"
+            : $"{filtered} rows (filtered from {total} rows)";
     }
 
     private int GetTotalItemCount()
@@ -1461,23 +1456,8 @@ public class DataGrid : TemplatedControl
         }, DispatcherPriority.Render);
     }
 
-    internal void RecordFirstViewportCellCreated()
-    {
-        if (_firstViewportStarted && !_firstViewportLogged)
-            _firstViewportCellCreatedCount++;
-    }
-
     private void UpdateViewport()
     {
-        var currentItemCount = ItemsSource == null ? 0 : GetItemCount();
-        if (!_firstViewportStarted && currentItemCount > 0 && Bounds.Width > 0 && Bounds.Height > 0)
-        {
-            _firstViewportStarted = true;
-            _firstViewportCellCreatedCount = 0;
-            _firstViewportTimer = Stopwatch.StartNew();
-            Debug.WriteLine($"[VariablesPerf] DataGridFirstViewportStart: items={currentItemCount}; bounds={Bounds.Width:F0}x{Bounds.Height:F0}; ui={Dispatcher.UIThread.CheckAccess()}");
-        }
-
         if (_scrollPanel == null || ItemsSource == null)
         {
             ClearRows();
@@ -1561,16 +1541,6 @@ public class DataGrid : TemplatedControl
         if (SelectionUnit == DataGridSelectionUnit.Cell)
             ApplyCellSelectionVisuals();
         RestorePendingCurrentCell();
-
-        if (_firstViewportStarted && !_firstViewportLogged)
-        {
-            _firstViewportLogged = true;
-            var retainedCellCount = _realizedRows.Sum(row => row.Cells.Count);
-            var columnsPerRow = _realizedRows.Count == 0
-                ? 0
-                : (double)retainedCellCount / _realizedRows.Count;
-            Debug.WriteLine($"[VariablesPerf] DataGridFirstViewportReady: {_firstViewportTimer?.Elapsed.TotalMilliseconds ?? 0:F1} ms; range={first}-{last}; realized={_realizedRows.Count}; cellsCreated={_firstViewportCellCreatedCount}; cellsRetained={retainedCellCount}; columnsPerRow={columnsPerRow:F1}; ui={Dispatcher.UIThread.CheckAccess()}");
-        }
     }
 
     private DataGridRow ReuseOrCreateRow(int index, IList items)

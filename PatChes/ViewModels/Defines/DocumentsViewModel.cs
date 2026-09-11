@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Reactive.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using PatChes.Extensions;
@@ -47,6 +49,7 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
     private bool _isErrorOnly;
 
     private readonly List<DocumentDto> _allDocuments = [];
+    private IDisposable? _activeProjectRefresh;
     public AvaloniaList<DocumentDto> Documents { get; } = [];
 
     public DocumentsViewModel(
@@ -175,7 +178,7 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task ImportFromSettingsAsync()
+    private async Task ImportSettingDocumentsAsync()
     {
         if (_currentProjectService.CurrentProject == null)
             return;
@@ -194,7 +197,7 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        await LoadDocuments();
+        await LoadDocumentsAsync();
         _messageService.Success($"{importedCount} document(s) imported from settings successfully.");
     }
 
@@ -302,47 +305,71 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task Save()
+    private async Task SaveAsync()
     {
         if (_currentProjectService.CurrentProject == null)
             return;
 
-        await _documentService.SaveDocumentsAsync(_allDocuments);
+        var changedDocuments = _allDocuments.Where(document => document.HasChanged).ToList();
+        if (changedDocuments.Count == 0)
+            return;
+
+        await _documentService.SaveDocumentsAsync(changedDocuments);
         HasChanges = false;
         _messageService.Success("Documents saved successfully.");
-        await LoadDocuments();
+        await LoadDocumentsAsync();
     }
 
     [RelayCommand]
-    private async Task Discard()
+    private async Task DiscardAsync()
     {
         if (!HasChanges || _currentProjectService.CurrentProject == null)
             return;
 
-        await LoadDocuments();
+        await LoadDocumentsAsync();
         HasChanges = false;
     }
 
-    public override Task OnNavigatedToAsync(NavigationContext navigationContext)
+    public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        ScheduleLoading(LoadDataAsync);
-        return Task.CompletedTask;
+        await base.OnNavigatedToAsync(navigationContext);
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
+
+        if (!ProjectDataLoadCompleted)
+        {
+            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
+            return;
+        }
+
+        foreach (var documentDto in _allDocuments)
+        {
+            UnregisterDocumentDtoPropertyChanged(documentDto);
+            RegisterDocumentDtoPropertyChanged(documentDto);
+        }
     }
 
-    public async Task LoadDataAsync()
+    private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
+        => RefreshProjectDataAsync(LoadDataAsync, cancellationToken);
+
+    public Task LoadDataAsync() => LoadDataAsync(CancellationToken.None);
+
+    public async Task LoadDataAsync(CancellationToken cancellationToken)
     {
         if (_currentProjectService.CurrentProject == null)
             return;
 
-        await LoadDocuments();
+        await LoadDocumentsAsync(cancellationToken);
     }
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = null;
         foreach (var documentDto in _allDocuments)
             UnregisterDocumentDtoPropertyChanged(documentDto);
 
-        return Task.CompletedTask;
+        return base.OnNavigatedFromAsync(navigationContext);
     }
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
@@ -356,17 +383,30 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
             () => DiscardCommand.ExecuteAsync(null));
     }
 
-    public async Task LoadDocuments()
+    public Task LoadDocumentsAsync() => LoadDocumentsAsync(CancellationToken.None);
+
+    public async Task LoadDocumentsAsync(CancellationToken cancellationToken)
     {
+        var dtoList = await Task.Run(async () =>
+        {
+            var documents = await _documentService.GetAllDocumentDtosAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var document in documents)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await _validator.ValidateDtoAsync(document);
+            }
+
+            return documents;
+        }, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
         foreach (var documentDto in _allDocuments)
             UnregisterDocumentDtoPropertyChanged(documentDto);
 
-        var dtoList = await _documentService.GetAllDocumentDtosAsync();
         foreach (var document in dtoList)
-        {
-            await _validator.ValidateDtoAsync(document);
             RegisterDocumentDtoPropertyChanged(document);
-        }
 
         _allDocuments.Clear();
         _allDocuments.AddRange(dtoList);

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using AtomUI.Controls.Utils;
 using AtomUI.Desktop.Controls;
 
@@ -21,6 +21,10 @@ public static class ConstantOptions
         "durationDatetime",
         "intervalDatetime"
     ];
+
+    public static readonly IReadOnlyList<string> YesNoOptions = ["Yes", "No"];
+
+    public static readonly IReadOnlyList<string> MethodTypes = ["Computation", "Imputation"];
 
     public static readonly IReadOnlyList<string> Classes =
     [

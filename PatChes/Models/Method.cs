@@ -1,4 +1,4 @@
-using PatChes.Models.Enums;
+﻿using PatChes.Models.Enums;
 using SqlSugar;
 
 namespace PatChes.Models;
@@ -41,8 +41,8 @@ public class Method
     [SugarColumn(IsNullable = false)]
     public bool HasErrors { get; set; } = false;
     
-    [SugarColumn(IsNullable = false)]
-    public bool HasUniqueIdDuplicate { get; set; } = false;
+    [SugarColumn(IsNullable = false, ColumnName = "HasUniqueIdDuplicate")]
+    public bool IsUniqueIdDuplicate { get; set; } = false;
     
     [SugarColumn(IsNullable = false)]
     public bool HasNameDuplicate { get; set; } = false;

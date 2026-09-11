@@ -10,6 +10,8 @@ using System.Reactive.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Collections;
+using Avalonia.Threading;
+using PatChes.Constants;
 using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.Dto;
@@ -78,22 +80,20 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     private string? _valueLevelImportProgressText;
 
     public DatasetOptionsAsyncLoader DatasetOptionsLoader { get; }
-    public VariableNameOptionsAsyncLoader VariableOptionsLoader { get; }
+    public VariableNameOptionsAsyncLoader VariableNameOptionsLoader { get; }
     public CodeListOptionsAsyncLoader CodeListOptionsLoader { get; }
     public MethodOptionsAsyncLoader MethodOptionsLoader { get; }
     public CommentOptionsAsyncLoader CommentOptionsLoader { get; }
     
-    public AvaloniaList<string> DataTypes { get; set; } = ["text", "integer", "float","datetime","date","time",
-        "partialDate","partialTime","partialDateTime","incompleteDatetime","durationDatetime","intervalDatetime"];
-    
-    public AvaloniaList<string> Yns { get; set; } = ["Yes", "No"]; 
-    
-    public AvaloniaList<string> Sources {get;set;} = ["","Investigator","Subject"];
-    public AvaloniaList<string> Origins { get; set; } = [];
+    public AvaloniaList<string> DataTypeOptions { get; set; } = [.. ConstantOptions.DataTypes];
+    public AvaloniaList<string> YesNoOptions { get; set; } = [.. ConstantOptions.YesNoOptions];
+    public AvaloniaList<string> SourceOptions { get; set; } = [.. ConstantOptions.Sources];
+    public AvaloniaList<string> OriginOptions { get; set; } = [];
 
     private int _nextTransientCacheKey = -1;
     private readonly SourceCache<ValueLevelDto, int> _sourceCache = new(o => o.CacheKey);
     private readonly ReadOnlyObservableCollection<ValueLevelDto> _valueLevels;
+    private IDisposable? _activeProjectRefresh;
     public ReadOnlyObservableCollection<ValueLevelDto> ValueLevels => _valueLevels;
 
     public ValueLevelsViewModel(
@@ -133,7 +133,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         _validator = validator;
         _lookupStore = lookupStore;
         DatasetOptionsLoader = new DatasetOptionsAsyncLoader(datasetService);
-        VariableOptionsLoader = new VariableNameOptionsAsyncLoader(variableService);
+        VariableNameOptionsLoader = new VariableNameOptionsAsyncLoader(variableService);
         CodeListOptionsLoader = CodeListOptionsAsyncLoader.ForValueLevel(codeListService);
         MethodOptionsLoader = new MethodOptionsAsyncLoader(methodService);
         CommentOptionsLoader = CommentOptionsAsyncLoader.ForPlain(commentService);
@@ -343,7 +343,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         }
 
         var andConjunction = orConjunction.Conjunctions.FirstOrDefault();
-        AvaloniaList<WhereClauseDto> res = [];
+        AvaloniaList<WhereClauseDto> whereClauses = [];
         var datasetEntity = await _datasetService.GetDatasetByName(dto.Dataset);
         dto.DatasetEntity = datasetEntity;
         dto.DatasetId = datasetEntity?.Id ?? 0;
@@ -358,7 +358,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                     : await _variableService.GetVariableByDatasetIdAndVariableNameWithoutError(
                         datasetEntity.Id, identifier);
 
-                res.Add(new WhereClauseDto
+                whereClauses.Add(new WhereClauseDto
                 {
                     Values = string.Join(", ", andConjunctionComparison.Values),
                     Comparator = andConjunctionComparison.Comparator.GetLiteral(),
@@ -369,7 +369,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             }
         }
 
-        dto.WhereClauses = res;
+        dto.WhereClauses = whereClauses;
         return dto;
     }
 
@@ -656,7 +656,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     // }
 
     [RelayCommand]
-    private async Task OpenWhereClauseEditor(ValueLevelDto valueLevel)
+    private async Task OpenWhereClauseEditorAsync(ValueLevelDto valueLevel)
     {
         if (string.IsNullOrWhiteSpace(valueLevel.Dataset))
         {
@@ -711,7 +711,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteWhereClause(ValueLevelDto valueLevel)
+    private async Task DeleteWhereClauseAsync(ValueLevelDto valueLevel)
     {
         valueLevel.WhereClause = string.Empty;
         valueLevel.WhereClauseExist = false;
@@ -729,7 +729,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (e.Row.DataContext is not ValueLevelDto valueLevelDto)
             return;
 
-        VariableOptionsLoader.DatasetId = valueLevelDto.DatasetId;
+        VariableNameOptionsLoader.DatasetId = valueLevelDto.DatasetId;
     }
 
     [RelayCommand]
@@ -874,7 +874,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task LinkVariablesAsync(ValueLevelDto valueLevel)
+    private async Task AssignCommentVariablesAsync(ValueLevelDto valueLevel)
     {
         if (valueLevel.Comment == null || valueLevel.CommentId == 0 || string.IsNullOrWhiteSpace(valueLevel.CommentUniqueId))
             return;
@@ -964,7 +964,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task LinkMethodVariablesAsync(ValueLevelDto valueLevel)
+    private async Task AssignMethodVariablesAsync(ValueLevelDto valueLevel)
     {
         if (valueLevel.Method == null || valueLevel.MethodId == 0 || string.IsNullOrWhiteSpace(valueLevel.MethodUniqueId))
             return;
@@ -1001,59 +1001,90 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task Save()
+    private async Task SaveAsync()
     {
         MarkDuplicates();
         await ValidateWhereClauseDuplicatesAsync();
 
-        foreach (var valueLevel in ValueLevels)
+        var changedValueLevels = ValueLevels.Where(valueLevel => valueLevel.HasChanged).ToList();
+        if (changedValueLevels.Count == 0)
+            return;
+
+        foreach (var valueLevel in changedValueLevels)
         {
             valueLevel.ProjectId = _currentProjectService.CurrentProject?.Id ?? valueLevel.ProjectId;
             valueLevel.CdiscDataType = _currentProjectService.CdiscDataType;
             valueLevel.WhereClauseExist = !string.IsNullOrWhiteSpace(valueLevel.WhereClause);
         }
 
-        await _valueLevelService.SaveValueLevelsAsync(ValueLevels.ToList());
+        await _valueLevelService.SaveValueLevelsAsync(changedValueLevels);
         HasChanges = false;
         _messageService.Success("Value levels saved successfully.");
         if (_currentProjectService.CurrentProject != null)
-            await LoadValueLevels();
+            await LoadValueLevelsAsync();
     }
 
     [RelayCommand]
-    private async Task Discard()
+    private async Task DiscardAsync()
     {
         if (!HasChanges || _currentProjectService.CurrentProject == null)
             return;
 
-        await LoadValueLevels();
+        await LoadValueLevelsAsync();
     }
 
-    public override Task OnNavigatedToAsync(NavigationContext navigationContext)
+    public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        Origins.Clear();
-        var origins = _currentProjectService.CdiscDataType == CdiscDataType.Sdtm
-            ? Constants.ConstantOptions.SdtmOrigins
-            : Constants.ConstantOptions.AdamOrigins;
-        Origins.AddRange(origins.Distinct(StringComparer.OrdinalIgnoreCase));
-        ScheduleLoading(LoadDataAsync);
-        return Task.CompletedTask;
+        await base.OnNavigatedToAsync(navigationContext);
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
+        FillOriginOptions();
+
+        if (!ProjectDataLoadCompleted)
+        {
+            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
+            return;
+        }
+
+        foreach (var valueLevelDto in _sourceCache.Items)
+        {
+            UnregisterValueLevelDtoPropertyChanged(valueLevelDto);
+            RegisterValueLevelDtoPropertyChanged(valueLevelDto);
+        }
     }
 
-    public async Task LoadDataAsync()
+    private void FillOriginOptions()
+    {
+        OriginOptions.Clear();
+        var origins = _currentProjectService.CdiscDataType == CdiscDataType.Sdtm
+            ? ConstantOptions.SdtmOrigins
+            : ConstantOptions.AdamOrigins;
+        OriginOptions.AddRange(origins.Distinct(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
+    {
+        FillOriginOptions();
+        return RefreshProjectDataAsync(LoadDataAsync, cancellationToken);
+    }
+
+    public Task LoadDataAsync() => LoadDataAsync(CancellationToken.None);
+
+    public async Task LoadDataAsync(CancellationToken cancellationToken)
     {
         if (_currentProjectService.CurrentProject == null)
             return;
-        await LoadValueLevels();
-
+        await LoadValueLevelsAsync(cancellationToken);
     }
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = null;
         foreach (var valueLevelDto in _sourceCache.Items)
             UnregisterValueLevelDtoPropertyChanged(valueLevelDto);
 
-        return Task.CompletedTask;
+        return base.OnNavigatedFromAsync(navigationContext);
     }
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
@@ -1067,17 +1098,31 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             () => DiscardCommand.ExecuteAsync(null));
     }
 
-    public async Task LoadValueLevels()
+    public Task LoadValueLevelsAsync() => LoadValueLevelsAsync(CancellationToken.None);
+
+    public async Task LoadValueLevelsAsync(CancellationToken cancellationToken)
     {
+        var dtoList = await Task.Run(async () =>
+        {
+            var valueLevels = await _valueLevelService.GetAllValueLevelDtosAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var dto in valueLevels)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await _validator.ValidateDtoAsync(dto);
+            }
+
+            return valueLevels;
+        }, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
         foreach (var valueLevelDto in _sourceCache.Items)
             UnregisterValueLevelDtoPropertyChanged(valueLevelDto);
 
-        var dtoList = await _valueLevelService.GetAllValueLevelDtosAsync();
         foreach (var dto in dtoList)
-        {
-            await _validator.ValidateDtoAsync(dto);
             RegisterValueLevelDtoPropertyChanged(dto);
-        }
+
         _sourceCache.Edit(cache =>
         {
             cache.Clear();

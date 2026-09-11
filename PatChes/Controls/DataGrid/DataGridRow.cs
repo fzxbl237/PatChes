@@ -275,7 +275,6 @@ public class DataGridRow : Control
                 Width = column.GetEffectiveWidth(),
                 ZIndex = frozen ? 2 : 0,
             };
-            grid.RecordFirstViewportCellCreated();
             cell.EnsureBuilt();
             _cells.Add(cell);
             LogicalChildren.Add(cell);

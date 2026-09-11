@@ -93,6 +93,7 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         _codeList = model;
         Title = $"Edit Terms: {_codeList.UniqueId}";
 
+        TermOptionsAsyncLoader.CodeListRef = _codeList.CodeListRef;
         TermOptionsAsyncLoader.CodeListCode = _codeList.Code;
 
         // var references = await _codeListService.GetAllCodeListReferencesAsync();

@@ -14,17 +14,21 @@ namespace PatChes.ViewModels.Dialogs;
 public class TermOptionsAsyncLoader(ICodeListService codeListService) : ICompleteOptionsAsyncLoader
 {
     public string? CodeListCode { get; set; }
+    public string? CodeListRef { get; set; }
     public CodeListReference? CodeListReference { get; set; }
     public async Task<CompleteOptionsLoadResult> LoadAsync(string? context, CancellationToken token)
     {
         List<IAutoCompleteOption> data = [];
-        var codeListRef = CodeListReference?.CodeListRef;
+        var codeListRef = CodeListRef ?? CodeListReference?.CodeListRef;
         List<CodeListTerm>? codeListTerms = null;
-        if (!string.IsNullOrWhiteSpace(CodeListCode))
-            codeListTerms = await codeListService.GetCodeListTermsByCodeAsync(CodeListCode);
-        else if (!string.IsNullOrWhiteSpace(codeListRef))
+        if (!string.IsNullOrWhiteSpace(codeListRef))
         {
             codeListTerms = await codeListService.GetCodeListTermsAsync(codeListRef);
+        }
+        else if ((codeListTerms == null || codeListTerms.Count == 0)
+                 && !string.IsNullOrWhiteSpace(CodeListCode))
+        {
+            codeListTerms = await codeListService.GetCodeListTermsByCodeAsync(CodeListCode);
         }
 
         if (codeListTerms != null)

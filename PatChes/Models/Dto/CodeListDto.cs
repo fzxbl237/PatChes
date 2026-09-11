@@ -9,6 +9,8 @@ public partial class CodeListDto:BaseDto
     
     [ObservableProperty] private string? _uniqueId;
     
+    [ObservableProperty] private string? _codeListRef;
+    
     [ObservableProperty] private string? _name;
     
     [ObservableProperty] private string? _code;

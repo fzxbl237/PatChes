@@ -178,7 +178,7 @@ public partial class MethodViewModel : ObservableObject, IDialogHostAware
                 DocumentId = Method.DocumentId,
                 Document = Method.Document,
                 DocumentUniqueId = Method.DocumentUniqueId,
-                HasUniqueIdDuplicate = Method.HasUniqueIdDuplicate,
+                IsUniqueIdDuplicate = Method.IsUniqueIdDuplicate,
                 HasNameDuplicate = Method.HasNameDuplicate
             } }
         }

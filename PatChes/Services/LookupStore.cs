@@ -21,6 +21,7 @@ public sealed class LookupStore : ILookupStore
     private readonly object _refreshScheduleGate = new();
     private CancellationTokenSource? _scheduledRefreshCancellation;
     private bool _refreshPosted;
+    private static readonly TimeSpan RefreshDebounceDelay = TimeSpan.FromMilliseconds(400);
 
     private readonly SourceCache<Comment, int> _comments = new(o => o.Id);
     private readonly SourceCache<Method, int> _methods = new(o => o.Id);
@@ -88,10 +89,8 @@ public sealed class LookupStore : ILookupStore
             _refreshPosted = true;
         }
 
-        Dispatcher.UIThread.Post(() =>
-        {
-            RunScheduledRefreshAsync().AwaitWithOpt();
-        });
+        // SQLite 的 async API 实际是同步执行的，必须离开 UI 线程，否则整段刷新会阻塞渲染。
+        Task.Run(() => RunScheduledRefreshAsync().AwaitWithOpt());
     }
 
     private async Task RunScheduledRefreshAsync()
@@ -109,6 +108,8 @@ public sealed class LookupStore : ILookupStore
             var refreshSucceeded = false;
             try
             {
+                // 连续快速切换 Project 时，只在最后一次切换停止后执行刷新。
+                await Task.Delay(RefreshDebounceDelay, refreshCancellation.Token);
                 await RefreshAllAsync(refreshCancellation.Token);
                 refreshSucceeded = true;
             }

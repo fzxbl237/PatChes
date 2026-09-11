@@ -86,4 +86,5 @@
       <None Remove="Assets\patches_logo_alp.png" />
       <AvaloniaResource Include="Assets\patches_logo_alp.png" />
     </ItemGroup>
+
 </Project>

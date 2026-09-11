@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d"
@@ -91,7 +91,7 @@
                     Binding="{Binding Type}"
                     Header="Type"
                     IsReadOnly="False"
-                    ItemsSource="{Binding Types}"
+                    ItemsSource="{Binding TypeOptions}"
                     Width="150" />
 
                 <controls:DataGridAtomLineEditColumn
@@ -219,7 +219,7 @@
                                     Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
-                                    Command="{Binding #Root.((vm:MethodsViewModel)DataContext).AssignVariablesCommand}"
+                                    Command="{Binding #Root.((vm:MethodsViewModel)DataContext).AssignMethodVariablesCommand}"
                                     CommandParameter="{Binding}"
                                     Header="Link variables"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=LinkOutlined}" />
@@ -265,7 +265,7 @@
                         Binding="{Binding Type}"
                         Header="Type"
                         IsReadOnly="False"
-                        ItemsSource="{Binding Types}"
+                        ItemsSource="{Binding TypeOptions}"
                         Width="150" />
                     <customGrid:DataGridTextColumn
                         Binding="{Binding Description}"

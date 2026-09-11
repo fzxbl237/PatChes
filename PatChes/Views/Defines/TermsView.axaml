@@ -1,9 +1,9 @@
-﻿<UserControl
+<UserControl
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d"
-    x:Class="PatChes.Views.Defines.TermView"
-    x:DataType="vm:TermViewModel"
+    x:Class="PatChes.Views.Defines.TermsView"
+    x:DataType="vm:TermsViewModel"
     x:Name="Root"
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
@@ -83,7 +83,7 @@
                         <Setter Property="ContextMenu">
                             <atom:ContextMenu x:DataType="dto:TermDto">
                                 <atom:MenuItem
-                                    Command="{Binding #Root.((vm:TermViewModel)DataContext).DeleteCommand}"
+                                    Command="{Binding #Root.((vm:TermsViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
                                     Foreground="{atom:SharedTokenResource ColorError}"
                                     Header="Delete"
@@ -91,7 +91,7 @@
                                 [comment] <atom:PopupConfirm Title="Sure to delete?"> [/comment]
                                 [comment]     <Interaction.Behaviors> [/comment]
                                 [comment]         <EventTriggerBehavior EventName="Confirmed"> [/comment]
-                                [comment]             <InvokeCommandAction Command="{Binding #Root.((vm:TermViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}" /> [/comment]
+                                [comment]             <InvokeCommandAction Command="{Binding #Root.((vm:TermsViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}" /> [/comment]
                                 [comment]         </EventTriggerBehavior> [/comment]
                                 [comment]     </Interaction.Behaviors> [/comment]
                                 [comment]     <atom:MenuItem Header="Delete" /> [/comment]
@@ -151,7 +151,7 @@
                         Binding="{Binding Name}"
                         Header="Term"
                         IsReadOnly="False"
-                        OptionsAsyncLoader="{Binding TermOptionsAsyncLoader}"
+                        OptionsAsyncLoader="{Binding TermOptionsLoader}"
                         Width="250">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:TermCompleteOption">
@@ -236,18 +236,18 @@
                         <Setter Property="ContextMenu">
                             <atom:ContextMenu x:DataType="dto:TermDto">
                                 <atom:MenuItem
-                                    Command="{Binding #Root.((vm:TermViewModel)DataContext).EditTermsCommand}"
+                                    Command="{Binding #Root.((vm:TermsViewModel)DataContext).EditTermsCommand}"
                                     CommandParameter="{Binding}"
                                     Header="Edit Terms"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
                                 <atom:MenuItem
-                                    Command="{Binding #Root.((vm:TermViewModel)DataContext).DeleteCommand}"
+                                    Command="{Binding #Root.((vm:TermsViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
                                     Foreground="{atom:SharedTokenResource ColorError}"
                                     Header="Delete"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
-                                    Command="{Binding #Root.((vm:TermViewModel)DataContext).DeleteSelectedCommand}"
+                                    Command="{Binding #Root.((vm:TermsViewModel)DataContext).DeleteSelectedCommand}"
                                     CommandParameter="{Binding #TermsGrid.SelectedItems}"
                                     Foreground="{atom:SharedTokenResource ColorError}"
                                     Header="Delete Selected"
@@ -307,7 +307,7 @@
                         Binding="{Binding Name}"
                         Header="Term"
                         IsReadOnly="False"
-                        OptionsAsyncLoader="{Binding TermOptionsAsyncLoader}"
+                        OptionsAsyncLoader="{Binding TermOptionsLoader}"
                         Width="250">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:TermCompleteOption">

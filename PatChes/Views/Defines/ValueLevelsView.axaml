@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d"
@@ -235,7 +235,7 @@
                         Binding="{Binding Variable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Header="Variable"
                         IsReadOnly="False"
-                        OptionsAsyncLoader="{Binding VariableOptionsLoader}"
+                        OptionsAsyncLoader="{Binding VariableNameOptionsLoader}"
                         Width="100">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
@@ -271,7 +271,7 @@
                         Binding="{Binding Type, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Header="Type"
                         IsReadOnly="False"
-                        ItemsSource="{Binding DataTypes}"
+                        ItemsSource="{Binding DataTypeOptions}"
                         Width="120" />
                     <controls:DataGridAtomNumericUpDownColumn
                         Binding="{Binding Length, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -302,7 +302,7 @@
                         Binding="{Binding Mandatory, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Header="Mandatory"
                         IsReadOnly="False"
-                        ItemsSource="{Binding Yns}"
+                        ItemsSource="{Binding YesNoOptions}"
                         Width="120" />
                     <controls:DataGridAtomAutoCompleteColumn
                         Binding="{Binding CodeListUniqueId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -338,14 +338,14 @@
                         Binding="{Binding Origin, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Header="Origin"
                         IsReadOnly="False"
-                        ItemsSource="{Binding Origins}"
+                        ItemsSource="{Binding OriginOptions}"
                         Width="140" />
 
                     <controls:DataGridAtomComboBoxColumn
                         Binding="{Binding Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         Header="Source"
                         IsReadOnly="False"
-                        ItemsSource="{Binding Sources}"
+                        ItemsSource="{Binding SourceOptions}"
                         Width="140" />
 
                     <controls:DataGridAtomLineEditColumn
@@ -517,7 +517,7 @@
                         Binding="{Binding Variable}"
                         Header="Variable"
                         IsReadOnly="False"
-                        OptionsAsyncLoader="{Binding VariableOptionsLoader}"
+                        OptionsAsyncLoader="{Binding VariableNameOptionsLoader}"
                         Width="100">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:ValueLevelAutoCompleteOption">
@@ -590,7 +590,7 @@
                         Binding="{Binding Type}"
                         Header="Type"
                         IsReadOnly="False"
-                        ItemsSource="{Binding DataTypes}"
+                        ItemsSource="{Binding DataTypeOptions}"
                         Width="120" />
                     <customGrid:DataGridNumericUpDownColumn
                         Binding="{Binding Length}"
@@ -617,7 +617,7 @@
                         Binding="{Binding Mandatory}"
                         Header="Mandatory"
                         IsReadOnly="False"
-                        ItemsSource="{Binding Yns}"
+                        ItemsSource="{Binding YesNoOptions}"
                         Width="120" />
                     <customGrid:DataGridAutoCompleteColumn
                         Binding="{Binding CodeListUniqueId}"
@@ -704,13 +704,13 @@
                         Binding="{Binding Origin}"
                         Header="Origin"
                         IsReadOnly="False"
-                        ItemsSource="{Binding Origins}"
+                        ItemsSource="{Binding OriginOptions}"
                         Width="140" />
                     <customGrid:DataGridComboBoxColumn
                         Binding="{Binding Source}"
                         Header="Source"
                         IsReadOnly="False"
-                        ItemsSource="{Binding Sources}"
+                        ItemsSource="{Binding SourceOptions}"
                         Width="140" />
                     <customGrid:DataGridTextColumn
                         Binding="{Binding Pages}"
@@ -769,7 +769,7 @@
                                             VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
-                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).LinkMethodVariablesCommand}"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).AssignMethodVariablesCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Link Variables"
                                             IsVisible="{Binding MethodExist}"
@@ -848,7 +848,7 @@
                                             VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
-                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).LinkVariablesCommand}"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).AssignCommentVariablesCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Link Variables"
                                             IsVisible="{Binding CommentExist}"

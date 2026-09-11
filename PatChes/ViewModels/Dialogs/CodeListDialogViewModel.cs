@@ -176,6 +176,7 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
     {
         
         var codeListReference = value?.CodeListReference;
+        CodeListDto.CodeListRef = codeListReference?.CodeListRef;
         CodeListDto.Code = codeListReference?.CodeListCode;
         CodeListDto.Name = codeListReference?.CodeListName;
         CodeListDto.UniqueId = codeListReference?.CodeListRef?.Split(".").LastOrDefault();

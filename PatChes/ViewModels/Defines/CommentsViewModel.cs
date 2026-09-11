@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.AutoCompleteOption;
@@ -63,6 +64,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     
     private readonly SourceCache<CommentDto, int> _sourceCache = new(o => o.Id);
     private readonly ReadOnlyObservableCollection<CommentDto> _comments;
+    private IDisposable? _activeProjectRefresh;
     public ReadOnlyObservableCollection<CommentDto> Comments => _comments;
 
     public CommentsViewModel(
@@ -286,7 +288,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task AssignVariablesAsync(CommentDto commentDto)
+    private async Task AssignCommentVariablesAsync(CommentDto commentDto)
     {
         if (commentDto.Id == 0 || string.IsNullOrWhiteSpace(commentDto.UniqueId))
         {
@@ -386,31 +388,52 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task Save()
+    private async Task SaveAsync()
     {
         if (_currentProjectService.CurrentProject == null)
             return;
-        await _commentService.SaveCommentsAsync(_sourceCache.Items.ToList());
+        var changedComments = _sourceCache.Items.Where(comment => comment.HasChanged).ToList();
+        if (changedComments.Count == 0)
+            return;
+
+        await _commentService.SaveCommentsAsync(changedComments);
         HasChanges = false;
         _messageService.Success("Comments saved successfully.");
-        await LoadComments();
+        await LoadCommentsAsync();
     }
 
     [RelayCommand]
-    private async Task Discard()
+    private async Task DiscardAsync()
     {
         if (!HasChanges || _currentProjectService.CurrentProject == null)
             return;
 
-        await LoadComments();
+        await LoadCommentsAsync();
         HasChanges = false;
     }
 
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        ScheduleLoading(LoadDataAsync);
+        await base.OnNavigatedToAsync(navigationContext);
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
+
+        if (!ProjectDataLoadCompleted)
+        {
+            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
+            return;
+        }
+
+        foreach (var commentDto in _sourceCache.Items)
+        {
+            UnregisterCommentDtoPropertyChanged(commentDto);
+            RegisterCommentDtoPropertyChanged(commentDto);
+        }
         await RefreshReferencedFlagsAsync();
     }
+
+    private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
+        => RefreshProjectDataAsync(LoadDataAsync, cancellationToken);
 
     private async Task RefreshReferencedFlagsAsync()
     {
@@ -429,16 +452,21 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             commentDto.IsReferenced = referencedIds.Contains(commentDto.Id);
     }
 
-    public async Task LoadDataAsync()
+    public Task LoadDataAsync() => LoadDataAsync(CancellationToken.None);
+
+    public async Task LoadDataAsync(CancellationToken cancellationToken)
     {
         if (_currentProjectService.CurrentProject == null)
             return;
 
-        await LoadComments();
+        await LoadCommentsAsync(cancellationToken);
     }
 
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = null;
+        await base.OnNavigatedFromAsync(navigationContext);
         foreach (var commentDto in _sourceCache.Items)
             UnregisterCommentDtoPropertyChanged(commentDto);
 
@@ -475,18 +503,31 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             () => DiscardCommand.ExecuteAsync(null));
     }
 
-    public async Task LoadComments()
+    public Task LoadCommentsAsync() => LoadCommentsAsync(CancellationToken.None);
+
+    public async Task LoadCommentsAsync(CancellationToken cancellationToken)
     {
+        var list = await Task.Run(async () =>
+        {
+            var comments = await _commentService.GetAllCommentDtosAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            await ApplyReferencedFlagsAsync(comments);
+            foreach (var commentDto in comments)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await _validator.ValidateDtoAsync(commentDto);
+            }
+
+            return comments;
+        }, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
         foreach (var commentDto in _sourceCache.Items)
             UnregisterCommentDtoPropertyChanged(commentDto);
 
-        var list = await _commentService.GetAllCommentDtosAsync();
-        await ApplyReferencedFlagsAsync(list);
         foreach (var commentDto in list)
-        {
-            await _validator.ValidateDtoAsync(commentDto);
             RegisterCommentDtoPropertyChanged(commentDto);
-        }
 
         _sourceCache.Edit(cache =>
         {

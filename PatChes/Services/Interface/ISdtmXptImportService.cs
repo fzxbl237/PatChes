@@ -18,4 +18,8 @@ public interface ISdtmXptImportService
         ProjectFile file,
         string variableName,
         CancellationToken cancellationToken = default);
+
+    Task<SdtmXptDataResult?> ReadDataAsync(
+        ProjectFile file,
+        CancellationToken cancellationToken = default);
 }

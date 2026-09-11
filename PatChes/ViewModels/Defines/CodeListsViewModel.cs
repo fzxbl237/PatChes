@@ -10,6 +10,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
+using Avalonia.Threading;
+using PatChes.Constants;
 using PatChes.Controls.DataGrid;
 using PatChes.Extensions;
 using PatChes.Models;
@@ -31,7 +33,7 @@ using NavigationContext = AsyncNavigation.NavigationContext;
 
 namespace PatChes.ViewModels.Defines;
 
-public partial class CodeListViewModel:ConfirmNavigationViewModelBase
+public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
 {
     private readonly ICodeListService _codeListService;
     private readonly ICommentService _commentService;
@@ -44,13 +46,10 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     private readonly IMapper _mapper;
     private readonly IValidator<CodeListDto> _validator;
     private readonly ILookupStore _lookupStore;
-    public AvaloniaList<string> Yns { get; set; } = ["Yes", "No"]; 
-    public AvaloniaList<string> DataTypes { get; set; } = ["text", "integer", "float","datetime","date","time",
-        "partialDate","partialTime","partialDateTime","incompleteDatetime","durationDatetime","intervalDatetime"];
-    
-    public AvaloniaList<string> Origins { get; set; } = [];
-    
-    public AvaloniaList<string> Sources {get;set;} = ["","Investigator","Subject"];
+    public AvaloniaList<string> YesNoOptions { get; set; } = [.. ConstantOptions.YesNoOptions];
+    public AvaloniaList<string> DataTypeOptions { get; set; } = [.. ConstantOptions.DataTypes];
+    public AvaloniaList<string> OriginOptions { get; set; } = [];
+    public AvaloniaList<string> SourceOptions { get; set; } = [.. ConstantOptions.Sources];
     
     [ObservableProperty]
     private AvaloniaList<string?> _terminologies = [];
@@ -66,9 +65,10 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     private readonly SourceCache<CodeListDto,int> _sourceCache = new(o=>o.Id);
     
     private readonly ReadOnlyObservableCollection<CodeListDto> _codeLists;
+    private IDisposable? _activeProjectRefresh;
     public ReadOnlyObservableCollection<CodeListDto> CodeLists => _codeLists;
 
-    public CodeListViewModel(ICodeListService codeListService,
+    public CodeListsViewModel(ICodeListService codeListService,
         ICommentService commentService,
         IReferenceDeletionService referenceDeletionService,
         IDialogHostService dialogHostService,
@@ -144,21 +144,32 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
         return (!string.IsNullOrWhiteSpace(value) && value.Contains(searchText!, StringComparison.OrdinalIgnoreCase));
     }
     
-    public async Task LoadCodeLists()
-    {
-        // ?????????? PropertyChanged ????
-        foreach (var codeListDto in _sourceCache.Items)
-        {
-            codeListDto.PropertyChanged -= CodeListDtoOnPropertyChanged;
-        }
+    public Task LoadCodeListsAsync() => LoadCodeListsAsync(CancellationToken.None);
 
-        var list = await _codeListService.GetAllCodeListDtosAsync();
-        await ApplyReferencedFlagsAsync(list);
-        foreach (var codeListDto in list)
+    public async Task LoadCodeListsAsync(CancellationToken cancellationToken)
+    {
+        var list = await Task.Run(async () =>
         {
-            await _validator.ValidateDtoAsync(codeListDto);
-            codeListDto.PropertyChanged += CodeListDtoOnPropertyChanged;
-        }
+            var codeLists = await _codeListService.GetAllCodeListDtosAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            await ApplyReferencedFlagsAsync(codeLists);
+            foreach (var codeListDto in codeLists)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await _validator.ValidateDtoAsync(codeListDto);
+            }
+
+            return codeLists;
+        }, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        foreach (var codeListDto in _sourceCache.Items)
+            UnregisterCodeListDtoPropertyChanged(codeListDto);
+
+        foreach (var codeListDto in list)
+            RegisterCodeListDtoPropertyChanged(codeListDto);
+
         _sourceCache.Edit(o =>
         {
             o.Clear();
@@ -222,14 +233,14 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
 
     private void HandleCommentUniqueIdChanged(CodeListDto codeListDto)
     {
-        var changeValue = codeListDto.CommentUniqueId;
-        if (_lookupStore.CommentsByUniqueId.TryGetValue(changeValue ?? string.Empty, out var comment))
+        var commentUniqueId = codeListDto.CommentUniqueId;
+        if (_lookupStore.CommentsByUniqueId.TryGetValue(commentUniqueId ?? string.Empty, out var comment))
         {
             codeListDto.CommentId = comment.Id;
             codeListDto.Comment = comment;
         }
 
-        if (string.IsNullOrWhiteSpace(changeValue))
+        if (string.IsNullOrWhiteSpace(commentUniqueId))
         {
             codeListDto.CommentId = 0;
             codeListDto.Comment = null;
@@ -264,7 +275,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
         }
 
         await _codeListService.MergeCodeListsAsync(mergedCodeList, selectedCodeLists.Select(o => o.Id).ToList());
-        await LoadCodeLists();
+        await LoadCodeListsAsync();
         HasChanges = false;
         _messageService.Success("Code lists merged successfully.");
     }
@@ -360,7 +371,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     }
     
     [RelayCommand]
-    private async Task AddComment(CodeListDto codeList)
+    private async Task AddCommentAsync(CodeListDto codeList)
     {
         var result = await _dialogService.ShowAddCommentModelAsync($"COM.CL.{codeList.UniqueId}");
         if (result.Result != DialogButtonResult.Yes ||
@@ -390,7 +401,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task LinkVariablesAsync(CodeListDto codeList)
+    private async Task AssignCommentVariablesAsync(CodeListDto codeList)
     {
         if (codeList.Comment == null || codeList.CommentId == 0 || string.IsNullOrWhiteSpace(codeList.CommentUniqueId))
             return;
@@ -412,7 +423,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task DeleteComment(Comment? comment)
+    private async Task DeleteCommentAsync(Comment? comment)
     {
         if (comment == null || !await _referenceDeletionService.ConfirmAndDeleteCommentAsync(comment))
             return;
@@ -430,7 +441,7 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     
     
     [RelayCommand]
-    private async Task AddCodeListFromVariable()
+    private async Task AddCodeListFromVariableAsync()
     {
         var result = await _dialogHostService.ShowDialogAsync("CodeListDialog", new DialogParameters
         {
@@ -449,26 +460,42 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
         }
 
         await _validator.ValidateDtoAsync(entity);
-        entity.PropertyChanged += CodeListDtoOnPropertyChanged;
+        RegisterCodeListDtoPropertyChanged(entity);
         _sourceCache.Edit(o => o.AddOrUpdate(entity));
         MarkDuplicates();
         ScrollTarget = entity;
         _messageService.Success("Code list created and linked to the variable successfully.");
     }
 
-    [RelayCommand]
-    private async Task Save()
+    private void RegisterCodeListDtoPropertyChanged(CodeListDto codeListDto)
     {
-        await _codeListService.SaveCodeListsAsync(CodeLists.ToList());
+        codeListDto.PropertyChanged += CodeListDtoOnPropertyChanged;
+    }
+
+    private void UnregisterCodeListDtoPropertyChanged(CodeListDto codeListDto)
+    {
+        codeListDto.PropertyChanged -= CodeListDtoOnPropertyChanged;
+    }
+
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        var changedCodeLists = CodeLists.Where(codeList => codeList.HasChanged).ToList();
+        if (changedCodeLists.Count == 0)
+            return;
+
+        await _codeListService.SaveCodeListsAsync(changedCodeLists);
+        foreach (var codeList in changedCodeLists)
+            codeList.HasChanged = false;
         _messageService.Success("Code lists saved successfully.");
         HasChanges = false;
     }
     
     [RelayCommand]
-    private async Task Discard()
+    private async Task DiscardAsync()
     {
         if(!HasChanges) return;
-        await LoadCodeLists();
+        await LoadCodeListsAsync();
         HasChanges = false;
         
     }
@@ -476,9 +503,26 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
     
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        ScheduleLoading(LoadCodeLists);
+        await base.OnNavigatedToAsync(navigationContext);
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
+
+        if (!ProjectDataLoadCompleted)
+        {
+            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
+            return;
+        }
+
+        foreach (var codeListDto in _sourceCache.Items)
+        {
+            UnregisterCodeListDtoPropertyChanged(codeListDto);
+            RegisterCodeListDtoPropertyChanged(codeListDto);
+        }
         await RefreshReferencedFlagsAsync();
     }
+
+    private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
+        => RefreshProjectDataAsync(LoadCodeListsAsync, cancellationToken);
 
     private async Task RefreshReferencedFlagsAsync()
     {
@@ -509,17 +553,20 @@ public partial class CodeListViewModel:ConfirmNavigationViewModelBase
             () => DiscardCommand.ExecuteAsync(null));
     }
 
-    public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
+    public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        // ??????? CodeListDto ?? PropertyChanged ????
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = null;
+        await base.OnNavigatedFromAsync(navigationContext);
         foreach (var codeListDto in _sourceCache.Items)
-        {
-            codeListDto.PropertyChanged -= CodeListDtoOnPropertyChanged;
-        }
+            UnregisterCodeListDtoPropertyChanged(codeListDto);
 
-        if(!HasChanges) return Task.CompletedTask;
-        _codeListService.SaveCodeListsAsync(CodeLists.ToList()).AwaitWithOpt();
+        if(!HasChanges) return;
+        var changedCodeLists = CodeLists.Where(codeList => codeList.HasChanged).ToList();
+        if (changedCodeLists.Count == 0) return;
+        await _codeListService.SaveCodeListsAsync(changedCodeLists);
+        foreach (var codeList in changedCodeLists)
+            codeList.HasChanged = false;
         _messageService.Success("Code lists saved successfully.");
-        return Task.CompletedTask;
     }
     }

@@ -35,7 +35,7 @@ public partial class MethodDto : BaseDto
     private string? _documentUniqueId;
 
     [ObservableProperty]
-    private bool _hasUniqueIdDuplicate;
+    private bool _isUniqueIdDuplicate;
 
     [ObservableProperty]
     private bool _hasNameDuplicate;

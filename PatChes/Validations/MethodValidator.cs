@@ -31,7 +31,7 @@ public class MethodValidator : AbstractValidator<MethodDto>
         
         RuleFor(x => x.UniqueId)
             .Empty()
-            .When(o => o.HasUniqueIdDuplicate)
+            .When(o => o.IsUniqueIdDuplicate)
             .WithSeverity(Severity.Error)
             .WithMessage("Method id is duplicate");
 

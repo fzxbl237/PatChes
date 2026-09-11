@@ -1,9 +1,9 @@
-﻿<UserControl
+<UserControl
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d"
-    x:Class="PatChes.Views.Defines.DefineIssueView"
-    x:DataType="vm:DefineIssueViewModel"
+    x:Class="PatChes.Views.Defines.DefineIssuesView"
+    x:DataType="vm:DefineIssuesViewModel"
     x:Name="Root"
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
@@ -37,7 +37,7 @@
                     <Setter Property="ContextMenu">
                         <atom:ContextMenu>
                             <atom:MenuItem
-                                Command="{Binding #Root.((vm:DefineIssueViewModel)DataContext).DeleteSelectedCommand}"
+                                Command="{Binding #Root.((vm:DefineIssuesViewModel)DataContext).DeleteSelectedCommand}"
                                 CommandParameter="{Binding #DefineIssuesGrid.SelectedItems}"
                                 Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
                                 Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />

@@ -4,9 +4,9 @@ using ReactiveUI;
 
 namespace PatChes.Views.Defines;
 
-public partial class TermView : UserControl, IActivatableView, IView
+public partial class TermsView : UserControl, IActivatableView, IView
 {
-    public TermView()
+    public TermsView()
     {
         InitializeComponent();
     }

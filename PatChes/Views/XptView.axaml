@@ -1,0 +1,86 @@
+﻿<UserControl
+    d:DesignHeight="450"
+    d:DesignWidth="800"
+    mc:Ignorable="d"
+    x:Class="PatChes.Views.XptView"
+    x:DataType="vm:XptViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:atom="https://atomui.net"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:tv="using:PatChes.Controls.TableView"
+    xmlns:vm="using:PatChes.ViewModels"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <atom:TextBlock
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="XPT 数据"
+                VerticalAlignment="Center" />
+            <atom:TextBlock
+                Foreground="#7A7A7A"
+                Text="{Binding StatusText}"
+                VerticalAlignment="Center" />
+        </StackPanel>
+
+        <Grid
+            ColumnDefinitions="260,*"
+            ColumnSpacing="12"
+            Grid.Row="1">
+            <Border
+                Background="White"
+                BorderBrush="#D9D9D9"
+                BorderThickness="1"
+                CornerRadius="4"
+                Padding="10">
+                <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                    <atom:LineEdit
+                        IsAllowClear="True"
+                        PlaceholderText="搜索 XPT 文件"
+                        Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                    <atom:ListBox
+                        Grid.Row="1"
+                        ItemsSource="{Binding FilteredFiles}"
+                        SelectedItem="{Binding SelectedFile}">
+                        <atom:ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <atom:TextBlock
+                                    Padding="8,9"
+                                    Text="{Binding FileName}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </DataTemplate>
+                        </atom:ListBox.ItemTemplate>
+                    </atom:ListBox>
+                </Grid>
+            </Border>
+
+            <Border
+                Background="White"
+                BorderBrush="#D9D9D9"
+                BorderThickness="1"
+                CornerRadius="4"
+                Grid.Column="1"
+                Padding="1">
+                <tv:TableView
+                    Background="White"
+                    CanUserResizeColumns="True"
+                    ItemsSource="{Binding Rows}"
+                    SelectionMode="Single"
+                    x:Name="DataTable" />
+            </Border>
+
+            <Border
+                Background="#CCFFFFFF"
+                Grid.Column="1"
+                IsVisible="{Binding IsLoading}"
+                ZIndex="2">
+                <ProgressBar
+                    HorizontalAlignment="Center"
+                    IsIndeterminate="True"
+                    VerticalAlignment="Center"
+                    Width="180" />
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

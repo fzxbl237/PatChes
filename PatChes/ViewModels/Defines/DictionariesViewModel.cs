@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using PatChes.Constants;
 using PatChes.Controls.DataGrid;
 using PatChes.Extensions;
@@ -55,7 +56,8 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
     private AvaloniaList<AutoCompleteOption> _dictionaryNameOptions = [];
 
     private readonly List<DictionaryDto> _allDictionaries = [];
-    public AvaloniaList<DictionaryDto> Dictionarys { get; } = [];
+    private IDisposable? _activeProjectRefresh;
+    public AvaloniaList<DictionaryDto> Dictionaries { get; } = [];
 
     public DictionariesViewModel(
         IDictionaryService dictionaryService,
@@ -80,8 +82,8 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 
     private void RefreshDictionaries()
     {
-        Dictionarys.Clear();
-        Dictionarys.AddRange(_allDictionaries
+        Dictionaries.Clear();
+        Dictionaries.AddRange(_allDictionaries
             .Where(dictionary => !IsErrorOnly || dictionary.HasErrors)
             .OrderBy(dictionary => dictionary.UniqueId, StringComparer.OrdinalIgnoreCase));
     }
@@ -178,8 +180,8 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         await _dictionaryService.InsertDictionaryAsync(dictionary);
         RegisterDictionaryDtoPropertyChanged(dictionary);
         _messageService.Success("Dictionary added successfully.");
-        await LoadDictionaries();
-        ScrollTarget = Dictionarys.FirstOrDefault(item => item.UniqueId == dictionary.UniqueId);
+        await LoadDictionariesAsync();
+        ScrollTarget = Dictionaries.FirstOrDefault(item => item.UniqueId == dictionary.UniqueId);
     }
 
     [RelayCommand]
@@ -193,7 +195,7 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 
         await _dictionaryService.UpdateDictionaryAsync(model);
         _messageService.Success("Dictionary updated successfully.");
-        await LoadDictionaries();
+        await LoadDictionariesAsync();
     }
 
     [RelayCommand]
@@ -245,32 +247,53 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
     }
 
     [RelayCommand]
-    private async Task Save()
+    private async Task SaveAsync()
     {
         if (_currentProjectService.CurrentProject == null)
             return;
 
-        await _dictionaryService.SaveDictionariesAsync(_allDictionaries);
+        var changedDictionaries = _allDictionaries.Where(dictionary => dictionary.HasChanged).ToList();
+        if (changedDictionaries.Count == 0)
+            return;
+
+        await _dictionaryService.SaveDictionariesAsync(changedDictionaries);
         HasChanges = false;
         _messageService.Success("Dictionaries saved successfully.");
-        await LoadDictionaries();
+        await LoadDictionariesAsync();
     }
 
     [RelayCommand]
-    private async Task Discard()
+    private async Task DiscardAsync()
     {
         if (!HasChanges || _currentProjectService.CurrentProject == null)
             return;
 
-        await LoadDictionaries();
+        await LoadDictionariesAsync();
         HasChanges = false;
     }
 
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
-        ScheduleLoading(LoadDataAsync);
+        await base.OnNavigatedToAsync(navigationContext);
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
+
+        if (!ProjectDataLoadCompleted)
+        {
+            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
+            return;
+        }
+
+        foreach (var dictionaryDto in _allDictionaries)
+        {
+            UnregisterDictionaryDtoPropertyChanged(dictionaryDto);
+            RegisterDictionaryDtoPropertyChanged(dictionaryDto);
+        }
         await RefreshReferencedFlagsAsync();
     }
+
+    private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
+        => RefreshProjectDataAsync(LoadDataAsync, cancellationToken);
 
     private async Task RefreshReferencedFlagsAsync()
     {
@@ -289,13 +312,16 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
             dictionaryDto.IsReferenced = referencedIds.Contains(dictionaryDto.Id);
     }
 
-    public async Task LoadDataAsync()
+    public Task LoadDataAsync() => LoadDataAsync(CancellationToken.None);
+
+    public async Task LoadDataAsync(CancellationToken cancellationToken)
     {
         if (_currentProjectService.CurrentProject == null)
             return;
 
-        await LoadDictionaries();
-        await LoadDictionaryNameOptions();
+        await LoadDictionariesAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        await LoadDictionaryNameOptionsAsync(cancellationToken);
     }
 
     public override void ConfirmNavigationRequest(NavigationContext navigationContext, Action<bool> continuationCallback)
@@ -311,24 +337,39 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
+        _activeProjectRefresh?.Dispose();
+        _activeProjectRefresh = null;
         foreach (var dictionaryDto in _allDictionaries)
             UnregisterDictionaryDtoPropertyChanged(dictionaryDto);
 
-        return Task.CompletedTask;
+        return base.OnNavigatedFromAsync(navigationContext);
     }
 
-    public async Task LoadDictionaries()
+    public Task LoadDictionariesAsync() => LoadDictionariesAsync(CancellationToken.None);
+
+    public async Task LoadDictionariesAsync(CancellationToken cancellationToken)
     {
+        var list = await Task.Run(async () =>
+        {
+            var dictionaries = await _dictionaryService.GetAllDictionaryDtosAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+            await ApplyReferencedFlagsAsync(dictionaries);
+            foreach (var dictionaryDto in dictionaries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await _validator.ValidateDtoAsync(dictionaryDto);
+            }
+
+            return dictionaries;
+        }, cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
         foreach (var dictionaryDto in _allDictionaries)
             UnregisterDictionaryDtoPropertyChanged(dictionaryDto);
 
-        var list = await _dictionaryService.GetAllDictionaryDtosAsync();
-        await ApplyReferencedFlagsAsync(list);
         foreach (var dictionaryDto in list)
-        {
-            await _validator.ValidateDtoAsync(dictionaryDto);
             RegisterDictionaryDtoPropertyChanged(dictionaryDto);
-        }
 
         _allDictionaries.Clear();
         _allDictionaries.AddRange(list);
@@ -337,9 +378,12 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         HasChanges = false;
     }
 
-    public async Task LoadDictionaryNameOptions()
+    public Task LoadDictionaryNameOptionsAsync() => LoadDictionaryNameOptionsAsync(CancellationToken.None);
+
+    public async Task LoadDictionaryNameOptionsAsync(CancellationToken cancellationToken)
     {
-        var names = await _dictionaryService.GetAllDictionaryNamesAsync();
+        var names = await Task.Run(_dictionaryService.GetAllDictionaryNamesAsync, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         DictionaryNameOptions.Clear();
         DictionaryNameOptions.AddRange(names
             .Where(o => !string.IsNullOrWhiteSpace(o))

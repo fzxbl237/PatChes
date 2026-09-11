@@ -1,4 +1,4 @@
-﻿<UserControl
+<UserControl
     d:DesignHeight="450"
     d:DesignWidth="800"
     mc:Ignorable="d"
@@ -157,7 +157,7 @@
                                     Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CommentsViewModel)DataContext).AssignVariablesCommand}"
+                                    Command="{Binding #Root.((vm:CommentsViewModel)DataContext).AssignCommentVariablesCommand}"
                                     CommandParameter="{Binding}"
                                     Header="Link Variables"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=LinkOutlined}" />
