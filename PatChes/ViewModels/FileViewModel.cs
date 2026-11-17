@@ -11,6 +11,7 @@ using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.Enums;
@@ -41,6 +42,7 @@ public partial class FileViewModel : ViewModelBase
     private readonly IVariableService _variableService;
     private readonly ICodeListService _codeListService;
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IDialogHostService _dialogHostService;
     private readonly IDatasetService _datasetService;
@@ -55,6 +57,7 @@ public partial class FileViewModel : ViewModelBase
     private readonly Dictionary<string, List<CodeListTerm>> _codeListTermsCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Dictionary<string, CodeListTerm>> _codeListTermIndexCache = new(StringComparer.OrdinalIgnoreCase);
     private SdtmImportStandardSnapshot? _sdtmImportStandardSnapshot;
+    private bool _isPageActive;
 
     private sealed class SdtmImportStandardSnapshot
     {
@@ -70,9 +73,16 @@ public partial class FileViewModel : ViewModelBase
     private Project? _currentProject;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSdtmFileType))]
     private ProjectFileType _selectedFileType = ProjectFileType.Protocol;
 
+    public bool IsSdtmFileType => SelectedFileType == ProjectFileType.Sdtm;
+
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(LoadStandardSdtmDatasetsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ImportSdtmFileCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteProjectDataCommand))]
     private bool _isSdtmImporting;
 
     [ObservableProperty]
@@ -88,6 +98,19 @@ public partial class FileViewModel : ViewModelBase
 
     public AvaloniaList<ProjectFile> Files { get; } = [];
 
+    [ObservableProperty]
+    private IDataGridSource? _dataGridSource;
+
+    [ObservableProperty]
+    private DataGridQuery _query = DataGridQuery.Empty;
+
+    private static readonly DataGridLocalSourceDescriptor<ProjectFile> DataGridSourceDescriptor =
+        DataGridLocalSourceDescriptor.For<ProjectFile>(static file => DataGridRowKey.FromString(file.Id.ToString()))
+            .Field(ProjectFileGridFields.FileName, static file => file.FileName, StringComparer.Ordinal)
+            .Field(ProjectFileGridFields.FileType, static file => (int)file.FileType)
+            .Field(ProjectFileGridFields.Size, static file => file.Size)
+            .Field(ProjectFileGridFields.UploadedAt, static file => new DateTimeOffset(file.UploadedAt));
+
     public ProjectFileType[] FileTypes { get; } = Enum.GetValues<ProjectFileType>();
 
     public FileViewModel(
@@ -96,6 +119,7 @@ public partial class FileViewModel : ViewModelBase
         IVariableService variableService,
         ICodeListService  codeListService,
         IMessageService messageService,
+        INotificationService notificationService,
         ICurrentProjectService currentProjectService,
         IDialogHostService dialogHostService,
         IDatasetService datasetService,
@@ -108,6 +132,7 @@ public partial class FileViewModel : ViewModelBase
         _variableService = variableService;
         _codeListService = codeListService;
         _messageService = messageService;
+        _notificationService = notificationService;
         _currentProjectService = currentProjectService;
         _dialogHostService = dialogHostService;
         _datasetService = datasetService;
@@ -117,6 +142,37 @@ public partial class FileViewModel : ViewModelBase
         _files = _liteDatabase.GetCollection<ProjectFile>("project_files");
         _files.EnsureIndex(x => x.ProjectId);
         _files.EnsureIndex(x => x.FileType);
+        DataGridSource = DataGridLocalSource.Create(Files, DataGridSourceDescriptor);
+        _currentProjectService.Changed += OnCurrentProjectServiceChanged;
+    }
+
+    private void OnCurrentProjectServiceChanged()
+    {
+        if (!_isPageActive ||
+            _currentProjectService.CurrentProject?.Id == CurrentProject?.Id)
+        {
+            return;
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            RefreshForCurrentProject();
+            return;
+        }
+
+        Dispatcher.UIThread.Post(RefreshForCurrentProject);
+    }
+
+    private void RefreshForCurrentProject()
+    {
+        if (!_isPageActive ||
+            _currentProjectService.CurrentProject?.Id == CurrentProject?.Id)
+        {
+            return;
+        }
+
+        CurrentProject = _currentProjectService.CurrentProject;
+        LoadFiles();
     }
 
     [RelayCommand]
@@ -192,13 +248,23 @@ public partial class FileViewModel : ViewModelBase
         }
 
         LoadFiles();
-        _messageService.Success($"{storageFiles.Count} file(s) uploaded successfully");
+        _notificationService.Success($"{storageFiles.Count} file(s) uploaded successfully");
     }
 
-    [RelayCommand]
-    private void Delete(ProjectFile? file)
+    private bool CanModifySdtmData() => !IsSdtmImporting;
+
+    [RelayCommand(CanExecute = nameof(CanModifySdtmData))]
+    private async Task Delete(ProjectFile? file)
     {
-        if (file == null)
+        if (file == null || IsSdtmImporting)
+            return;
+
+        var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
+        {
+            { "Title", "Delete File" },
+            { "Message", $"Are you sure you want to delete {file.FileName}?" }
+        });
+        if (result.Result != DialogButtonResult.OK)
             return;
 
         _liteDatabase.FileStorage.Delete(file.StorageId.ToString());
@@ -212,7 +278,7 @@ public partial class FileViewModel : ViewModelBase
         _sdtmImportCancellationTokenSource?.Cancel();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanModifySdtmData))]
     private async Task LoadStandardSdtmDatasets()
     {
         if (CurrentProject == null || CurrentProject.Id == 0)
@@ -227,45 +293,107 @@ public partial class FileViewModel : ViewModelBase
             return;
         }
 
+        await ImportSdtmDatasetsAsync(CurrentProject.Id, Files.ToList());
+    }
+
+    [RelayCommand(CanExecute = nameof(CanModifySdtmData))]
+    private async Task ImportSdtmFile(ProjectFile? file)
+    {
+        if (CurrentProject == null || CurrentProject.Id == 0)
+        {
+            _messageService.Error("Please select a project first");
+            return;
+        }
+
+        if (file == null || file.FileType != ProjectFileType.Sdtm)
+            return;
+
+        if (file.ProjectId != CurrentProject.Id)
+        {
+            _messageService.Error("请选择当前项目的 SDTM XPT 文件。");
+            return;
+        }
+
+        await ImportSdtmDatasetsAsync(CurrentProject.Id, [file], requireNewDomain: true);
+    }
+
+    private async Task ImportSdtmDatasetsAsync(int projectId, List<ProjectFile> files, bool requireNewDomain = false)
+    {
+        if (IsSdtmImporting)
+            return;
+
+        if (files.Count == 0)
+        {
+            _messageService.Info("当前项目没有可导入的 SDTM XPT 文件。");
+            return;
+        }
+
         _sdtmImportCancellationTokenSource?.Dispose();
         _sdtmImportCancellationTokenSource = new CancellationTokenSource();
         var cancellationTokenSource = _sdtmImportCancellationTokenSource;
         var cancellationToken = cancellationTokenSource.Token;
         var transactionActive = false;
         IsSdtmImporting = true;
-        SdtmImportProgress = 0;
-        SdtmImportProgressText = "Preparing SDTM import";
         try
         {
+            if (requireNewDomain && await WarnIfSdtmDomainExistsAsync(
+                    projectId, Path.GetFileNameWithoutExtension(files[0].FileName).ToUpperInvariant()))
+                return;
+
+            cancellationToken.ThrowIfCancellationRequested();
+            SdtmImportProgress = 0;
+            SdtmImportProgressText = "Preparing SDTM import";
             ClearSdtmImportCaches();
             var (datasets, codeLists, parsedFiles) = await BuildSdtmImportAsync(
-                CurrentProject.Id,
-                Files.ToList(),
+                projectId,
+                files,
                 cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            if (datasets.Count == 0)
+            {
+                SdtmImportProgressText = "未读取到可导入的 SDTM 数据";
+                _messageService.Warning("无法读取所选 SDTM XPT 文件，未导入任何数据。");
+                return;
+            }
 
-            var (finalCodeLists, codeListDictionary) = await BuildFinalCodeListsAsync(codeLists, CurrentProject.Id);
+            var (finalCodeLists, codeListDictionary) = await BuildFinalCodeListsAsync(codeLists, projectId);
             cancellationToken.ThrowIfCancellationRequested();
             LinkCodeListsToVariables(datasets, finalCodeLists, codeListDictionary);
 
-            var acrfAnnotations = LoadAcrfFreeTextAnnotations(CurrentProject.Id);
+            var acrfAnnotations = LoadAcrfFreeTextAnnotations(projectId);
             ApplyVariablePages(datasets, acrfAnnotations);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureCurrentSdtmProject(projectId);
 
             await _sqlSugar.Ado.BeginTranAsync();
             transactionActive = true;
+            if (requireNewDomain && await WarnIfSdtmDomainExistsAsync(projectId, datasets[0].Name!))
+            {
+                await _sqlSugar.Ado.RollbackTranAsync();
+                transactionActive = false;
+                return;
+            }
+
+            if (requireNewDomain)
+                await ReuseExistingSdtmCodeListsAsync(datasets, projectId);
+
             await _datasetService.InsertDatasetsAsync(datasets);
             cancellationToken.ThrowIfCancellationRequested();
+            EnsureCurrentSdtmProject(projectId);
             await _methodService.InitializeTemplateMethodsAsync(
                 datasets.SelectMany(dataset => dataset.Variables ?? []).ToList());
             cancellationToken.ThrowIfCancellationRequested();
+            EnsureCurrentSdtmProject(projectId);
 
-            var valueLevels = await BuildSdtmValueLevelsAsync(parsedFiles, CurrentProject.Id, cancellationToken);
+            var valueLevels = await BuildSdtmValueLevelsAsync(parsedFiles, projectId, cancellationToken);
             ApplyValueLevelPages(valueLevels, acrfAnnotations);
             cancellationToken.ThrowIfCancellationRequested();
             if (valueLevels.Count > 0)
                 await _sqlSugar.Insertable(valueLevels).ExecuteCommandAsync();
 
             cancellationToken.ThrowIfCancellationRequested();
+            EnsureCurrentSdtmProject(projectId);
             await _sqlSugar.Ado.CommitTranAsync();
             transactionActive = false;
             await _lookupStore.RefreshAllAsync();
@@ -274,7 +402,7 @@ public partial class FileViewModel : ViewModelBase
                 new DefineDataChangedMessage(DefineDataChangeReason.DataRebuilt));
             SdtmImportProgress = 100;
             SdtmImportProgressText = "SDTM import completed";
-            _messageService.Success($"Loaded {datasets.Count} dataset(s) and {valueLevels.Count} value level(s) from SDTM XPT files");
+            _notificationService.Success($"Loaded {datasets.Count} dataset(s) and {valueLevels.Count} value level(s) from SDTM XPT files");
         }
         catch (OperationCanceledException)
         {
@@ -414,6 +542,62 @@ public partial class FileViewModel : ViewModelBase
             _codeListTermIndexCache[pair.Key] = pair.Value;
 
         return snapshot;
+    }
+
+    private void EnsureCurrentSdtmProject(int projectId)
+    {
+        if (CurrentProject?.Id != projectId || _currentProjectService.CurrentProject?.Id != projectId)
+            throw new OperationCanceledException("Current project changed during SDTM import.");
+    }
+
+    private async Task ReuseExistingSdtmCodeListsAsync(IEnumerable<Dataset> datasets, int projectId)
+    {
+        var variables = datasets.SelectMany(dataset => dataset.Variables ?? [])
+            .Where(variable => !string.IsNullOrWhiteSpace(variable.CodeListUniqueId))
+            .ToList();
+        var uniqueIds = variables
+            .Select(variable => variable.CodeListUniqueId!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (uniqueIds.Count == 0)
+            return;
+
+        var existingCodeLists = (await _sqlSugar.Queryable<CodeList>()
+                .Where(codeList => codeList.ProjectId == projectId &&
+                                   codeList.CdiscDataType == CdiscDataType.Sdtm &&
+                                   codeList.UniqueId != null)
+                .OrderByDescending(codeList => codeList.Id)
+                .ToListAsync())
+            .Where(codeList => uniqueIds.Contains(codeList.UniqueId!, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+        var existingByUniqueId = existingCodeLists
+            .Where(codeList => !string.IsNullOrWhiteSpace(codeList.UniqueId))
+            .GroupBy(codeList => codeList.UniqueId!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var variable in variables)
+        {
+            if (!existingByUniqueId.TryGetValue(variable.CodeListUniqueId!, out var existingCodeList))
+                continue;
+
+            variable.CodeListId = existingCodeList.Id;
+            variable.CodeListUniqueId = existingCodeList.UniqueId;
+            variable.CodeList = null;
+        }
+    }
+
+    private async Task<bool> WarnIfSdtmDomainExistsAsync(int projectId, string datasetName)
+    {
+        var exists = await _sqlSugar.Queryable<Dataset>()
+            .Where(dataset => dataset.ProjectId == projectId &&
+                              dataset.CdiscDataType == CdiscDataType.Sdtm &&
+                              dataset.Name != null)
+            .AnyAsync(dataset => dataset.Name == datasetName);
+        if (!exists)
+            return false;
+
+        _messageService.Warning($"SDTM 域 {datasetName} 已存在，未执行任何操作。");
+        return true;
     }
 
     private async Task<Dataset> BuildDatasetAsync(
@@ -1186,11 +1370,12 @@ public partial class FileViewModel : ViewModelBase
        await  _datasetService.DeleteDatasetsByProjectIdAsync(CurrentProject?.Id??0);
        WeakReferenceMessenger.Default.Send(
            new DefineDataChangedMessage(DefineDataChangeReason.DataRebuilt));
-       _messageService.Success($"Delete {CurrentProject?.ProjectCode} dataset(s) successfully");
+       _notificationService.Success($"Delete {CurrentProject?.ProjectCode} dataset(s) successfully");
     }
 
     public override Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
+        _isPageActive = true;
         CurrentProject = _currentProjectService.CurrentProject;
         LoadFiles();
         return Task.CompletedTask;
@@ -1201,7 +1386,11 @@ public partial class FileViewModel : ViewModelBase
         return Task.FromResult(true);
     }
 
-    public override Task OnNavigatedFromAsync(NavigationContext navigationContext) => Task.CompletedTask;
+    public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
+    {
+        _isPageActive = false;
+        return Task.CompletedTask;
+    }
 
     private void LoadFiles()
     {
@@ -1220,4 +1409,12 @@ public partial class FileViewModel : ViewModelBase
         }
         
     }
+}
+
+public static class ProjectFileGridFields
+{
+    public static DataGridFieldId FileName { get; } = new("fileName");
+    public static DataGridFieldId FileType { get; } = new("fileType");
+    public static DataGridFieldId Size { get; } = new("size");
+    public static DataGridFieldId UploadedAt { get; } = new("uploadedAt");
 }

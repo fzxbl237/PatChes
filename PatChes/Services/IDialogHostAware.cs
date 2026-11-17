@@ -7,8 +7,6 @@ namespace PatChes.Services;
 
 public interface IDialogHostAware : IDialogAware
 {
-    string? DialogHostName { get; set; }
-
     string IDialogAware.Title => string.Empty;
 
     event AsyncEventHandler<DialogCloseEventArgs>? IDialogAware.RequestCloseAsync

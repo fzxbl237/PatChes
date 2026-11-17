@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Reactive.Concurrency;
 using System.Reactive.Linq;
@@ -24,6 +25,7 @@ using CommunityToolkit.Mvvm.Input;
 using DynamicData;
 using DynamicData.Binding;
 using FluentValidation;
+using LiteDB;
 using MapsterMapper;
 using PatChes.Messages;
 using AsyncNavigation.Abstractions;
@@ -35,8 +37,10 @@ namespace PatChes.ViewModels.Defines;
 public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 {
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly IDatasetService _datasetService;
     private readonly IVariableService _variableService;
+    private readonly IValueLevelService _valueLevelService;
     private readonly ICommentService _commentService;
     private readonly IReferenceDeletionService _referenceDeletionService;
     private readonly IDialogHostService _dialogHostService;
@@ -45,6 +49,8 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     private readonly IMapper _mapper;
     private readonly IValidator<DatasetDto> _validator;
     private readonly ILookupStore _lookupStore;
+    private readonly ILiteDatabase _liteDatabase;
+    private readonly ISdtmXptImportService _sdtmXptImportService;
     public AvaloniaList<string> YesNoOptions { get; set; } = [.. ConstantOptions.YesNoOptions];
     public AvaloniaList<string> Classes { get; set; } = [];
     public AvaloniaList<string> Standards { get; set; } = [];
@@ -54,7 +60,6 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     [ObservableProperty] private DatasetDto? _scrollTarget;
     [ObservableProperty] private bool _isErrorOnly;
     [ObservableProperty] private bool _hasChanges;
-    [ObservableProperty] private bool _isInitialLoadCompleted;
     [ObservableProperty] private bool _showLoading = true;
 
     private readonly SourceCache<DatasetDto, int> _sourceCache = new(o => o.Id);
@@ -64,8 +69,10 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
     public DatasetsViewModel(
         IMessageService messageService,
+        INotificationService notificationService,
         IDatasetService datasetService,
         IVariableService variableService,
+        IValueLevelService valueLevelService,
         ICommentService commentService,
         IReferenceDeletionService referenceDeletionService,
         ICurrentProjectService currentProjectService,
@@ -73,11 +80,15 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         PatChes.Services.IDialogService dialogService,
         IMapper mapper,
         IValidator<DatasetDto> validator,
-        ILookupStore lookupStore)
+        ILookupStore lookupStore,
+        ILiteDatabase liteDatabase,
+        ISdtmXptImportService sdtmXptImportService)
     {
         _messageService = messageService;
+        _notificationService = notificationService;
         _datasetService = datasetService;
         _variableService = variableService;
+        _valueLevelService = valueLevelService;
         _commentService = commentService;
         _referenceDeletionService = referenceDeletionService;
         _currentProjectService = currentProjectService;
@@ -86,52 +97,25 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         _mapper = mapper;
         _validator = validator;
         _lookupStore = lookupStore;
+        _liteDatabase = liteDatabase;
+        _sdtmXptImportService = sdtmXptImportService;
         CommentOptionsLoader = CommentOptionsAsyncLoader.ForPlain(commentService);
 
+        var errorFilter = this.WhenValueChanged(viewModel => viewModel.IsErrorOnly)
+            .StartWith(IsErrorOnly)
+            .Select(isErrorOnly => (Func<DatasetDto, bool>)(dataset => !isErrorOnly || dataset.HasErrors));
         _sourceCache.Connect()
             .AutoRefresh(o => o.HasErrors)
-            .Filter(o => !IsErrorOnly || o.HasErrors)
+            .Filter(errorFilter)
             .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
             .SortAndBind(out _datasets, SortExpressionComparer<DatasetDto>.Ascending(o => o.Name ?? string.Empty))
             .DisposeMany()
             .Subscribe();
     }
 
-    public Task LoadInitialDataAsync() => LoadInitialDataAsync(CancellationToken.None);
-
-    public async Task LoadInitialDataAsync(CancellationToken cancellationToken)
-    {
-        if (IsInitialLoadCompleted)
-            return;
-
-        var defineDataChangeVersion = DefineDataChangeVersion;
-        ShowLoading = true;
-        try
-        {
-            await LoadDatasetsAsync(cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            IsInitialLoadCompleted = IsDefineDataVersionCurrent(defineDataChangeVersion);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch
-        {
-            ShowLoading = false;
-            throw;
-        }
-        finally
-        {
-            if (!cancellationToken.IsCancellationRequested && IsInitialLoadCompleted)
-                ShowLoading = false;
-        }
-    }
-
     protected override void OnDefineDataChanged(DefineDataChangedMessage message)
     {
         base.OnDefineDataChanged(message);
-        IsInitialLoadCompleted = false;
         if (!IsPageActive)
             return;
         ShowLoading = true;
@@ -139,13 +123,29 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
     private async Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
     {
-        if (IsInitialLoadCompleted)
-            return;
-
-        await ExecuteLoadingAsync(() => LoadInitialDataAsync(cancellationToken));
+        await ExecuteLoadingAsync(async () =>
+        {
+            ShowLoading = true;
+            try
+            {
+                await LoadDatasetsAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                ShowLoading = false;
+                throw;
+            }
+            finally
+            {
+                if (!cancellationToken.IsCancellationRequested)
+                    ShowLoading = false;
+            }
+        });
     }
-
-    partial void OnIsErrorOnlyChanged(bool value) => _sourceCache.Refresh();
 
     private void DatasetDtoOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -280,6 +280,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         });
         MarkDuplicates();
         HasChanges = false;
+        var cacheCount = _sourceCache.Count;
     }
 
     [RelayCommand]
@@ -292,7 +293,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         
         if (await _datasetService.GetDatasetByName(suppName) != null)
         {
-            _messageService.Error($"Dataset {suppName} already exists.");
+            _notificationService.Error($"Dataset {suppName} already exists.");
             return;
         }
 
@@ -327,7 +328,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         await _datasetService.InsertDatasetsWithVariablesAsync([suppDataset]);
         await LoadDatasetsAsync();
         ScrollTarget = Datasets.FirstOrDefault(item => string.Equals(item.Name, suppName, StringComparison.OrdinalIgnoreCase));
-        _messageService.Success($"Dataset {suppName} generated successfully.");
+        _notificationService.Success($"Dataset {suppName} generated successfully.");
     }
 
     [RelayCommand]
@@ -376,7 +377,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         _sourceCache.Remove(selectedDatasets);
         MarkDuplicates();
         HasChanges = true;
-        _messageService.Success($"{selectedDatasets.Count} dataset(s) deleted successfully.");
+        _notificationService.Success($"{selectedDatasets.Count} dataset(s) deleted successfully.");
     }
 
     [RelayCommand]
@@ -471,7 +472,29 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
             dataset.CommentId,
             dataset.CommentUniqueId,
             variableIds);
-        _messageService.Success($"Assigned comment to {assignedCount} variable(s).");
+        _notificationService.Success($"Assigned comment to {assignedCount} variable(s).");
+    }
+
+    [RelayCommand]
+    private async Task AssignCommentValueLevelsAsync(DatasetDto dataset)
+    {
+        if (dataset.Comment == null || dataset.CommentId == 0 || string.IsNullOrWhiteSpace(dataset.CommentUniqueId))
+            return;
+
+        var result = await _dialogHostService.ShowDialogAsync("AssignCommentValueLevelsDialog", new DialogParameters
+        {
+            { "CommentId", dataset.CommentId },
+            { "CommentUniqueId", dataset.CommentUniqueId }
+        });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<int>>("ValueLevelIds", out var valueLevelIds))
+            return;
+
+        var assignedCount = await _valueLevelService.AssignCommentToValueLevelsAsync(
+            dataset.CommentId,
+            dataset.CommentUniqueId,
+            valueLevelIds);
+        _notificationService.Success($"Assigned comment to {assignedCount} value level(s).");
     }
 
     [RelayCommand]
@@ -491,6 +514,94 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         }
         _sourceCache.Edit(cache => cache.AddOrUpdate(affectedDatasets));
         _messageService.Success("Comment deleted successfully.");
+    }
+
+    [RelayCommand]
+    private async Task UpdateHasNoDataAsync()
+    {
+        var projectId = _currentProjectService.CurrentProject?.Id ?? 0;
+        if (projectId == 0)
+        {
+            _notificationService.Warning("Please select a project first.");
+            return;
+        }
+
+        var projectFiles = _liteDatabase.GetCollection<ProjectFile>("project_files")
+            .Query()
+            .Where(file => file.ProjectId == projectId && file.FileType == ProjectFileType.Sdtm)
+            .ToList()
+            .GroupBy(file => Path.GetFileNameWithoutExtension(file.FileName), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(file => file.UploadedAt).First(),
+                StringComparer.OrdinalIgnoreCase);
+        var skippedDatasets = new List<string>();
+        var updatedCount = 0;
+
+        foreach (var dataset in _sourceCache.Items.ToList())
+        {
+            if (_currentProjectService.CurrentProject?.Id != projectId)
+                return;
+
+            if (string.IsNullOrWhiteSpace(dataset.Name) ||
+                !projectFiles.TryGetValue(dataset.Name, out var projectFile))
+            {
+                skippedDatasets.Add(dataset.Name ?? "<Unnamed>");
+                continue;
+            }
+
+            SdtmXptImportResult? xptResult;
+            try
+            {
+                xptResult = await _sdtmXptImportService.ImportAsync(
+                    projectFile,
+                    new SdtmXptImportOptions());
+            }
+            catch (Exception)
+            {
+                skippedDatasets.Add(dataset.Name);
+                continue;
+            }
+
+            if (_currentProjectService.CurrentProject?.Id != projectId)
+                return;
+
+            var currentDataset = _sourceCache.Lookup(dataset.Id);
+            if (!currentDataset.HasValue || !ReferenceEquals(currentDataset.Value, dataset))
+                return;
+
+            if (xptResult == null)
+            {
+                skippedDatasets.Add(dataset.Name);
+                continue;
+            }
+
+            var xptHasNoData = xptResult.RecordCount == 0 ? "Yes" : "No";
+            if (string.Equals(dataset.HasNoData, xptHasNoData, StringComparison.Ordinal))
+                continue;
+
+            dataset.HasNoData = xptHasNoData;
+            dataset.HasChanged = true;
+            _sourceCache.AddOrUpdate(dataset);
+            HasChanges = true;
+            updatedCount++;
+        }
+
+        if (skippedDatasets.Count > 0)
+        {
+            _notificationService.Warning(
+                $"Skipped datasets with missing or unreadable SDTM XPT files: {string.Join(", ", skippedDatasets)}.");
+        }
+
+        if (updatedCount > 0)
+        {
+            _notificationService.Success(
+                $"Updated Has No Data for {updatedCount} dataset(s). Save the datasets to persist the changes.");
+        }
+        else if (skippedDatasets.Count == 0)
+        {
+            _notificationService.Info("Has No Data is already up to date for all datasets.");
+        }
     }
 
     [RelayCommand]
@@ -540,13 +651,11 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         await LoadDatasetsAsync();
         var importedNames = datasets.Select(dataset => dataset.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         ScrollTarget = Datasets.LastOrDefault(dataset => importedNames.Contains(dataset.Name));
-        _messageService.Success($"{datasets.Count} dataset(s) imported successfully.");
+        _notificationService.Success($"{datasets.Count} dataset(s) imported successfully.");
     }
 
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         await base.OnNavigatedFromAsync(navigationContext);
 
         foreach (var datasetDto in Datasets)
@@ -557,10 +666,9 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     {
         await base.OnNavigatedToAsync(navigationContext);
         _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
+        _activeProjectRefresh = null;
 
-        if (!IsInitialLoadCompleted)
-            ScheduleLoading(async () => await LoadInitialDataAsync());
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
 
         if (_currentProjectService.CdiscDataType == CdiscDataType.Sdtm)
         {
@@ -576,12 +684,6 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
                 Standards.AddRange([.. ConstantOptions.SdtmStandards]);
             }
         }
-        if (IsInitialLoadCompleted)
-        {
-            foreach (var datasetDto in Datasets)
-                RegisterDatasetDtoPropertyChanged(datasetDto);
-        }
-
         // return Task.CompletedTask;
     }
 

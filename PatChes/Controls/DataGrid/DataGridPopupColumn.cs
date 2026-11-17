@@ -50,6 +50,7 @@ public class DataGridPopupColumn : DataGridBoundColumn
             Margin = new Thickness(4, 0),
             FontSize = FontSize,
             Foreground = DataGridColumn.DefaultCellTextForeground,
+            TextTrimming = TextTrimming.WordEllipsis,
         };
         if (Binding != null && dataItem != null)
         {

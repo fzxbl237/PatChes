@@ -10,15 +10,14 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="15" Width="460">
-        <atom:TextBlock FontSize="18" FontWeight="Bold" Text="{Binding Title}" TextWrapping="Wrap" />
-        <atom:TextBlock Grid.Row="1" Text="当前引用位置：" />
-        <Border Background="#207f8fa6" CornerRadius="3" Grid.Row="2" MaxHeight="360" Padding="10">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="15" Width="460">
+        <atom:TextBlock Grid.Row="0" Text="Referenced by:" />
+        <Border Background="#207f8fa6" CornerRadius="3" Grid.Row="1" MaxHeight="360" Padding="10">
             <Grid>
                 <atom:TextBlock
                     HorizontalAlignment="Center"
                     IsVisible="{Binding !HasReferences}"
-                    Text="当前没有引用"
+                    Text="No references"
                     VerticalAlignment="Center" />
                 <ScrollViewer IsVisible="{Binding HasReferences}" VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{Binding ReferenceGroups}">
@@ -34,9 +33,9 @@
                 </ScrollViewer>
             </Grid>
         </Border>
-        <atom:TextBlock FontSize="16" FontWeight="Bold" Grid.Row="3" Text="该操作不可撤销" />
-        <StackPanel Grid.Row="4" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="15">
-            <atom:Button ButtonType="Default" Command="{Binding CancelCommand}" Content="取消" />
+        <atom:TextBlock FontSize="16" FontWeight="Bold" Grid.Row="2" Text="This action cannot be undone." />
+        <StackPanel Grid.Row="3" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="15">
+            <atom:Button ButtonType="Default" Command="{Binding CancelCommand}" Content="Cancel" />
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding PreserveReferencesCommand}"

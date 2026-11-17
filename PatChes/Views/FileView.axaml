@@ -10,6 +10,7 @@
     xmlns:converters="using:PatChes.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:model="using:PatChes.Models"
     xmlns:vm="using:PatChes.ViewModels"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid RowDefinitions="50,*">
@@ -36,9 +37,6 @@
                     Content="读取SDTM"
                     Icon="{antd-icons:AntDesignIconProvider Kind=DatabaseOutlined}"
                     IsLoading="{Binding LoadStandardSdtmDatasetsCommand.IsRunning}" />
-                <atom:TextBlock
-                    Text="{Binding SdtmImportProgressText}"
-                    VerticalAlignment="Center" />
                 <atom:Button
                     ButtonType="Default"
                     Command="{Binding CancelSdtmImportCommand}"
@@ -60,7 +58,8 @@
             HeadersVisibility="Column"
             HorizontalScrollBarVisibility="Visible"
             IsReadOnly="True"
-            ItemsSource="{Binding Files}">
+            ItemsSource="{Binding DataGridSource, Mode=OneWay}"
+            Query="{Binding Query, Mode=OneWay}">
             <atom:DataGrid.Styles>
                 <Style Selector="atom|TextBlock">
                     <Setter Property="TextWrapping" Value="Wrap" />
@@ -69,11 +68,16 @@
             <atom:DataGrid.Columns>
                 <atom:DataGridTextColumn
                     Binding="{Binding FileName}"
+                    FieldId="{x:Static vm:ProjectFileGridFields.FileName}"
                     Header="File Name"
-                    Width="260" />
-                <atom:DataGridTemplateColumn Header="Type" Width="140">
+                    Width="260"
+                    x:DataType="model:ProjectFile" />
+                <atom:DataGridTemplateColumn
+                    FieldId="{x:Static vm:ProjectFileGridFields.FileType}"
+                    Header="Type"
+                    Width="140">
                     <atom:DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
+                        <DataTemplate x:DataType="model:ProjectFile">
                             <atom:Tag
                                 Padding="10,4"
                                 TagColor="{Binding FileType, Converter={x:Static converters:FileTypeColorConverter.Instance}}"
@@ -87,30 +91,42 @@
                 <!--  Width="180" />  -->
                 <atom:DataGridTextColumn
                     Binding="{Binding Size}"
+                    FieldId="{x:Static vm:ProjectFileGridFields.Size}"
                     Header="Size"
-                    Width="120" />
+                    Width="120"
+                    x:DataType="model:ProjectFile" />
                 <atom:DataGridTextColumn
                     Binding="{Binding UploadedAt}"
+                    FieldId="{x:Static vm:ProjectFileGridFields.UploadedAt}"
                     Header="Uploaded At"
-                    Width="180" />
-                <atom:DataGridTemplateColumn Header="Options" Width="120">
+                    Width="180"
+                    x:DataType="model:ProjectFile" />
+                <atom:DataGridTemplateColumn
+                    CanUserSort="False"
+                    Header="Options"
+                    Width="200">
                     <atom:DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
+                        <DataTemplate x:DataType="model:ProjectFile">
                             <StackPanel
                                 HorizontalAlignment="Left"
                                 Orientation="Horizontal"
                                 Spacing="15">
-                                <atom:PopupConfirm Title="Sure to delete?">
-                                    <Interaction.Behaviors>
-                                        <EventTriggerBehavior EventName="Confirmed">
-                                            <InvokeCommandAction Command="{Binding $parent[atom:DataGrid].((vm:FileViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}" />
-                                        </EventTriggerBehavior>
-                                    </Interaction.Behaviors>
-                                    <atom:Button
-                                        ButtonType="Link"
-                                        Content="Delete"
-                                        Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                                </atom:PopupConfirm>
+                                <atom:Button
+                                    ButtonType="Link"
+                                    Command="{Binding $parent[atom:DataGrid].((vm:FileViewModel)DataContext).ImportSdtmFileCommand}"
+                                    CommandParameter="{Binding}"
+                                    Content="Import"
+                                    Icon="{antd-icons:AntDesignIconProvider Kind=ImportOutlined}"
+                                    IsVisible="{Binding $parent[atom:DataGrid].((vm:FileViewModel)DataContext).IsSdtmFileType}"
+                                    SizeType="Small" />
+                                <atom:Button
+                                    ButtonType="Link"
+                                    Command="{Binding $parent[atom:DataGrid].((vm:FileViewModel)DataContext).DeleteCommand}"
+                                    CommandParameter="{Binding}"
+                                    Content="Delete"
+                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}"
+                                    IsEnabled="{Binding !$parent[atom:DataGrid].((vm:FileViewModel)DataContext).IsSdtmImporting}"
+                                    SizeType="Small" />
                             </StackPanel>
                         </DataTemplate>
                     </atom:DataGridTemplateColumn.CellTemplate>

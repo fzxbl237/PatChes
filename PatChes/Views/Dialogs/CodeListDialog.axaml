@@ -51,19 +51,10 @@
         </Style>
     </UserControl.Styles>
     <Grid
-        Margin="50"
         MinWidth="800"
-        RowDefinitions="Auto,*,Auto"
+        RowDefinitions="*,Auto"
         Width="800">
-        <Grid Grid.Row="0" Margin="0,0,0,18">
-            <atom:TextBlock
-                FontSize="28"
-                FontWeight="Bold"
-                Foreground="#14213D"
-                HorizontalAlignment="Left"
-                Text="{Binding DialogTitle}" />
-        </Grid>
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="18">
                 <Grid
                     ColumnDefinitions="4,Auto,*"
@@ -180,7 +171,7 @@
                     <atom:LineEdit
                         Grid.Column="1"
                         Grid.Row="0"
-                        PlaceholderText="请输入ID"
+                        PlaceholderText="Enter ID"
                         Text="{Binding CodeListDto.UniqueId, Mode=TwoWay}" />
                     <atom:TextBlock
                         Classes="field-label"
@@ -190,7 +181,7 @@
                     <atom:LineEdit
                         Grid.Column="3"
                         Grid.Row="0"
-                        PlaceholderText="请输入Name"
+                        PlaceholderText="Enter Name"
                         Text="{Binding CodeListDto.Name, Mode=TwoWay}" />
                     <atom:TextBlock
                         Classes="field-label"
@@ -201,8 +192,20 @@
                         Grid.Column="1"
                         Grid.Row="1"
                         IsEnabled="False"
-                        PlaceholderText="请输入NCI Code"
+                        PlaceholderText="Enter NCI Code"
                         Text="{Binding CodeListDto.Code, Mode=TwoWay}" />
+                    <atom:TextBlock
+                        Classes="field-label"
+                        Grid.Column="2"
+                        Grid.Row="1"
+                        Text="Terminology" />
+                    <atom:ComboBox
+                        Grid.Column="3"
+                        Grid.Row="1"
+                        HorizontalAlignment="Left"
+                        ItemsSource="{Binding Terminologies}"
+                        SelectedItem="{Binding CodeListDto.Terminology, Mode=TwoWay}"
+                        Width="200" />
                     <atom:TextBlock
                         Classes="field-label"
                         Grid.Column="0"
@@ -257,7 +260,7 @@
         </ScrollViewer>
         <Border
             BorderBrush="#E6EAF0"
-            Grid.Row="2"
+            Grid.Row="1"
             Padding="0,18,0,0">
             <StackPanel
                 HorizontalAlignment="Right"
@@ -266,11 +269,11 @@
                 <atom:Button
                     ButtonType="Default"
                     Command="{Binding CancelCommand}"
-                    Content="取消" />
+                    Content="Cancel" />
                 <atom:Button
                     ButtonType="Primary"
                     Command="{Binding SaveCommand}"
-                    Content="确认" />
+                    Content="OK" />
             </StackPanel>
         </Border>
     </Grid>

@@ -309,10 +309,12 @@ public class DatasetService(
         }
     }
 
-    public async Task<bool> DeleteDatasetsByProjectIdAsync(int projectId)
+    public async Task<bool> DeleteDatasetsByProjectIdAsync(int projectId, ISqlSugarClient? projectDb = null)
     {
-        var projectDb = sqlSugar.GetConnectionScope("project");
-        await projectDb.Ado.BeginTranAsync();
+        var ownsTransaction = projectDb == null;
+        projectDb ??= sqlSugar.GetConnectionScope("project");
+        if (ownsTransaction)
+            await projectDb.Ado.BeginTranAsync();
         try
         {
             var valueLevelIds = await projectDb.Queryable<ValueLevel>()
@@ -358,13 +360,19 @@ public class DatasetService(
                 .Where(o => o.ProjectId == projectId)
                 .ExecuteCommandAsync();
 
-            await projectDb.Ado.CommitTranAsync();
-            await lookupStore.RefreshAllAsync();
+            if (ownsTransaction)
+            {
+                await projectDb.Ado.CommitTranAsync();
+                await lookupStore.RefreshAllAsync();
+            }
+
             return true;
         }
         catch
         {
-            await projectDb.Ado.RollbackTranAsync();
+            if (ownsTransaction)
+                await projectDb.Ado.RollbackTranAsync();
+
             throw;
         }
     }

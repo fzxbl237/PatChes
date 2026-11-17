@@ -9,22 +9,21 @@ using PatChes.Services.Interface;
 using PatChes.Validations.Form;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using FluentValidation;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class DocumentViewModel : ObservableObject, IDialogHostAware
+public partial class DocumentViewModel : DialogViewModelBase
 {
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly FormDocumentValidator _formDocumentValidator;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IValidator<DocumentDto> _validator;
 
-    public string? DialogHostName { get; set; }
-
+    
     [ObservableProperty]
     private string? _title;
 
@@ -36,17 +35,19 @@ public partial class DocumentViewModel : ObservableObject, IDialogHostAware
 
     public DocumentViewModel(
         IMessageService messageService,
+        INotificationService notificationService,
         FormDocumentValidator formDocumentValidator,
         ICurrentProjectService currentProjectService,
         IValidator<DocumentDto> validator)
     {
         _messageService = messageService;
+        _notificationService = notificationService;
         _formDocumentValidator = formDocumentValidator;
         _currentProjectService = currentProjectService;
         _validator = validator;
     }
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
         if (parameters.ContainsKey("Title"))
@@ -69,11 +70,11 @@ public partial class DocumentViewModel : ObservableObject, IDialogHostAware
         var validationResult = await _validator.ValidateAsync(Document);
         if (!validationResult.IsValid)
         {
-            _messageService.Error(validationResult.Errors.First().ErrorMessage);
+            _notificationService.Error(validationResult.Errors.First().ErrorMessage);
             return;
         }
 
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult
+        Close(new DialogHostResult
         {
             Result = DialogButtonResult.Yes,
             Parameters = new DialogParameters { { "Model", Document } }
@@ -83,6 +84,6 @@ public partial class DocumentViewModel : ObservableObject, IDialogHostAware
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

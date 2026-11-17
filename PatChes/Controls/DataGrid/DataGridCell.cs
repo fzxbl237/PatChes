@@ -1,4 +1,4 @@
-﻿﻿
+﻿
 using System;
 using System.Linq;
 using Avalonia;
@@ -417,11 +417,11 @@ public class DataGridCell : Control
     {
         var bgColor = ValidationSeverity switch
         {
-            DataGridValidationSeverity.InValid => Color.Parse("#fab6b6"),
-            DataGridValidationSeverity.Error => Color.Parse("#fab6b6"),
-            DataGridValidationSeverity.Warning => Color.Parse("#f3d19e"),
-            DataGridValidationSeverity.Info => Color.Parse("#EEF6FF"),
-            _ => Color.Parse("#f3d19e"),
+            DataGridValidationSeverity.InValid => Color.Parse("#FDEDED"),
+            DataGridValidationSeverity.Error => Color.Parse("#FDEDED"),
+            DataGridValidationSeverity.Warning => Color.Parse("#FBF4E6"),
+            DataGridValidationSeverity.Info => Color.Parse("#F5F9FF"),
+            _ => Color.Parse("#FBF4E6"),
         };
         var borderColor = ValidationSeverity switch
         {
@@ -486,12 +486,16 @@ public class DataGridCell : Control
         bool isRowSelected = OwningRow?.IsSelected == true;
         if (IsEditing)
         {
-            _border.Background = new SolidColorBrush(Colors.White);
+            // 编辑控件的边框只压在单元格外框上，圆角（4px）处的四个角会露出底色，所以要用和
+            // 当前状态一致的底色，四个角才能和相邻单元格连成一片。
+            _border.Background = OwningRow?.OwningGrid?.GetRowSurfaceBrush(isRowSelected, OwningRow?.IsPointerOver == true)
+                ?? new SolidColorBrush(Colors.White);
             _border.BorderBrush = Brushes.Transparent;
             _border.BorderThickness = new Thickness(0);
         }
         else if (IsSelected)
         {
+            // Keep validation colors visible while retaining the blue selection border.
             _border.Background = ValidationSeverity switch
             {
                 DataGridValidationSeverity.InValid or DataGridValidationSeverity.Error =>
@@ -500,7 +504,8 @@ public class DataGridCell : Control
                     new SolidColorBrush(Color.Parse("#f3d19e")),
                 DataGridValidationSeverity.Info =>
                     new SolidColorBrush(Color.Parse("#EEF6FF")),
-                _ => new SolidColorBrush(Color.Parse("#D6EBFF")),
+                _ => OwningRow?.OwningGrid?.GetRowSurfaceBrush(isRowSelected, OwningRow?.IsPointerOver == true)
+                     ?? Brushes.Transparent,
             };
             _border.BorderBrush = new SolidColorBrush(Color.Parse("#0078D4"));
             _border.BorderThickness = OwningRow?.OwningGrid?.GetCellSelectionBorderThickness(this)
@@ -516,7 +521,8 @@ public class DataGridCell : Control
                     new SolidColorBrush(Color.Parse("#f3d19e")),
                 DataGridValidationSeverity.Info =>
                     new SolidColorBrush(Color.Parse("#EEF6FF")),
-                _ => new SolidColorBrush(Color.Parse("#D6EBFF")),
+                _ => OwningRow?.OwningGrid?.GetRowSurfaceBrush(true, false)
+                     ?? new SolidColorBrush(Color.Parse("#D6EBFF")),
             };
             _border.BorderBrush = new SolidColorBrush(Color.Parse("#E8E8E8"));
             _border.BorderThickness = new Thickness(0, 0, right, bottom);

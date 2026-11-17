@@ -16,7 +16,6 @@
     xmlns:atom="https://atomui.net"
     xmlns:controls="using:PatChes.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:dialogHost="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -26,16 +25,7 @@
     <!--         <atom:Button ButtonType="Primary" Content="aaa" /> -->
     <!--     </StackPanel> -->
     <!-- </controls:Window.RightAddOn> -->
-    <atom:Window.Styles>
-        <dialogHost:DialogHostStyles />
-    </atom:Window.Styles>
-    <dialogHost:DialogHost
-        BlurBackground="True"
-        BlurBackgroundRadius="2"
-        Identifier="Root"
-        Padding="0,-50,0,0"
-        dialogHost:DialogHostStyle.CornerRadius="7">
-        <DockPanel LastChildFill="True" Margin="0">
+    <DockPanel LastChildFill="True" Margin="0">
 
 
 
@@ -122,54 +112,43 @@
                 BorderThickness="0,0,0,0.5"
                 DockPanel.Dock="Top"
                 Padding="0,0,0,10">
-                <DockPanel
-                    Background="Transparent"
-                    HorizontalAlignment="Stretch"
-                    Name="TitleBarHost"
-                    PointerCaptureLost="TitleBarOnPointerCaptureLost"
-                    PointerMoved="TitleBarOnPointerMoved"
-                    PointerPressed="TitleBarOnPointerPressed"
-                    PointerReleased="TitleBarOnPointerReleased">
 
-                    <atom:WindowTitleBar DockPanel.Dock="Right" />
-                    <StackPanel
-                        DockPanel.Dock="Left"
-                        Margin="12,8,0,0"
-                        Orientation="Horizontal"
-                        Spacing="8">
+                <atom:WindowTitleBar DockPanel.Dock="Right" HorizontalAlignment="Stretch">
+                    <atom:WindowTitleBar.RightAddOn>
+                        <StackPanel
+                            Margin="0,5,8,0"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                            <atom:TextBlock
+                                FontWeight="Normal"
+                                HorizontalAlignment="Right"
+                                Text="Project: "
+                                VerticalAlignment="Center" />
+                            <atom:ComboBox
+                                DisplayMemberBinding="{Binding ProjectCode}"
+                                ItemsSource="{Binding Projects}"
+                                MinWidth="220"
+                                SelectedItem="{Binding CurrentProject}"
+                                VerticalAlignment="Center" />
+                        </StackPanel>
+                    </atom:WindowTitleBar.RightAddOn>
+                    <atom:WindowTitleBar.LeftAddOn>
                         <atom:Button
                             ButtonType="Text"
                             Command="{Binding ToggleNavigationCommand}"
                             Icon="{antd-icons:AntDesignIconProvider Kind=MenuOutlined}"
+                            Margin="0,5,0,0"
                             SizeType="Middle"
                             atom:ToolTip.Tip="展开或折叠导航栏" />
-                    </StackPanel>
-                    <StackPanel
-                        DockPanel.Dock="Right"
-                        HorizontalAlignment="Right"
-                        Margin="0,8,12,0"
-                        Orientation="Horizontal"
-                        Spacing="8">
-                        <atom:TextBlock
-                            HorizontalAlignment="Right"
-                            Text="Project: "
-                            VerticalAlignment="Center" />
-                        <atom:ComboBox
-                            DisplayMemberBinding="{Binding ProjectCode}"
-                            ItemsSource="{Binding Projects}"
-                            MinWidth="220"
-                            SelectedItem="{Binding CurrentProject}"
-                            VerticalAlignment="Center" />
-                    </StackPanel>
-                </DockPanel>
+                    </atom:WindowTitleBar.LeftAddOn>
+                </atom:WindowTitleBar>
             </Border>
 
             <ContentControl
-                Background="Transparent"
+                Background="#f5f5f5"
                 DockPanel.Dock="Right"
                 Padding="12,20,12,12"
                 an:RegionManager.RegionName="ContentRegion" />
-        </DockPanel>
-
-    </dialogHost:DialogHost>
+    </DockPanel>
 </atom:Window>

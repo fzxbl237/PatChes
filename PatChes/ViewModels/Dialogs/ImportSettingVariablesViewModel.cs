@@ -9,25 +9,24 @@ using PatChes.Services;
 using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class ImportSettingVariablesViewModel(IVariableService variableService) : ObservableObject, IDialogHostAware
+public partial class ImportSettingVariablesViewModel(IVariableService variableService) : DialogViewModelBase
 {
-    public string? DialogHostName { get; set; } = "Root";
-
+    
     [ObservableProperty]
     private List<IListItemData> _variables = [];
 
     [ObservableProperty]
     private ObservableCollection<EntityKey> _targetKeys = [];
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
+        EnsureTitle(parameters, "从设置导入 Variable");
         var templates = await variableService.GetAvailableSettingVariableTemplatesAsync();
         Variables = templates
             .Select(template => (IListItemData)new ListItemData
@@ -42,7 +41,7 @@ public partial class ImportSettingVariablesViewModel(IVariableService variableSe
     [RelayCommand]
     private void Save()
     {
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult
+        Close(new DialogHostResult
         {
             Result = DialogButtonResult.Yes,
             Parameters = new DialogParameters
@@ -61,6 +60,6 @@ public partial class ImportSettingVariablesViewModel(IVariableService variableSe
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

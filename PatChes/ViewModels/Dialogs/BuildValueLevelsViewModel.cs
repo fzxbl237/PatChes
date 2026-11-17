@@ -6,7 +6,6 @@ using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using PatChes.Models.Dto;
 using PatChes.Models.SelectOption;
 using PatChes.Services;
@@ -16,10 +15,9 @@ using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class BuildValueLevelsViewModel(IVariableService variableService) : ObservableObject, IDialogHostAware
+public partial class BuildValueLevelsViewModel(IVariableService variableService) : DialogViewModelBase
 {
-    public string? DialogHostName { get; set; } = "Root";
-
+    
     public AvaloniaList<VariableOption> Variables { get; } = [];
     public AvaloniaList<VariableOption> WhereClauseVariables { get; } = [];
 
@@ -29,8 +27,10 @@ public partial class BuildValueLevelsViewModel(IVariableService variableService)
     [ObservableProperty]
     private VariableOption? _selectedWhereClauseVariable;
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
+        parameters ??= new DialogParameters();
+        EnsureTitle(parameters, "Build Value Levels");
         var variables = await variableService.GetAllVariableDtosAsync();
         var options = variables
             .Where(variable => !string.IsNullOrWhiteSpace(variable.DatasetName)
@@ -63,7 +63,7 @@ public partial class BuildValueLevelsViewModel(IVariableService variableService)
         if (variable == null || whereClauseVariable == null)
             return;
 
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult
+        Close(new DialogHostResult
         {
             Result = DialogButtonResult.Yes,
             Parameters = new DialogParameters
@@ -77,7 +77,7 @@ public partial class BuildValueLevelsViewModel(IVariableService variableService)
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult
+        Close(new DialogHostResult
         {
             Result = DialogButtonResult.Cancel
         });

@@ -28,6 +28,7 @@ namespace PatChes.ViewModels.Defines;
 public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
 {
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly IDocumentService _documentService;
     private readonly IIssueService _issueService;
     private readonly IDialogHostService _dialogHostService;
@@ -54,6 +55,7 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
 
     public DocumentsViewModel(
         IMessageService messageService,
+        INotificationService notificationService,
         IDocumentService documentService,
         IIssueService issueService,
         IDialogHostService dialogHostService,
@@ -63,6 +65,7 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
         IReferenceDeletionService referenceDeletionService)
     {
         _messageService = messageService;
+        _notificationService = notificationService;
         _documentService = documentService;
         _issueService = issueService;
         _dialogHostService = dialogHostService;
@@ -198,7 +201,7 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
         }
 
         await LoadDocumentsAsync();
-        _messageService.Success($"{importedCount} document(s) imported from settings successfully.");
+        _notificationService.Success($"{importedCount} document(s) imported from settings successfully.");
     }
 
     [RelayCommand]
@@ -301,7 +304,7 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
 
         MarkDuplicates();
         RefreshDocuments();
-        _messageService.Success($"{selectedDocuments.Count} document(s) deleted successfully.");
+        _notificationService.Success($"{selectedDocuments.Count} document(s) deleted successfully.");
     }
 
     [RelayCommand]
@@ -336,17 +339,6 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
         _activeProjectRefresh?.Dispose();
         _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
 
-        if (!ProjectDataLoadCompleted)
-        {
-            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
-            return;
-        }
-
-        foreach (var documentDto in _allDocuments)
-        {
-            UnregisterDocumentDtoPropertyChanged(documentDto);
-            RegisterDocumentDtoPropertyChanged(documentDto);
-        }
     }
 
     private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
@@ -364,8 +356,6 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         foreach (var documentDto in _allDocuments)
             UnregisterDocumentDtoPropertyChanged(documentDto);
 

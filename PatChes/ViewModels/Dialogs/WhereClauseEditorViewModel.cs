@@ -24,18 +24,16 @@ using PatChes.Services.Interface;
 using PatChes.ViewModels.Defines;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class WhereClauseEditorViewModel : ObservableObject, IDialogHostAware, IDataGridDynamicEditorProvider
+public partial class WhereClauseEditorViewModel : DialogViewModelBase, IDataGridDynamicEditorProvider
 {
     private readonly IVariableService _variableService;
     private readonly ITermService _termService;
-    public string DialogHostName { get; set; } = "Root";
-
+    
     private FrozenDictionary<string, Variable>? _frozenVariableDictionary;
     private bool _isReindexing;
 
@@ -65,7 +63,7 @@ public partial class WhereClauseEditorViewModel : ObservableObject, IDialogHostA
 
     public AvaloniaList<string> Comparators { get; } = ["EQ", "NE", "LT", "LE", "GT", "GE", "IN", "NOTIN"];
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
         WhereClauses.Clear();
@@ -344,7 +342,7 @@ public partial class WhereClauseEditorViewModel : ObservableObject, IDialogHostA
     [RelayCommand]
     private void Confirm()
     {
-        DialogHost.Close(DialogHostName, new DialogHostResult
+        Close(new DialogHostResult
         {
             Result = DialogButtonResult.Yes,
             Parameters = new DialogParameters
@@ -358,7 +356,7 @@ public partial class WhereClauseEditorViewModel : ObservableObject, IDialogHostA
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName, new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }
 

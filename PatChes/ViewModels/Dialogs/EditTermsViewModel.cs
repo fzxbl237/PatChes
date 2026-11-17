@@ -21,7 +21,6 @@ using PatChes.Services;
 using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using FluentValidation;
 using LiteDB;
 using MapsterMapper;
@@ -31,13 +30,14 @@ using SqlSugar;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
+public partial class EditTermsViewModel : DialogViewModelBase
 {
     private readonly ICodeListService _codeListService;
     private readonly ITermService _termService;
     private readonly IVariableService _variableService;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly IValidator<TermDto> _validator;
     private readonly IMapper _mapper;
     private readonly ISqlSugarClient _sqlSugar;
@@ -46,8 +46,7 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
     private readonly ISdtmXptImportService _sdtmXptImportService;
     private CodeListDto _codeList = new();
 
-    public string? DialogHostName { get; set; } = "Root";
-    public AvaloniaList<TermDto> Terms { get; } = [];
+        public AvaloniaList<TermDto> Terms { get; } = [];
     public AvaloniaList<VariableOption> Variables { get; } = [];
 
     [ObservableProperty] private string _title = "Edit Terms";
@@ -60,6 +59,7 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         IVariableService variableService,
         ICurrentProjectService currentProjectService,
         IMessageService messageService,
+        INotificationService notificationService,
         IValidator<TermDto> validator,
         IMapper mapper,
         ISqlSugarClient sqlSugar,
@@ -71,6 +71,7 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         _variableService = variableService;
         _currentProjectService = currentProjectService;
         _messageService = messageService;
+        _notificationService = notificationService;
         _validator = validator;
         _mapper = mapper;
         _sqlSugar = sqlSugar;
@@ -81,17 +82,18 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         Terms.CollectionChanged += OnTermsCollectionChanged;
     }
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         if (parameters?.TryGetValue<CodeListDto>("Model", out var model) != true || model == null)
         {
-            DialogHost.Close(DialogHostName, new DialogHostResult(DialogButtonResult.Cancel));
+            Close(new DialogHostResult(DialogButtonResult.Cancel));
             return;
         }
 
         //_codeList = _mapper.Map<CodeListDto>(model);
         _codeList = model;
         Title = $"Edit Terms: {_codeList.UniqueId}";
+        EnsureTitle(parameters, Title);
 
         TermOptionsAsyncLoader.CodeListRef = _codeList.CodeListRef;
         TermOptionsAsyncLoader.CodeListCode = _codeList.Code;
@@ -172,20 +174,24 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
                 StringComparison.OrdinalIgnoreCase));
         if (projectFile == null)
         {
-            _messageService.Error($"SDTM XPT file for {normalizedDatasetName} was not found in the current project.");
+            _notificationService.Error($"SDTM XPT file for {normalizedDatasetName} was not found in the current project.");
             return;
         }
 
         if (!_liteDatabase.FileStorage.Exists(projectFile.StorageId.ToString()))
         {
-            _messageService.Error($"SDTM XPT file {projectFile.FileName} is registered but its stored content is missing.");
+            _notificationService.Error($"SDTM XPT file {projectFile.FileName} is registered but its stored content is missing.");
             return;
         }
 
-        var values = await _sdtmXptImportService.ReadDistinctValuesAsync(projectFile, variableName);
-        if (values.Count == 0)
+        var decodedValueVariableName = GetDecodedValueVariableName(variableName);
+        var valuesWithDecodedValues = await _sdtmXptImportService.ReadDistinctValuesWithDecodedValuesAsync(
+            projectFile,
+            variableName,
+            decodedValueVariableName);
+        if (valuesWithDecodedValues.Count == 0)
         {
-            _messageService.Warning($"No non-empty values were found for {datasetName}.{variableName}.");
+            _notificationService.Warning($"No non-empty values were found for {datasetName}.{variableName}.");
             return;
         }
 
@@ -201,14 +207,17 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         var standardTermsByValue =
             await _termService.GetTermDictionaryByCodeListCodeAsync(_codeList.Code);
         var combinedTerms = Terms.ToList();
-        combinedTerms.AddRange(values.Select(value =>
+        combinedTerms.AddRange(valuesWithDecodedValues.Select(pair =>
         {
+            var value = pair.Key;
             standardTermsByValue.TryGetValue(value, out var standardTerm);
             return new TermDto
             {
                 Name = value,
                 Code = standardTerm?.Code ?? string.Empty,
-                DecodedValue = standardTerm?.DecodedValue ?? string.Empty,
+                DecodedValue = string.IsNullOrWhiteSpace(pair.Value)
+                    ? standardTerm?.DecodedValue ?? string.Empty
+                    : pair.Value!,
                 CodeListId = _codeList.Id,
                 CodeListUniqueId = _codeList.UniqueId,
                 CodeList = _mapper.Map<CodeList>(_codeList)
@@ -227,8 +236,16 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
         UpdateTermsDuplicate();
         UpdateDecodedValueConsistent();
         await ValidateTermsAsync();
-        _messageService.Success(
-            $"Loaded {values.Count} distinct value(s); added {Math.Max(0, addedCount)} term(s) and removed {removedDuplicateCount} duplicate(s).");
+        _notificationService.Success(
+            $"Loaded {valuesWithDecodedValues.Count} distinct value(s); added {Math.Max(0, addedCount)} term(s) and removed {removedDuplicateCount} duplicate(s).");
+    }
+
+    private static string GetDecodedValueVariableName(string variableName)
+    {
+        // XXTESTCD 的解码值取自同一数据集中的 XXTEST。
+        return variableName.EndsWith("TESTCD", StringComparison.OrdinalIgnoreCase)
+            ? variableName[..^2]
+            : variableName;
     }
 
     private void AttachTerm(TermDto term) => term.PropertyChanged += TermOnPropertyChanged;
@@ -354,14 +371,14 @@ public partial class EditTermsViewModel : ObservableObject, IDialogHostAware
     {
         await ValidateTermsAsync();
         _codeList.Terms = _mapper.Map<List<Term>>(Terms);
-        DialogHost.Close(DialogHostName, new DialogHostResult(DialogButtonResult.Yes, new DialogParameters
+        Close(new DialogHostResult(DialogButtonResult.Yes, new DialogParameters
         {
             { "Model", _codeList }
         }));
     }
 
     [RelayCommand]
-    private void Cancel() => DialogHost.Close(DialogHostName, new DialogHostResult(DialogButtonResult.Cancel));
+    private void Cancel() => Close(new DialogHostResult(DialogButtonResult.Cancel));
 
     private async Task ValidateTermDtoAsync(TermDto term)
     {

@@ -3302,7 +3302,7 @@
           	  <xsl:text>&#8226;&#160;</xsl:text><xsl:value-of select="@CodedValue"/>
           	</xsl:if>
           	<xsl:text> = </xsl:text>
-            <xsl:value-of select="concat('&quot;', odm:Decode/odm:TranslatedText, '&quot;')"/>
+          	<xsl:value-of select="concat('&quot;', odm:Decode/odm:TranslatedText, '&quot;')"/>
             </li>
           </xsl:for-each>
           </ul>

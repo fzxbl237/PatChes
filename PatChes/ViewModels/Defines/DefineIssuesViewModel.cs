@@ -24,6 +24,7 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IDialogHostService _dialogHostService;
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly IDefineXmlValidationService _defineXmlValidationService;
 
     [ObservableProperty]
@@ -36,12 +37,14 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
         ICurrentProjectService currentProjectService,
         IDialogHostService dialogHostService,
         IMessageService messageService,
+        INotificationService notificationService,
         IDefineXmlValidationService defineXmlValidationService)
     {
         _defineIssueService = defineIssueService;
         _currentProjectService = currentProjectService;
         _dialogHostService = dialogHostService;
         _messageService = messageService;
+        _notificationService = notificationService;
         _defineXmlValidationService = defineXmlValidationService;
     }
 
@@ -50,14 +53,10 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
         await base.OnNavigatedToAsync(navigationContext);
         _activeProjectRefresh?.Dispose();
         _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
-        if (!ProjectDataLoadCompleted)
-            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
     }
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         return base.OnNavigatedFromAsync(navigationContext);
     }
 
@@ -79,13 +78,13 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
             {
                 var result = await _defineXmlValidationService.ValidateAsync();
                 await LoadDataAsync();
-                _messageService.Success(
+                _notificationService.Success(
                     $"Define XML validation completed: {result.ErrorCount} error(s), {result.WarningCount} warning(s).");
             });
         }
         catch (Exception exception)
         {
-            _messageService.Error($"Define XML validation failed: {exception.Message}");
+            _notificationService.Error("Define XML validation failed", exception.Message);
         }
     }
 
@@ -138,6 +137,6 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
             _currentProjectService.CdiscDataType,
             selectedIds);
         await LoadDataAsync();
-        _messageService.Success($"{deletedCount} issue(s) deleted successfully.");
+        _notificationService.Success($"{deletedCount} issue(s) deleted successfully.");
     }
 }

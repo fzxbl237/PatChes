@@ -30,7 +30,6 @@ public class DataGridFilterPopup : TemplatedControl
     public event EventHandler? FilterApplied;
     private List<string>? _pendingUniqueValues;
     private HashSet<string>? _pendingSelectedValues;
-    private bool _hasInitialFilter;
     protected override Type StyleKeyOverride => typeof(DataGridFilterPopup);
 
     public void FocusSearchBox() => _searchBox?.Focus();
@@ -39,7 +38,6 @@ public class DataGridFilterPopup : TemplatedControl
     {
         _pendingUniqueValues = uniqueValues;
         _pendingSelectedValues = selectedValues;
-        _hasInitialFilter = selectedValues != null;
         if (_filterList != null)
         {
             PopulateItems(uniqueValues, selectedValues);
@@ -104,24 +102,15 @@ public class DataGridFilterPopup : TemplatedControl
         if (okBtn != null) okBtn.Click += (_, _) =>
         {
             if (Column == null) return;
-            var searchText = GetSearchText();
             var selected = _visibleItems
                 .Where(i => i.IsChecked)
                 .Select(i => i.Value)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            if (!string.IsNullOrEmpty(searchText))
-            {
-                if (_hasInitialFilter)
-                {
-                    var visibleItems = _visibleItems.ToHashSet();
-                    foreach (var item in _items.Where(i => !visibleItems.Contains(i) && i.IsChecked))
-                        selected.Add(item.Value);
-                }
-
-                Column.SetFilter(selected);
-            }
-            else if (selected.Count == _items.Count || selected.Count == 0)
+            // 只应用弹窗里当前可见的勾选：有搜索条件时列表只显示匹配项，
+            // 那些被搜索隐藏、但仍停留在勾选状态的项（即上一次筛选的值）
+            // 不能再并进来，否则同一列连续筛选会得到两次筛选并集的结果。
+            if (selected.Count == 0 || selected.Count == _items.Count)
             {
                 Column.ClearFilter();
             }

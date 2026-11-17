@@ -11,14 +11,8 @@
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel
-        Margin="20"
         MinWidth="620"
         Spacing="15">
-        <atom:TextBlock
-            FontSize="18"
-            FontWeight="Bold"
-            HorizontalAlignment="Left"
-            Text="{Binding Title}" />
 
         <atom:Form
             HorizontalAlignment="Stretch"
@@ -38,7 +32,7 @@
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
-                    PlaceholderText="请输入 Id"
+                    PlaceholderText="Enter Id"
                     Text="{Binding Document.UniqueId, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -50,7 +44,7 @@
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
-                    PlaceholderText="请输入 Title"
+                    PlaceholderText="Enter Title"
                     Text="{Binding Document.Title, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -62,7 +56,7 @@
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
-                    PlaceholderText="请输入 Href"
+                    PlaceholderText="Enter Href"
                     Text="{Binding Document.Href, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -74,8 +68,8 @@
                     <atom:Button
                         ButtonType="Default"
                         Command="{Binding CancelCommand}"
-                        Content="取消" />
-                    <atom:SubmitButton Content="确认" />
+                        Content="Cancel" />
+                    <atom:SubmitButton Content="OK" />
                 </StackPanel>
             </atom:FormActionsItem>
         </atom:Form>

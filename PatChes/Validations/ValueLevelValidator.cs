@@ -143,10 +143,10 @@ public class ValueLevelValidator : AbstractValidator<ValueLevelDto>
             .WithMessage("Comment is not be defined or has error");
 
         RuleFor(x => x.CodeListUniqueId)
-            .NotEmpty()
-            .When(x => x.CodeListId != 0 || x.CodeList != null)
+            .Empty()
+            .When(x => x.CodeList?.UniqueId != x.CodeListUniqueId && x.Dictionary?.UniqueId != x.CodeListUniqueId)
             .WithSeverity(Severity.Error)
-            .WithMessage("ValueLevel code list cannot be empty");
+            .WithMessage("ValueLevel code list or dictionary is not be defined or has error");
         
         RuleFor(x => x.Pages)
             .Must(pages =>

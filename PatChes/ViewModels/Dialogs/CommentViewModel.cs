@@ -16,7 +16,6 @@ using PatChes.Services.Interface;
 using PatChes.Validations.Form;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using FluentValidation;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
@@ -29,12 +28,10 @@ public partial class CommentViewModel(
     FormCommentValidator formCommentValidator,
     ICurrentProjectService currentProjectService,
     IValidator<CommentDto> validator)
-    : ObservableObject, IDialogHostAware
+    : DialogViewModelBase
 {
     private readonly IValidator<CommentDto> _validator = validator;
     private FrozenDictionary<string, Document>? _frozenDocumentDictionary;
-
-    public string? DialogHostName { get; set; }
 
     [ObservableProperty]
     private string? _title;
@@ -53,7 +50,7 @@ public partial class CommentViewModel(
 
     public AvaloniaList<ISelectOption> DocumentOptions { get; } = [];
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
         parameters.TryGetValue("Title", out string? title);
@@ -136,12 +133,12 @@ public partial class CommentViewModel(
                 { "Model", Comment }
             }
         };
-        DialogHost.Close(DialogHostName ?? "Root", dialogResult);
+        Close(dialogResult);
     }
 
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

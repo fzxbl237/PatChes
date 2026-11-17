@@ -11,13 +11,8 @@
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel
-        Margin="20"
         MinWidth="500"
         Spacing="15">
-        <atom:TextBlock
-            FontSize="18"
-            FontWeight="Bold"
-            Text="Edit Key Variables" />
         <atom:Select
             Filter="{atom:ValueFilterProvider Contains}"
             HorizontalAlignment="Stretch"
@@ -46,11 +41,11 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="取消" />
+                Content="Cancel" />
             <atom:Button
                 ButtonType="Primary"
                 Command="{Binding SaveCommand}"
-                Content="确认" />
+                Content="OK" />
         </StackPanel>
     </StackPanel>
 </UserControl>

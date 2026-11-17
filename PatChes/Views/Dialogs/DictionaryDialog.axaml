@@ -11,14 +11,8 @@
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel
-        Margin="20"
         MinWidth="700"
         Spacing="15">
-        <atom:TextBlock
-            FontSize="18"
-            FontWeight="Bold"
-            HorizontalAlignment="Left"
-            Text="{Binding Title}" />
 
         <atom:Form
             HorizontalAlignment="Stretch"
@@ -39,7 +33,7 @@
                 Validators="{Binding Validators}">
                 <atom:LineEdit
                     IsEnabled="{Binding !IsInEditMode}"
-                    PlaceholderText="请输入Id"
+                    PlaceholderText="Enter Id"
                     Text="{Binding Dictionary.UniqueId, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -50,7 +44,7 @@
                 LabelText="Name"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="请输入Name" Text="{Binding Dictionary.Name, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="Enter Name" Text="{Binding Dictionary.Name, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
@@ -94,7 +88,7 @@
                 LabelText="Version"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="请输入Version" Text="{Binding Dictionary.Version, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="Enter Version" Text="{Binding Dictionary.Version, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
@@ -119,8 +113,8 @@
                     <atom:Button
                         ButtonType="Default"
                         Command="{Binding CancelCommand}"
-                        Content="取消" />
-                    <atom:SubmitButton Content="确认" />
+                        Content="Cancel" />
+                    <atom:SubmitButton Content="OK" />
                 </StackPanel>
             </atom:FormActionsItem>
         </atom:Form>

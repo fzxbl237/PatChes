@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
@@ -299,6 +299,7 @@ public class DataGridRow : Control
         InvalidateMeasure();
         InvalidateArrange();
         RefreshVisuals();
+        grid.RestoreRowValidationState(this);
     }
 
     protected override void OnPointerEntered(PointerEventArgs e)

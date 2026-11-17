@@ -49,14 +49,6 @@ public partial class App : Application
     {
         base.Initialize();
         AvaloniaXamlLoader.Load(this);
-        this.UseAtomUI(builder =>
-        {
-            builder.UseLanguages(LanguageTags.ZhCN, [LanguageTags.En,LanguageTags.ZhCN]);
-            builder.WithInitialTheme(IThemeManager.DEFAULT_THEME_ID);
-            builder.UseAlibabaSansFont();
-            builder.UseDesktopControls();
-            builder.UseDesktopDataGrid();
-        });
     }
 
     private static void RegisterDialog<TView, TViewModel>(IServiceCollection services, string name)
@@ -354,6 +346,8 @@ public partial class App : Application
         RegisterDialog<MethodDialog, MethodViewModel>(services, "MethodDialog");
         RegisterDialog<AssignVariablesDialog, AssignVariablesViewModel>(services, "AssignVariablesDialog");
         RegisterDialog<AssignCommentVariablesDialog, AssignCommentVariablesViewModel>(services, "AssignCommentVariablesDialog");
+        RegisterDialog<AssignValueLevelsDialog, AssignValueLevelsViewModel>(services, "AssignValueLevelsDialog");
+        RegisterDialog<AssignCommentValueLevelsDialog, AssignCommentValueLevelsViewModel>(services, "AssignCommentValueLevelsDialog");
         RegisterDialog<BuildValueLevelsDialog, BuildValueLevelsViewModel>(services, "BuildValueLevelsDialog");
         RegisterDialog<WhereClauseEditorDialog, WhereClauseEditorViewModel>(services, "WhereClauseEditorDialog");
         RegisterDialog<VariableDialog, VariableViewModel>(services, "VariableDialog");
@@ -364,6 +358,8 @@ public partial class App : Application
         RegisterDialog<UnsavedChangesDialog, UnsavedChangesViewModel>(services, "UnsavedChangesDialog");
         RegisterDialog<ConfirmDialog, ConfirmViewModel>(services, "ConfirmDialog");
         RegisterDialog<MergeCodeListsDialog, MergeCodeListsViewModel>(services, "MergeCodeListsDialog");
+        RegisterDialog<BatchUpdateVariableDimensionsDialog, BatchUpdateVariableDimensionsViewModel>(services, "BatchUpdateVariableDimensionsDialog");
+        RegisterDialog<BatchUpdateVariableHasNoDataDialog, BatchUpdateVariableHasNoDataViewModel>(services, "BatchUpdateVariableHasNoDataDialog");
 
         var config = new TypeAdapterConfig();
         config.NewConfig<Dataset, Dataset>();
@@ -422,10 +418,12 @@ public partial class App : Application
         services.AddSingleton<IDefineIssueService, DefineIssueService>();
         services.AddSingleton<IDictionaryService, DictionaryService>();
         services.AddSingleton<IDefineExcelExportService, DefineExcelExportService>();
+        services.AddSingleton<IDefineExcelImportService, DefineExcelImportService>();
         services.AddSingleton<IDefineXmlExportService, DefineXmlExportService>();
         services.AddSingleton<IDefineValidator, DefineValidator>();
         services.AddSingleton<IDefineXmlValidationService, DefineXmlValidationService>();
         services.AddSingleton<IMessageService, MessageService>();
+        services.AddSingleton<INotificationService, NotificationService>();
         services.AddTransient<IValidator<ProjectDto>, ProjectValidator>();
         services.AddTransient<IValidator<DatasetDto>, DatasetValidator>();
         services.AddTransient<IValidator<VariableDto>, VariableValidator>();

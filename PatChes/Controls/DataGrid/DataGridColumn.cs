@@ -28,6 +28,12 @@ public abstract class DataGridColumn : AvaloniaObject
         AvaloniaProperty.Register<DataGridColumn, double>(nameof(MinWidth), 20);
     public static readonly StyledProperty<double> MaxWidthProperty =
         AvaloniaProperty.Register<DataGridColumn, double>(nameof(MaxWidth), 65536);
+    /// <summary>
+    /// 表头里筛选图标等固定装饰需要占用的最小宽度。列的实际下限取它和 <see cref="MinWidth" /> 的较大值，
+    /// 这样 Width/MinWidth 仍可写 40 这类小值，而表头不会因为列太窄把图标压到相邻列上。
+    /// </summary>
+    public static readonly StyledProperty<double> MinimumHeaderWidthProperty =
+        AvaloniaProperty.Register<DataGridColumn, double>(nameof(MinimumHeaderWidth));
     public static readonly StyledProperty<bool> IsReadOnlyProperty =
         AvaloniaProperty.Register<DataGridColumn, bool>(nameof(IsReadOnly));
     public static readonly StyledProperty<bool> IsFrozenProperty =
@@ -44,8 +50,12 @@ public abstract class DataGridColumn : AvaloniaObject
     public string? Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
     public GridLength Width { get => GetValue(WidthProperty); set => SetValue(WidthProperty, value); }
     internal double ActualWidth { get; private set; } = 120;
-    internal void SetActualWidth(double width) => ActualWidth = Math.Clamp(width, MinWidth, MaxWidth);
+    internal void SetActualWidth(double width) => ActualWidth = Math.Clamp(width, GetLayoutMinWidth(), MaxWidth);
     public double MinWidth { get => GetValue(MinWidthProperty); set => SetValue(MinWidthProperty, value); }
+    public double MinimumHeaderWidth { get => GetValue(MinimumHeaderWidthProperty); set => SetValue(MinimumHeaderWidthProperty, value); }
+
+    /// <summary>布局与拖拽缩放共用的实际宽度下限。</summary>
+    internal double GetLayoutMinWidth() => Math.Max(MinWidth, MinimumHeaderWidth);
     public double MaxWidth { get => GetValue(MaxWidthProperty); set => SetValue(MaxWidthProperty, value); }
     public bool IsReadOnly { get => GetValue(IsReadOnlyProperty); set => SetValue(IsReadOnlyProperty, value); }
     public bool IsFrozen { get => GetValue(IsFrozenProperty); set => SetValue(IsFrozenProperty, value); }
@@ -160,13 +170,19 @@ public abstract class DataGridColumn : AvaloniaObject
     internal double GetEffectiveWidth()
     {
         if (!IsVisible) return 0;
-        return Width.IsStar ? ActualWidth : Math.Clamp(Width.Value, MinWidth, MaxWidth);
+        double minWidth = GetLayoutMinWidth();
+        return Width.IsStar
+            ? Math.Max(ActualWidth, minWidth)
+            : Math.Clamp(Width.Value, minWidth, MaxWidth);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == WidthProperty || change.Property == MinWidthProperty || change.Property == MaxWidthProperty)
+        if (change.Property == WidthProperty ||
+            change.Property == MinWidthProperty ||
+            change.Property == MaxWidthProperty ||
+            change.Property == MinimumHeaderWidthProperty)
         {
             DataGridOwner?.OnColumnWidthChanged(this);
         }

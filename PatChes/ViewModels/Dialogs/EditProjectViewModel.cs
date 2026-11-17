@@ -9,20 +9,19 @@ using PatChes.Services;
 using PatChes.Validations.Form;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using FluentValidation;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class EditProjectViewModel : ObservableObject, IDialogHostAware
+public partial class EditProjectViewModel : DialogViewModelBase
 {
     private readonly IValidator<ProjectDto> _validator;
     private readonly FormProjectValidator _formProjectValidator;
 
     [ObservableProperty]
-    private ProjectDto _project = new();
+    private ProjectDto _project = new(){SdtmIgVersion = SdtmIgVersion.SDTMIG3_4,AdamIgVersion = AdamIgVersion.ADAMIG1_3};
     
     
     [ObservableProperty] 
@@ -44,9 +43,8 @@ public partial class EditProjectViewModel : ObservableObject, IDialogHostAware
     public AdamIgVersion[] AdamIgVersions => Enum.GetValues<AdamIgVersion>();
     public Language[] Languages => Enum.GetValues<Language>();
 
-    public string DialogHostName { get; set; } = "Root";
-
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
         if (parameters.ContainsKey("Title"))
@@ -59,7 +57,8 @@ public partial class EditProjectViewModel : ObservableObject, IDialogHostAware
 
         if (parameters.ContainsKey("IsNotEditMode"))
             IsNotEditMode = parameters.GetValue<bool>("IsNotEditMode");
-        
+
+        _formProjectValidator.IsInEditMode = !IsNotEditMode;
         _formProjectValidator.Validator = _validator;
         _formProjectValidator.ProjectDto = Project;
         
@@ -69,7 +68,7 @@ public partial class EditProjectViewModel : ObservableObject, IDialogHostAware
     [RelayCommand]
     private void Confirm()
     {
-        DialogHost.Close(DialogHostName, new DialogHostResult
+        Close(new DialogHostResult
         {
             Result = DialogButtonResult.Yes,
             Parameters = new DialogParameters
@@ -82,6 +81,6 @@ public partial class EditProjectViewModel : ObservableObject, IDialogHostAware
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName, new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

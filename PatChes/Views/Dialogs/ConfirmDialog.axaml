@@ -10,12 +10,24 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <StackPanel Margin="20" MinWidth="420" Spacing="16">
-        <TextBlock FontSize="18" FontWeight="Bold" Text="{Binding Title}" />
+    <StackPanel
+        MinWidth="420"
+        Spacing="16">
         <atom:TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="12">
-            <atom:Button ButtonType="Default" Command="{Binding CancelCommand}" Content="取消" />
-            <atom:Button ButtonType="Primary" Command="{Binding ConfirmCommand}" Content="确认" IsDanger="True" />
+        <StackPanel
+            HorizontalAlignment="Right"
+            Margin="0,0,0,0"
+            Orientation="Horizontal"
+            Spacing="12">
+            <atom:Button
+                ButtonType="Default"
+                Command="{Binding CancelCommand}"
+                Content="Cancel" />
+            <atom:Button
+                ButtonType="Primary"
+                Command="{Binding ConfirmCommand}"
+                Content="OK"
+                IsDanger="True" />
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -36,6 +36,21 @@ public sealed record SdtmXptVariable(
     bool HasValue,
     IReadOnlyList<string> DistinctValues);
 
+public sealed record SdtmXptWhereClauseComparison(
+    string VariableName,
+    string Comparator,
+    IReadOnlyList<string> Values);
+
+public sealed record SdtmXptValueLevelDimensionRequest(
+    string Key,
+    string VariableName,
+    IReadOnlyList<IReadOnlyList<SdtmXptWhereClauseComparison>> OrGroups);
+
+public sealed record SdtmXptValueLevelDimension(
+    string? DataType,
+    int? Length,
+    int? SignificantDigits);
+
 public sealed record SdtmXptValueLevelKey(
     string VariableName,
     string WhereClause,

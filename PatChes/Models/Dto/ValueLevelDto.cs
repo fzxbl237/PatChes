@@ -55,9 +55,21 @@ public partial class ValueLevelDto:BaseDto
     
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CodeListExist))]
+    [NotifyPropertyChangedFor(nameof(CodeListAndDictionaryExist))]
+    [NotifyPropertyChangedFor(nameof(CodeListOrDictionaryEmpty))]
     private CodeList? _codeList;
     
     [ObservableProperty] private string? _codeListUniqueId;
+    
+    [ObservableProperty] private int _dictionaryId;
+    
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DictionaryExist))]
+    [NotifyPropertyChangedFor(nameof(CodeListAndDictionaryExist))]
+    [NotifyPropertyChangedFor(nameof(CodeListOrDictionaryEmpty))]
+    private Dictionary? _dictionary;
+    
+    [ObservableProperty] private string? _dictionaryUniqueId;
     
     [ObservableProperty] private string? _origin;
     
@@ -92,7 +104,9 @@ public partial class ValueLevelDto:BaseDto
     [ObservableProperty] private bool _isWhereClauseDuplicate;
 
     public bool CodeListExist => CodeList != null;
+    public bool DictionaryExist => Dictionary != null;
+    public bool CodeListAndDictionaryExist => CodeList != null && Dictionary != null;
+    public bool CodeListOrDictionaryEmpty => CodeList == null && Dictionary == null;
     public bool MethodExist => Method != null;
     public bool CommentExist => Comment != null;
-    
 }

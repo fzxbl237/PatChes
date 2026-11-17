@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using System.Threading;
 using System.Collections.Generic;
@@ -11,16 +12,22 @@ using PatChes.Models.Dto;
 using PatChes.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class MergeCodeListsViewModel : ObservableObject, IDialogHostAware
+public static class MergeTermGridFields
 {
-    public string? DialogHostName { get; set; }
+    public static DataGridFieldId Order { get; } = new("order");
+    public static DataGridFieldId Name { get; } = new("name");
+    public static DataGridFieldId Code { get; } = new("code");
+    public static DataGridFieldId DecodedValue { get; } = new("decodedValue");
+}
 
+public partial class MergeCodeListsViewModel : DialogViewModelBase
+{
+    
     [ObservableProperty]
     private string? _uniqueId;
 
@@ -33,11 +40,30 @@ public partial class MergeCodeListsViewModel : ObservableObject, IDialogHostAwar
     [ObservableProperty]
     private AvaloniaList<Term> _terms = [];
 
+    [ObservableProperty]
+    private IDataGridSource? _dataGridSource;
+
+    [ObservableProperty]
+    private DataGridQuery _query = DataGridQuery.Empty;
+
+    private static readonly DataGridLocalSourceDescriptor<Term> DataGridSourceDescriptor =
+        DataGridLocalSourceDescriptor.For<Term>(static term => DataGridRowKey.FromInt64(term.Id))
+            .Field(MergeTermGridFields.Order, static term => (double)term.Order)
+            .Field(MergeTermGridFields.Name, static term => term.Name ?? string.Empty, StringComparer.Ordinal)
+            .Field(MergeTermGridFields.Code, static term => term.Code ?? string.Empty, StringComparer.Ordinal)
+            .Field(MergeTermGridFields.DecodedValue, static term => term.DecodedValue ?? string.Empty, StringComparer.Ordinal);
+
     private CodeListDto? _retainedCodeList;
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public MergeCodeListsViewModel()
+    {
+        DataGridSource = DataGridLocalSource.Create(Terms, DataGridSourceDescriptor);
+    }
+
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
+        EnsureTitle(parameters, "合并 CodeList");
         if (!parameters.TryGetValue<List<CodeListDto>>("CodeLists", out var codeLists) || codeLists.Count == 0)
             return;
 
@@ -81,7 +107,7 @@ public partial class MergeCodeListsViewModel : ObservableObject, IDialogHostAwar
             ProjectId = _retainedCodeList.ProjectId
         };
 
-        DialogHost.Close("Root", new DialogHostResult
+        Close( new DialogHostResult
         {
             Result = DialogButtonResult.OK,
             Parameters = new DialogParameters { { "MergedCodeList", mergedCodeList } }
@@ -91,6 +117,6 @@ public partial class MergeCodeListsViewModel : ObservableObject, IDialogHostAwar
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close("Root", new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close( new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

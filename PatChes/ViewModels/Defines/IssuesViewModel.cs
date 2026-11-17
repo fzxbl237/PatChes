@@ -26,6 +26,7 @@ public partial class IssuesViewModel : ConfirmNavigationViewModelBase
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IDialogHostService _dialogHostService;
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
 
     [ObservableProperty]
     private AvaloniaList<IssueDto> _issues = [];
@@ -36,12 +37,14 @@ public partial class IssuesViewModel : ConfirmNavigationViewModelBase
         IIssueService issueService,
         ICurrentProjectService currentProjectService,
         IDialogHostService dialogHostService,
-        IMessageService messageService)
+        IMessageService messageService,
+        INotificationService notificationService)
     {
         _issueService = issueService;
         _currentProjectService = currentProjectService;
         _dialogHostService = dialogHostService;
         _messageService = messageService;
+        _notificationService = notificationService;
     }
 
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
@@ -49,14 +52,10 @@ public partial class IssuesViewModel : ConfirmNavigationViewModelBase
         await base.OnNavigatedToAsync(navigationContext);
         _activeProjectRefresh?.Dispose();
         _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
-        if (!ProjectDataLoadCompleted)
-            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
     }
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         return base.OnNavigatedFromAsync(navigationContext);
     }
 
@@ -112,6 +111,6 @@ public partial class IssuesViewModel : ConfirmNavigationViewModelBase
             _currentProjectService.CdiscDataType,
             selectedIssueIds);
         await LoadDataAsync();
-        _messageService.Success($"{deletedCount} issue(s) deleted successfully.");
+        _notificationService.Success($"{deletedCount} issue(s) deleted successfully.");
     }
 }

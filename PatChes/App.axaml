@@ -1,12 +1,10 @@
 ﻿<Application
     x:Class="PatChes.App"
     xmlns="https://github.com/avaloniaui"
-    xmlns:dialogHost="clr-namespace:DialogHostAvalonia;assembly=DialogHost.Avalonia"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Styles>
-        <dialogHost:DialogHostStyles />
-        <FluentTheme />
-        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.v2.xaml" />
+        <!-- <FluentTheme /> -->
+        <!-- <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.v2.xaml" /> -->
         <StyleInclude Source="avares://PatChes/Controls/DataGrid/Themes/MiniDataGridThemes.axaml" />
         <StyleInclude Source="avares://PatChes/Controls/DataGrid/Themes/DataGridFilterPopup.axaml" />
         <StyleInclude Source="avares://PatChes/Themes/Styles.axaml" />

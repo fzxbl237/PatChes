@@ -10,21 +10,17 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <StackPanel Margin="24" MinWidth="860" Spacing="16">
-        <atom:TextBlock
-            FontSize="20"
-            FontWeight="Bold"
-            Text="从设置导入 Document" />
+    <StackPanel MinWidth="860" Spacing="16">
         <atom:TextBlock
             Foreground="#667085"
-            Text="左侧为 setting 数据库中当前项目尚未包含的 Document；移至右侧后确认导入。" />
+            Text="Left side lists Documents from the settings database that are not in the current project. Move them right, then confirm to import." />
         <atom:ListTransfer
             IsFilterEnabled="True"
             ListHeight="360"
             ListWidth="400"
-            SourceTitle="可导入 Document"
+            SourceTitle="Available Documents"
             TargetKeys="{Binding TargetKeys, Mode=TwoWay}"
-            TargetTitle="待导入 Document"
+            TargetTitle="Documents to import"
             ItemsSource="{Binding Documents}" />
         <StackPanel
             HorizontalAlignment="Right"
@@ -33,11 +29,11 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="取消" />
+                Content="Cancel" />
             <atom:Button
                 ButtonType="Primary"
                 Command="{Binding SaveCommand}"
-                Content="确认导入" />
+                Content="Import" />
         </StackPanel>
     </StackPanel>
 </UserControl>

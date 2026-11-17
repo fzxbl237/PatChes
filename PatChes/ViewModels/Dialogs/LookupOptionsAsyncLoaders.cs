@@ -117,8 +117,16 @@ public sealed class CodeListOptionsAsyncLoader : ICompleteOptionsAsyncLoader
             Content = codeList.UniqueId
         });
 
-    public static CodeListOptionsAsyncLoader ForValueLevel(ICodeListService codeListService) =>
-        ForTerm(codeListService);
+    public static CodeListOptionsAsyncLoader ForValueLevel(
+        ICodeListService codeListService,
+        IDictionaryService dictionaryService) =>
+        new(codeListService, dictionaryService, codeList => new CodeListAutoCompleteOption
+        {
+            Header = codeList.Name,
+            Content = codeList.UniqueId,
+            Color = "warning",
+            Tag = "CodeList"
+        });
 
     public static CodeListOptionsAsyncLoader ForVariables(
         ICodeListService codeListService,

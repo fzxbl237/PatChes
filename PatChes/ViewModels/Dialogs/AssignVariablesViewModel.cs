@@ -11,16 +11,14 @@ using PatChes.Services;
 using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class AssignVariablesViewModel(IVariableService variableService) : ObservableObject, IDialogHostAware
+public partial class AssignVariablesViewModel(IVariableService variableService) : DialogViewModelBase
 {
-    public string? DialogHostName { get; set; } = "Root";
-
+    
     public DefaultFilterValueSelector VariableFilterValueSelector { get; } = data =>
         (data as IListItemData)?.Content;
 
@@ -30,9 +28,10 @@ public partial class AssignVariablesViewModel(IVariableService variableService) 
     [ObservableProperty]
     private ObservableCollection<EntityKey> _targetKeys = [];
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
+        EnsureTitle(parameters, "关联 Variables");
         var variables = await variableService.GetAllVariableDtosAsync();
         Variables = variables
             .Where(variable => variable.MethodId == 0)
@@ -55,7 +54,7 @@ public partial class AssignVariablesViewModel(IVariableService variableService) 
             .Select(key => int.TryParse(key.Value, out var id) ? id : 0)
             .Where(id => id > 0)
             .ToList();
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult
+        Close(new DialogHostResult
         {
             Result = DialogButtonResult.Yes,
             Parameters = new DialogParameters { { "VariableIds", variableIds } }
@@ -65,6 +64,6 @@ public partial class AssignVariablesViewModel(IVariableService variableService) 
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

@@ -6,7 +6,8 @@ using AsyncNavigation.Core;
 
 namespace PatChes.Services;
 
-public sealed class DialogService(IDialogHostService dialogHostService) : IDialogService
+public sealed class DialogService(IDialogHostService dialogHostService)
+    : IDialogService
 {
     public Task<IDialogResult> ShowAddCommentModelAsync(string? defaultId = null)
     {

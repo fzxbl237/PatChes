@@ -1,6 +1,10 @@
 ﻿using Avalonia;
 using System;
 using System.Reflection;
+using AtomUI;
+using AtomUI.Desktop.Controls;
+using AtomUI.Localization;
+using AtomUI.Theme;
 using ReactiveUI.Avalonia;
 
 namespace PatChes;
@@ -16,7 +20,6 @@ class Program
     public static AppBuilder BuildAvaloniaApp()
     {
         return AppBuilder.Configure<App>()
-            .UsePlatformDetect()
             .UseReactiveUI(rxAppBuilder =>
             { 
                 // Enable ReactiveUI
@@ -24,6 +27,15 @@ class Program
                     .WithViewsFromAssembly(Assembly.GetExecutingAssembly())
                     ;
             })
-            .With(new Win32PlatformOptions());
+            .UseAtomUIPlatformDetect()
+            .WithAtomUIDefaultOptions()
+            .UseAtomUI(builder =>
+            {
+                builder.UseLanguages(LanguageTags.ZhCN, [LanguageTags.En, LanguageTags.ZhCN]);
+                builder.WithInitialTheme(IThemeManager.DEFAULT_THEME_ID);
+                builder.UseAlibabaSansFont();
+                builder.UseDesktopControls();
+                builder.UseDesktopDataGrid();
+            });
     }
 }

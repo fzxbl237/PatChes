@@ -41,6 +41,10 @@
                                 Command="{Binding ExportDefineExcelCommand}"
                                 Header="导出 Excel"
                                 Icon="{antd-icons:AntDesignIconProvider Kind=ExportOutlined}" />
+                            <atom:MenuItem
+                                Command="{Binding ImportDefineExcelCommand}"
+                                Header="导入 Excel"
+                                Icon="{antd-icons:AntDesignIconProvider Kind=ImportOutlined}" />
                         </StackPanel>
                     </atom:Flyout>
                 </atom:SplitButton.Flyout>

@@ -42,9 +42,14 @@ public partial class BaseDto:ObservableObject,INotifyDataErrorInfo
     
     public void ClearErrors()
     {
+        var propertyNames = new List<string>(Errors.Keys);
         Errors.Clear();
         //ErrorDictionary.Clear();
         HasErrors = false;
+        foreach (var propertyName in propertyNames)
+        {
+            OnErrorsChanged(propertyName);
+        }
     }
     
     public void SetError(string propertyName, DataGridValidationResult? error)

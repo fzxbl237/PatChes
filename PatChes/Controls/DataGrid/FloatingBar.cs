@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -40,6 +41,25 @@ public static class FloatingBar
             return true;
 
         return row is not null && displayElement is FloatingBarHost host && host.TryUpdateRow(row);
+    }
+
+    public static IDisposable Suspend()
+    {
+        FloatingBarHost.PushSuspend();
+        return new SuspendScope();
+    }
+
+    private sealed class SuspendScope : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+            FloatingBarHost.PopSuspend();
+        }
     }
 
     internal static bool IsPopupSource(object? source)
@@ -85,6 +105,7 @@ internal sealed class FloatingBarHost : Panel
     private const int HideDelayMilliseconds = 250;
     private const int RowOverlapPixels = 6;
     private static FloatingBarHost? s_activeHost;
+    private static int s_suspendCount;
 
     private object _row;
     private readonly IDataTemplate _template;
@@ -93,6 +114,7 @@ internal sealed class FloatingBarHost : Panel
     private Popup? _popup;
     private bool _pointerOverHost;
     private bool _pointerOverPopup;
+    private bool _suppressReopen;
 
     public FloatingBarHost(object row, IDataTemplate template, DataGridCell cell)
     {
@@ -103,19 +125,24 @@ internal sealed class FloatingBarHost : Panel
         _hideTimer.Tick += OnHideTimerTick;
     }
 
+    internal static void PushSuspend()
+    {
+        s_suspendCount++;
+        s_activeHost?.ForceClose();
+    }
+
+    internal static void PopSuspend()
+    {
+        if (s_suspendCount > 0)
+            s_suspendCount--;
+    }
+
     internal bool TryUpdateRow(object row)
     {
         if (ReferenceEquals(_row, row))
             return true;
 
         ForceClose();
-        if (_popup != null)
-        {
-            Children.Remove(_popup);
-            _popup.Child = null;
-            _popup = null;
-        }
-
         _row = row;
         return true;
     }
@@ -139,12 +166,16 @@ internal sealed class FloatingBarHost : Panel
     {
         _pointerOverHost = true;
         _hideTimer.Stop();
+        if (_suppressReopen || s_suspendCount > 0)
+            return;
+
         OpenPopup();
     }
 
     private void OnCellPointerExited(object? sender, PointerEventArgs e)
     {
         _pointerOverHost = false;
+        _suppressReopen = false;
         Dispatcher.UIThread.Post(ScheduleHide, DispatcherPriority.Input);
     }
 
@@ -166,6 +197,11 @@ internal sealed class FloatingBarHost : Panel
 
         content.SetValue(FloatingBar.IsPopupElementProperty, true);
         WirePopupPointerHandlers(content);
+        content.AddHandler(
+            InputElement.PointerReleasedEvent,
+            OnPopupContentPointerReleased,
+            RoutingStrategies.Bubble,
+            handledEventsToo: true);
         _popup = new Popup
         {
             PlacementTarget = this,
@@ -182,6 +218,9 @@ internal sealed class FloatingBarHost : Panel
 
     private void OpenPopup()
     {
+        if (_suppressReopen || s_suspendCount > 0)
+            return;
+
         EnsurePopup();
         if (_popup is null)
             return;
@@ -196,7 +235,12 @@ internal sealed class FloatingBarHost : Panel
     private void ClosePopup()
     {
         if (_popup is not null)
+        {
             _popup.IsOpen = false;
+            Children.Remove(_popup);
+            _popup.Child = null;
+            _popup = null;
+        }
 
         if (ReferenceEquals(s_activeHost, this))
             s_activeHost = null;
@@ -233,5 +277,16 @@ internal sealed class FloatingBarHost : Panel
     {
         _pointerOverPopup = false;
         Dispatcher.UIThread.Post(ScheduleHide, DispatcherPriority.Input);
+    }
+
+    private void OnPopupContentPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton == MouseButton.None)
+            return;
+
+        // Command already executed during bubble. Tear the overlay host down now
+        // so it cannot linger above a dialog.
+        _suppressReopen = true;
+        ForceClose();
     }
 }

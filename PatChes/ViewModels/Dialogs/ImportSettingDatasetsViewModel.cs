@@ -9,25 +9,24 @@ using PatChes.Services;
 using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class ImportSettingDatasetsViewModel(IDatasetService datasetService) : ObservableObject, IDialogHostAware
+public partial class ImportSettingDatasetsViewModel(IDatasetService datasetService) : DialogViewModelBase
 {
-    public string? DialogHostName { get; set; } = "Root";
-
+    
     [ObservableProperty]
     private List<IListItemData> _datasets = [];
 
     [ObservableProperty]
     private ObservableCollection<EntityKey> _targetKeys = [];
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
+        EnsureTitle(parameters, "从设置导入 Dataset");
         var datasets = await datasetService.GetAvailableSettingDatasetsAsync();
         Datasets = datasets
             .Where(dataset => !string.IsNullOrWhiteSpace(dataset.Name))
@@ -54,12 +53,12 @@ public partial class ImportSettingDatasetsViewModel(IDatasetService datasetServi
                 { "DatasetNames", TargetKeys.Select(key => key.Value).ToList() }
             }
         };
-        DialogHost.Close(DialogHostName ?? "Root", result);
+        Close(result);
     }
 
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

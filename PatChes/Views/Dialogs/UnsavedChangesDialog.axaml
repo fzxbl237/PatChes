@@ -11,13 +11,8 @@
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel
-        Margin="20"
         MinWidth="420"
         Spacing="15">
-        <TextBlock
-            FontSize="18"
-            FontWeight="Bold"
-            Text="{Binding Title}" />
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
         <StackPanel
             HorizontalAlignment="Right"
@@ -26,15 +21,15 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="取消" />
+                Content="Cancel" />
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding DiscardCommand}"
-                Content="放弃" />
+                Content="Discard" />
             <atom:Button
                 ButtonType="Primary"
                 Command="{Binding SaveCommand}"
-                Content="保存"
+                Content="Save"
                 IsDanger="True" />
         </StackPanel>
     </StackPanel>

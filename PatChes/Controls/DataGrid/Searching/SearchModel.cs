@@ -94,6 +94,32 @@ public sealed class SearchResult
     public int ColumnIndex { get; }
     public string Text { get; }
     public IReadOnlyList<SearchMatch> Matches { get; }
+
+    public override bool Equals(object? obj) => obj is SearchResult other && Equals(other);
+
+    public bool Equals(SearchResult? other)
+    {
+        if (ReferenceEquals(this, other)) return true;
+        if (other is null) return false;
+        if (!ReferenceEquals(Item, other.Item) || RowIndex != other.RowIndex
+            || ColumnIndex != other.ColumnIndex
+            || !string.Equals(ColumnName, other.ColumnName, StringComparison.Ordinal)
+            || !string.Equals(Text, other.Text, StringComparison.Ordinal)
+            || Matches.Count != other.Matches.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < Matches.Count; i++)
+        {
+            if (Matches[i].Start != other.Matches[i].Start || Matches[i].Length != other.Matches[i].Length)
+                return false;
+        }
+
+        return true;
+    }
+
+    public override int GetHashCode() => HashCode.Combine(RowIndex, ColumnIndex, Text);
 }
 
 public class SearchChangedEventArgs : EventArgs
@@ -218,11 +244,23 @@ public sealed class SearchModel : ISearchModel
     public void UpdateResults(IReadOnlyList<SearchResult> results)
     {
         var next = results == null ? Array.Empty<SearchResult>() : results.ToArray();
+        if (ResultsEqual(_results, next)) return;
         var oldR = new List<SearchResult>(_results); _results.Clear(); _results.AddRange(next);
         ResultsChanged?.Invoke(this, new SearchResultsChangedEventArgs(oldR, new List<SearchResult>(_results)));
         if (_results.Count == 0) { SetCurrentIndexInternal(-1); return; }
         if (_currentIndex < 0) SetCurrentIndexInternal(0);
         else if (_currentIndex >= _results.Count) SetCurrentIndexInternal(_results.Count - 1);
+    }
+
+    private static bool ResultsEqual(List<SearchResult> left, SearchResult[] right)
+    {
+        if (left.Count != right.Length) return false;
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!left[i].Equals(right[i])) return false;
+        }
+
+        return true;
     }
 
     private bool SetCurrentIndex(int index) { if (index < 0 || index >= _results.Count) return false; return SetCurrentIndexInternal(index); }

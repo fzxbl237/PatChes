@@ -344,22 +344,30 @@ public sealed class TableView : AvaloniaTableView
             };
             scope.Register("PART_ItemsPresenter", itemsPresenter);
 
-            var headerScrollViewer = new ScrollViewer
-            {
-                Content = headerBorder,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Focusable = false,
-            };
-
             var rowsScrollViewer = new ScrollViewer
             {
                 Name = "PART_ScrollViewer",
                 Content = itemsPresenter,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
             };
             scope.Register("PART_ScrollViewer", rowsScrollViewer);
+
+            var tableContentGrid = new Grid
+            {
+                RowDefinitions = new RowDefinitions("Auto,*"),
+            };
+            Grid.SetRow(headerBorder, 0);
+            Grid.SetRow(rowsScrollViewer, 1);
+            tableContentGrid.Children.Add(headerBorder);
+            tableContentGrid.Children.Add(rowsScrollViewer);
+
+            var horizontalScrollViewer = new ScrollViewer
+            {
+                Content = tableContentGrid,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            };
 
             var verticalScrollBar = new ScrollBar
             {
@@ -374,82 +382,60 @@ public sealed class TableView : AvaloniaTableView
                 IsEnabled = false,
             };
 
-            var syncingOffset = false;
-            void SyncFromRows()
+            void SyncVerticalScrollBar()
             {
-                if (syncingOffset)
-                    return;
-
-                syncingOffset = true;
-                try
-                {
-                    var offset = rowsScrollViewer.Offset;
-                    var extent = rowsScrollViewer.Extent;
-                    var viewport = rowsScrollViewer.Viewport;
-                    var max = Math.Max(0, extent.Height - viewport.Height);
-                    if (viewport.Width > 0.5)
-                        view.TryFreezeStarColumnWidths();
-
-                    if (view._starWidthsFrozen)
-                    {
-                        if (headerScrollViewer.HorizontalScrollBarVisibility != ScrollBarVisibility.Hidden)
-                            headerScrollViewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
-
-                        var columnsWidth = view.GetColumnsWidth();
-                        if (columnsWidth > 0.5 && Math.Abs(headerBorder.MinWidth - columnsWidth) > 0.5)
-                            headerBorder.MinWidth = columnsWidth;
-                    }
-
-                    if (Math.Abs(headerScrollViewer.Offset.X - offset.X) > 0.5)
-                        headerScrollViewer.Offset = new Vector(offset.X, headerScrollViewer.Offset.Y);
-
-                    verticalScrollBar.Maximum = max;
-                    verticalScrollBar.ViewportSize = Math.Max(0, viewport.Height);
-                    verticalScrollBar.LargeChange = Math.Max(1, viewport.Height);
-                    verticalScrollBar.IsEnabled = max > 0.5;
-                    if (Math.Abs(verticalScrollBar.Value - offset.Y) > 0.5)
-                        verticalScrollBar.Value = offset.Y;
-                }
-                finally
-                {
-                    syncingOffset = false;
-                }
+                var extent = rowsScrollViewer.Extent;
+                var viewport = rowsScrollViewer.Viewport;
+                var max = Math.Max(0, extent.Height - viewport.Height);
+                verticalScrollBar.Maximum = max;
+                verticalScrollBar.ViewportSize = Math.Max(0, viewport.Height);
+                verticalScrollBar.LargeChange = Math.Max(1, viewport.Height);
+                verticalScrollBar.IsEnabled = max > 0.5;
+                if (Math.Abs(verticalScrollBar.Value - rowsScrollViewer.Offset.Y) > 0.5)
+                    verticalScrollBar.Value = rowsScrollViewer.Offset.Y;
             }
 
-            rowsScrollViewer.ScrollChanged += (_, _) => SyncFromRows();
-            rowsScrollViewer.SizeChanged += (_, _) => SyncFromRows();
-            headerScrollViewer.ScrollChanged += (_, _) =>
+            void SyncLayout()
             {
-                if (syncingOffset)
-                    return;
+                var viewport = horizontalScrollViewer.Viewport;
+                if (viewport.Width > 0.5)
+                    view.TryFreezeStarColumnWidths();
 
-                var x = headerScrollViewer.Offset.X;
-                if (Math.Abs(rowsScrollViewer.Offset.X - x) <= 0.5)
-                    return;
+                if (view._starWidthsFrozen)
+                {
+                    var columnsWidth = view.GetColumnsWidth();
+                    if (columnsWidth > 0.5)
+                    {
+                        if (Math.Abs(headerBorder.MinWidth - columnsWidth) > 0.5)
+                            headerBorder.MinWidth = columnsWidth;
+                        if (Math.Abs(tableContentGrid.MinWidth - columnsWidth) > 0.5)
+                            tableContentGrid.MinWidth = columnsWidth;
+                    }
+                }
 
-                syncingOffset = true;
-                try
-                {
-                    rowsScrollViewer.Offset = new Vector(x, rowsScrollViewer.Offset.Y);
-                }
-                finally
-                {
-                    syncingOffset = false;
-                }
-            };
+                SyncVerticalScrollBar();
+            }
+
+            horizontalScrollViewer.ScrollChanged += (_, _) => SyncLayout();
+            horizontalScrollViewer.SizeChanged += (_, _) => SyncLayout();
+            rowsScrollViewer.ScrollChanged += (_, _) => SyncLayout();
+            rowsScrollViewer.SizeChanged += (_, _) => SyncLayout();
+
+            var syncingOffset = false;
             verticalScrollBar.PropertyChanged += (_, e) =>
             {
                 if (e.Property != RangeBase.ValueProperty || syncingOffset)
                     return;
 
                 var value = verticalScrollBar.Value;
-                if (Math.Abs(rowsScrollViewer.Offset.Y - value) <= 0.5)
+                var currentOffset = rowsScrollViewer.Offset;
+                if (Math.Abs(currentOffset.Y - value) <= 0.5)
                     return;
 
                 syncingOffset = true;
                 try
                 {
-                    rowsScrollViewer.Offset = new Vector(rowsScrollViewer.Offset.X, value);
+                    rowsScrollViewer.Offset = new Vector(currentOffset.X, value);
                 }
                 finally
                 {
@@ -478,19 +464,16 @@ public sealed class TableView : AvaloniaTableView
             var grid = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions("*"),
-                RowDefinitions = new RowDefinitions("Auto,*,Auto"),
+                RowDefinitions = new RowDefinitions("*,Auto"),
             };
-            Grid.SetRow(headerScrollViewer, 0);
-            Grid.SetColumn(headerScrollViewer, 0);
-            Grid.SetRow(rowsScrollViewer, 1);
-            Grid.SetColumn(rowsScrollViewer, 0);
-            Grid.SetRow(statusBarBorder, 2);
+            Grid.SetRow(horizontalScrollViewer, 0);
+            Grid.SetColumn(horizontalScrollViewer, 0);
+            Grid.SetRow(statusBarBorder, 1);
             Grid.SetColumn(statusBarBorder, 0);
             Grid.SetRow(verticalScrollBar, 0);
-            Grid.SetRowSpan(verticalScrollBar, 2);
+            Grid.SetRowSpan(verticalScrollBar, 1);
             Grid.SetColumn(verticalScrollBar, 0);
-            grid.Children.Add(headerScrollViewer);
-            grid.Children.Add(rowsScrollViewer);
+            grid.Children.Add(horizontalScrollViewer);
             grid.Children.Add(statusBarBorder);
             grid.Children.Add(verticalScrollBar);
 

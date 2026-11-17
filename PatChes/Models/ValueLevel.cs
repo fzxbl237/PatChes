@@ -60,6 +60,14 @@ public class ValueLevel
     
     [SugarColumn(IsNullable = true)]
     public string? CodeListUniqueId { get; set; }
+
+    public int DictionaryId { get; set; }
+
+    [Navigate(NavigateType.OneToOne, nameof(DictionaryId))]
+    public Dictionary? Dictionary { get; set; }
+
+    [SugarColumn(IsNullable = true)]
+    public string? DictionaryUniqueId { get; set; }
     
     [SugarColumn(IsNullable = true)]
     public string? Origin { get; set; }

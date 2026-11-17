@@ -7,19 +7,12 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:dataGrid="clr-namespace:PatChes.Controls.DataGrid"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="clr-namespace:PatChes.Models"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <StackPanel
-        Margin="20"
-        MinWidth="900"
-        Spacing="15">
-        <atom:TextBlock
-            FontSize="18"
-            FontWeight="Bold"
-            Text="Add Variables" />
-
+    <StackPanel MinWidth="900" Spacing="15">
         <StackPanel Orientation="Horizontal" Spacing="10">
             <atom:TextBlock Text="Dataset" VerticalAlignment="Center" />
             <atom:ComboBox
@@ -32,28 +25,24 @@
             ColumnDefinitions="400,Auto,400"
             ColumnSpacing="15"
             MinHeight="400">
-            <DataGrid
-                AutoGenerateColumns="False"
-                CanUserAddRows="False"
-                CanUserSortColumns="False"
+            <dataGrid:DataGrid
                 Grid.Column="0"
                 GridLinesVisibility="Horizontal"
-                HeadersVisibility="Column"
                 ItemsSource="{Binding AvailableVariables}"
                 SelectedItem="{Binding SelectedAvailableVariable, Mode=TwoWay}"
                 SelectionMode="Single"
                 SelectionUnit="FullRow">
-                <DataGrid.Columns>
-                    <DataGridTextColumn
+                <dataGrid:DataGrid.Columns>
+                    <dataGrid:DataGridTextColumn
                         Binding="{Binding VariableName}"
                         Header="Variable"
                         Width="120" />
-                    <DataGridTextColumn
+                    <dataGrid:DataGridTextColumn
                         Binding="{Binding Label}"
                         Header="Label"
                         Width="*" />
-                </DataGrid.Columns>
-            </DataGrid>
+                </dataGrid:DataGrid.Columns>
+            </dataGrid:DataGrid>
 
             <StackPanel
                 Grid.Column="1"
@@ -70,28 +59,24 @@
                     MinWidth="56" />
             </StackPanel>
 
-            <DataGrid
-                AutoGenerateColumns="False"
-                CanUserAddRows="False"
-                CanUserSortColumns="False"
+            <dataGrid:DataGrid
                 Grid.Column="2"
                 GridLinesVisibility="Horizontal"
-                HeadersVisibility="Column"
                 ItemsSource="{Binding VariablesToAdd}"
                 SelectedItem="{Binding SelectedVariableToAdd, Mode=TwoWay}"
                 SelectionMode="Single"
                 SelectionUnit="FullRow">
-                <DataGrid.Columns>
-                    <DataGridTextColumn
+                <dataGrid:DataGrid.Columns>
+                    <dataGrid:DataGridTextColumn
                         Binding="{Binding VariableName}"
                         Header="Variable"
                         Width="120" />
-                    <DataGridTextColumn
+                    <dataGrid:DataGridTextColumn
                         Binding="{Binding Label}"
                         Header="Label"
                         Width="*" />
-                </DataGrid.Columns>
-            </DataGrid>
+                </dataGrid:DataGrid.Columns>
+            </dataGrid:DataGrid>
         </Grid>
 
         <StackPanel
@@ -101,11 +86,11 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="取消" />
+                Content="Cancel" />
             <atom:Button
                 ButtonType="Primary"
                 Command="{Binding SaveCommand}"
-                Content="确认" />
+                Content="OK" />
         </StackPanel>
     </StackPanel>
 </UserControl>

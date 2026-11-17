@@ -48,7 +48,6 @@ public partial class DatasetDto:BaseDto
     
     [ObservableProperty] private bool _isDuplicate;
 
-    [ObservableProperty] private bool _hasErrors;
     
 
     public Language Language { get; set; }

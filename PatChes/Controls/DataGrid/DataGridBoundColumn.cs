@@ -54,7 +54,14 @@ public abstract class DataGridBoundColumn : DataGridColumn
 
     internal override bool TryUpdateElement(DataGridCell cell, Control element, object? dataItem)
     {
-        return Binding != null;
+        if (Binding == null || dataItem == null)
+            return false;
+
+        element.DataContext = dataItem;
+        element.InvalidateMeasure();
+        element.InvalidateArrange();
+        element.InvalidateVisual();
+        return true;
     }
 
     protected static BindingBase CloneBinding(BindingBase source)

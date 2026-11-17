@@ -12,7 +12,6 @@ using PatChes.Services;
 using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using SqlSugar;
@@ -24,11 +23,10 @@ public partial class VariableViewModel(
     IMessageService messageService,
     ICurrentProjectService currentProjectService,
     IVariableService  variableService,
-    IDatasetService datasetService) : ObservableObject, IDialogHostAware
+    IDatasetService datasetService) : DialogViewModelBase
 {
 
-    public string? DialogHostName { get; set; } = "Root";
-
+    
     private int CurrentProjectId => currentProjectService.CurrentProject?.Id ?? 0;
     
     private CdiscDataType CdiscDataType => currentProjectService.CdiscDataType;
@@ -48,9 +46,10 @@ public partial class VariableViewModel(
 
     public AvaloniaList<VariableDto> VariablesToAdd { get; } = [];
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
+        EnsureTitle(parameters, "Add Variables");
         await LoadDatasetNames();
 
         if (parameters.TryGetValue("DatasetName", out string? datasetName) &&
@@ -144,12 +143,12 @@ public partial class VariableViewModel(
             Result = DialogButtonResult.Yes,
             Parameters = new DialogParameters { { "Variables", VariablesToAdd.ToList() } }
         };
-        DialogHost.Close("Root", dialogResult);
+        Close( dialogResult);
     }
 
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close("Root", new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close( new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

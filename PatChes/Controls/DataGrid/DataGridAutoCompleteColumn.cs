@@ -164,6 +164,14 @@ public class DataGridAutoCompleteColumn : DataGridBoundColumn
             if (textBox == null)
                 return;
 
+            // PART_TextBox 是 AutoComplete 内部的 LineEdit（AutoCompleteLineEditBox : LineEdit : TextBox）。
+            // 它的主题把 VerticalAlignment 写死成 Top，行高调大后编辑控件就贴在上边、撑不满单元格。
+            // 高度本身是 Stretch 的（LineEdit 模板里的 AddOnDecoratedBox 就是 Stretch），
+            // 所以只要把对齐改回 Stretch，边框就会铺满整行。
+            textBox.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
+            textBox.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+            textBox.Margin = new Thickness(0);
+
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 textBox.Focus();

@@ -5,60 +5,44 @@
     x:Class="PatChes.Views.Dialogs.MergeCodeListsDialog"
     x:DataType="vm:MergeCodeListsViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:model="using:PatChes.Models"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid
-        Margin="36,28,36,50"
         MinHeight="640"
-        RowDefinitions="Auto,Auto,*,Auto"
+        RowDefinitions="Auto,*,Auto"
         RowSpacing="24"
         Width="900">
-        <Grid ColumnDefinitions="*,Auto">
-            <atom:TextBlock
-                FontSize="18"
-                FontWeight="Bold"
-                Text="合并 CodeList" />
-            <atom:Button
-                ButtonType="Text"
-                Command="{Binding CancelCommand}"
-                Foreground="#8C8C8C"
-                Grid.Column="1"
-                Icon="{antd-icons:AntDesignIconProvider Kind=CloseOutlined}"
-                Padding="0"
-                Width="32" />
-        </Grid>
-
         <StackPanel
-            Grid.Row="1"
+            Grid.Row="0"
             Margin="20,0,0,0"
             Spacing="14">
             <atom:TextBlock
                 FontSize="14"
                 FontWeight="SemiBold"
-                Text="合并信息" />
+                Text="Merge Information" />
             <Grid
                 ColumnDefinitions="170,*"
                 ColumnSpacing="28"
                 RowDefinitions="50,50,50"
                 RowSpacing="12">
-                <atom:TextBlock Grid.Row="0" Text="合并后 ID" />
+                <atom:TextBlock Grid.Row="0" Text="Merged ID" />
                 <atom:LineEdit
                     Grid.Column="1"
                     Grid.Row="0"
-                    PlaceholderText="请输入合并后的 ID"
+                    PlaceholderText="Enter the merged ID"
                     Text="{Binding UniqueId, Mode=TwoWay}" />
                 <atom:TextBlock
                     Grid.Column="0"
                     Grid.Row="1"
-                    Text="合并后 Name" />
+                    Text="Merged Name" />
                 <atom:LineEdit
                     Grid.Column="1"
                     Grid.Row="1"
-                    PlaceholderText="请输入合并后的 Name"
+                    PlaceholderText="Enter the merged Name"
                     Text="{Binding Name, Mode=TwoWay}" />
                 <atom:TextBlock
                     Grid.Column="0"
@@ -73,13 +57,13 @@
         </StackPanel>
 
         <StackPanel
-            Grid.Row="2"
+            Grid.Row="1"
             Margin="20,0,0,0"
             Spacing="14">
             <atom:TextBlock
                 FontSize="14"
                 FontWeight="Bold"
-                Text="合并后的 Terms" />
+                Text="Merged Terms" />
             <atom:DataGrid
                 AutoGenerateColumns="False"
                 CanUserResizeColumns="True"
@@ -88,42 +72,51 @@
                 HeadersVisibility="Column"
                 HorizontalScrollBarVisibility="Visible"
                 IsReadOnly="True"
-                ItemsSource="{Binding Terms}"
-                MinHeight="260">
+                ItemsSource="{Binding DataGridSource, Mode=OneWay}"
+                MinHeight="260"
+                Query="{Binding Query, Mode=OneWay}">
                 <atom:DataGrid.Columns>
                     <atom:DataGridTextColumn
                         Binding="{Binding Order}"
+                        FieldId="{x:Static vm:MergeTermGridFields.Order}"
                         Header="Order"
-                        Width="90" />
+                        Width="90"
+                        x:DataType="model:Term" />
                     <atom:DataGridTextColumn
                         Binding="{Binding Name}"
+                        FieldId="{x:Static vm:MergeTermGridFields.Name}"
                         Header="Term"
-                        Width="*" />
+                        Width="*"
+                        x:DataType="model:Term" />
                     <atom:DataGridTextColumn
                         Binding="{Binding Code}"
+                        FieldId="{x:Static vm:MergeTermGridFields.Code}"
                         Header="NCI Code"
-                        Width="180" />
+                        Width="180"
+                        x:DataType="model:Term" />
                     <atom:DataGridTextColumn
                         Binding="{Binding DecodedValue}"
+                        FieldId="{x:Static vm:MergeTermGridFields.DecodedValue}"
                         Header="Decoded Value"
-                        Width="260" />
+                        Width="260"
+                        x:DataType="model:Term" />
                 </atom:DataGrid.Columns>
             </atom:DataGrid>
         </StackPanel>
 
         <StackPanel
-            Grid.Row="3"
+            Grid.Row="2"
             HorizontalAlignment="Right"
             Orientation="Horizontal"
             Spacing="14">
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="取消" />
+                Content="Cancel" />
             <atom:Button
                 ButtonType="Primary"
                 Command="{Binding ConfirmCommand}"
-                Content="确认合并" />
+                Content="Merge" />
         </StackPanel>
     </Grid>
 </UserControl>

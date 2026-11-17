@@ -45,6 +45,7 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
     private readonly ICodeListService _codeListService;
     private readonly IDialogHostService _dialogHostService;
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IValidator<TermDto> _validator;
     private readonly ILookupStore _lookupStore;
@@ -80,6 +81,7 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         IIssueService issueService,
         IDialogHostService dialogHostService,
         IMessageService messageService,
+        INotificationService notificationService,
         ICurrentProjectService currentProjectService,
         IValidator<TermDto> validator,
         ILookupStore lookupStore)
@@ -88,6 +90,7 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         _codeListService = codeListService;
         _dialogHostService = dialogHostService;
         _messageService = messageService;
+        _notificationService = notificationService;
         _currentProjectService = currentProjectService;
         _validator = validator;
         _lookupStore = lookupStore;
@@ -372,7 +375,7 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         _sourceCache.Remove(selectedTerms);
         MarkDuplicates();
         UpdateDecodedValueConsistent(_sourceCache.Items);
-        _messageService.Success($"{selectedTerms.Count} term(s) deleted successfully.");
+        _notificationService.Success($"{selectedTerms.Count} term(s) deleted successfully.");
     }
     
     [RelayCommand]
@@ -476,17 +479,6 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         _activeProjectRefresh?.Dispose();
         _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
 
-        if (!ProjectDataLoadCompleted)
-        {
-            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
-            return;
-        }
-
-        foreach (var termDto in _sourceCache.Items)
-        {
-            UnregisterTermDtoPropertyChanged(termDto);
-            RegisterTermDtoPropertyChanged(termDto);
-        }
     }
 
     private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
@@ -506,8 +498,6 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
 
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         await base.OnNavigatedFromAsync(navigationContext);
         if(HasChanges)
         {

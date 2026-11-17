@@ -20,6 +20,7 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
     private readonly ISqlSugarClient _sqlSugar;
     private readonly ConcurrentDictionary<CdiscDataType, Lazy<Task<IReadOnlyDictionary<string, Dataset>>>> _standardDatasetCache = new();
     private readonly ConcurrentDictionary<CdiscDataType, Lazy<Task<HashSet<string>>>> _standardTemplateNameCache = new();
+    private readonly ConcurrentDictionary<(CdiscDataType, int), Lazy<Task<IReadOnlyDictionary<string, HashSet<string>>>>> _variableNameCache = new();
 
     public DatasetValidator(ISqlSugarClient sqlSugar)
     {
@@ -180,6 +181,32 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
         RuleFor(x=>x.KeyVariables).NotEmpty()
             .WithSeverity(Severity.Error)
             .WithMessage("Key Variables is required");
+
+        RuleFor(x=>x.KeyVariables).CustomAsync(async (s, context, token) =>
+        {
+            DatasetDto dto = context.InstanceToValidate;
+
+            var keyVariableNames = (s ?? string.Empty)
+                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .ToList();
+            if (keyVariableNames.Count == 0)
+                return;
+
+            var variableNames = await GetVariableNamesAsync(dto);
+            var unknownNames = keyVariableNames
+                .Where(keyVariableName => !variableNames.Contains(keyVariableName))
+                .ToList();
+
+            if (unknownNames.Count > 0)
+            {
+                var validationFailure = new ValidationFailure("KeyVariables",
+                    $"Key Variables {string.Join(", ", unknownNames.Select(name => $"'{name}'"))} are not variable names in dataset {dto.Name}")
+                    {
+                        Severity = Severity.Warning
+                    };
+                context.AddFailure(validationFailure);
+            }
+        });
         
         RuleFor(x=>x.Repeating).NotEmpty()
             .WithSeverity(Severity.Error)
@@ -253,5 +280,64 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
             .Where(n => !string.IsNullOrWhiteSpace(n))
             .Select(n => n!)
             .ToHashSet(StringComparer.Ordinal);
+    }
+
+    private async Task<HashSet<string>> GetVariableNamesAsync(DatasetDto dto)
+    {
+        var (projectId, dataType) = await GetVariableContextAsync(dto);
+        var variablesByDataset = await GetVariablesByDatasetAsync(projectId, dataType);
+        return variablesByDataset.TryGetValue(dto.Name ?? string.Empty, out var names)
+            ? names
+            : [];
+    }
+
+    private async Task<(int ProjectId, CdiscDataType DataType)> GetVariableContextAsync(DatasetDto dto)
+    {
+        var projectId = dto.ProjectId;
+        if (projectId <= 0) return (projectId, dto.CdiscDataType);
+
+        var datasetId = dto.Id;
+        if (dto.IsTemplate && !string.IsNullOrWhiteSpace(dto.Name))
+        {
+            var templateId = await _sqlSugar.AsTenant().QueryableWithAttr<DatasetTemplate>()
+                .Where(o => o.CdiscDataType == dto.CdiscDataType && o.Name == dto.Name)
+                .Select(o => o.Id)
+                .FirstAsync();
+            if (templateId > 0)
+                datasetId = templateId;
+        }
+
+        if (datasetId > 0)
+        {
+            var project = await _sqlSugar.Queryable<Dataset>()
+                .Where(o => o.Id == datasetId)
+                .FirstAsync();
+            if (project != null)
+                return (project.ProjectId, project.CdiscDataType);
+        }
+
+        return (projectId, dto.CdiscDataType);
+    }
+
+    private Task<IReadOnlyDictionary<string, HashSet<string>>> GetVariablesByDatasetAsync(int projectId, CdiscDataType dataType)
+    {
+        var lazy = _variableNameCache.GetOrAdd((dataType, projectId), key =>
+            new Lazy<Task<IReadOnlyDictionary<string, HashSet<string>>>>(() => LoadVariablesByDatasetAsync(key.Item2, key.Item1)));
+        return lazy.Value;
+    }
+
+    private async Task<IReadOnlyDictionary<string, HashSet<string>>> LoadVariablesByDatasetAsync(int projectId, CdiscDataType dataType)
+    {
+        var variables = await _sqlSugar.Queryable<Variable>()
+            .Where(o => o.ProjectId == projectId && o.CdiscDataType == dataType)
+            .Select(o => new { o.DatasetName, o.VariableName })
+            .ToListAsync();
+
+        return variables
+            .Where(o => !string.IsNullOrWhiteSpace(o.DatasetName) && !string.IsNullOrWhiteSpace(o.VariableName))
+            .GroupBy(o => o.DatasetName!)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(o => o.VariableName!).ToHashSet(StringComparer.Ordinal));
     }
 }

@@ -15,4 +15,6 @@ public interface IValueLevelService
     Task<ValueLevelDto> InsertValueLevelAsync(ValueLevel valueLevel);
     Task<ValueLevelDto> InsertValueLevelAsync(ValueLevelDto valueLevelDto);
     Task<bool> SaveValueLevelsAsync(List<ValueLevelDto> valueLevels);
+    Task<int> AssignMethodToValueLevelsAsync(int methodId, string methodUniqueId, IReadOnlyList<int> valueLevelIds);
+    Task<int> AssignCommentToValueLevelsAsync(int commentId, string commentUniqueId, IReadOnlyList<int> valueLevelIds);
 }

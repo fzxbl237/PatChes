@@ -14,14 +14,13 @@ using PatChes.Services.Interface;
 using PatChes.Validations.Form;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using FluentValidation;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class DictionaryViewModel : ObservableObject, IDialogHostAware
+public partial class DictionaryViewModel : DialogViewModelBase
 {
     public IReadOnlyList<string> DataTypeOptions { get; } = [
         ..Constants.ConstantOptions.DataTypes
@@ -36,8 +35,7 @@ public partial class DictionaryViewModel : ObservableObject, IDialogHostAware
     [ObservableProperty]
     private AvaloniaList<IAutoCompleteOption> _dataDictionaryNameOptions = [];
 
-    public string? DialogHostName { get; set; }
-
+    
     [ObservableProperty]
     private string? _title;
 
@@ -64,7 +62,7 @@ public partial class DictionaryViewModel : ObservableObject, IDialogHostAware
         _validator = validator;
     }
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
         if (parameters.ContainsKey("Title"))
@@ -133,13 +131,13 @@ public partial class DictionaryViewModel : ObservableObject, IDialogHostAware
             Result = DialogButtonResult.Yes,
             Parameters = new DialogParameters { { "Model", Dictionary } }
         };
-        DialogHost.Close(DialogHostName ?? "Root", dialogResult);
+        Close(dialogResult);
     }
 
     [RelayCommand]
     private void Cancel()
     {
         Dictionary.PropertyChanged -= DictionaryPropertyChanged;
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

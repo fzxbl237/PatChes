@@ -10,20 +10,18 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <StackPanel Margin="24" MinWidth="860" Spacing="16">
-        <atom:TextBlock
-            FontSize="20"
-            FontWeight="Bold"
-            Text="关联 Variables" />
+    <StackPanel
+        MinWidth="860"
+        Spacing="16">
         <atom:ListTransfer
             FilterValueSelector="{Binding VariableFilterValueSelector}"
             IsFilterEnabled="True"
             ItemsSource="{Binding Variables}"
             ListHeight="360"
             ListWidth="400"
-            SourceTitle="未关联 Comment 的 Variables"
+            SourceTitle="Unassigned Variables (Comment)"
             TargetKeys="{Binding TargetKeys, Mode=TwoWay}"
-            TargetTitle="待关联 Variables" />
+            TargetTitle="Variables to assign" />
         <StackPanel
             HorizontalAlignment="Right"
             Orientation="Horizontal"
@@ -31,11 +29,11 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="取消" />
+                Content="Cancel" />
             <atom:Button
                 ButtonType="Primary"
                 Command="{Binding ConfirmCommand}"
-                Content="确认关联" />
+                Content="Assign" />
         </StackPanel>
     </StackPanel>
 </UserControl>

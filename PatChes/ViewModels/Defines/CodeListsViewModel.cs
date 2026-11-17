@@ -41,8 +41,10 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
     private readonly IDialogHostService _dialogHostService;
     private readonly PatChes.Services.IDialogService _dialogService;
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IVariableService _variableService;
+    private readonly IValueLevelService _valueLevelService;
     private readonly IMapper _mapper;
     private readonly IValidator<CodeListDto> _validator;
     private readonly ILookupStore _lookupStore;
@@ -74,8 +76,10 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
         IDialogHostService dialogHostService,
         PatChes.Services.IDialogService dialogService,
         IMessageService messageService,
+        INotificationService notificationService,
         ICurrentProjectService currentProjectService,
         IVariableService variableService,
+        IValueLevelService valueLevelService,
         IMapper mapper,
         IValidator<CodeListDto> validator,
         ILookupStore lookupStore)
@@ -86,8 +90,10 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
         _dialogHostService = dialogHostService;
         _dialogService = dialogService;
         _messageService = messageService;
+        _notificationService = notificationService;
         _currentProjectService = currentProjectService;
         _variableService = variableService;
+        _valueLevelService = valueLevelService;
         _mapper = mapper;
         _validator = validator;
         _lookupStore = lookupStore;
@@ -320,8 +326,8 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
 
         await _codeListService.UpdateCodeListWithTermsAsync(updatedCodeList);
         codeList.Terms = updatedCodeList.Terms;
-        await _validator.ValidateDtoAsync(updatedCodeList);
-        _sourceCache.AddOrUpdate(updatedCodeList);
+        await _validator.ValidateDtoAsync(codeList);
+        _sourceCache.AddOrUpdate(codeList);
         _messageService.Success("Terms updated successfully.");
     }
 
@@ -367,7 +373,7 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
 
         _sourceCache.Remove(selectedCodeLists);
         MarkDuplicates();
-        _messageService.Success($"{selectedCodeLists.Count} code list(s) deleted successfully.");
+        _notificationService.Success($"{selectedCodeLists.Count} code list(s) deleted successfully.");
     }
     
     [RelayCommand]
@@ -419,7 +425,29 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
             codeList.CommentId,
             codeList.CommentUniqueId,
             variableIds);
-        _messageService.Success($"Assigned comment to {assignedCount} variable(s).");
+        _notificationService.Success($"Assigned comment to {assignedCount} variable(s).");
+    }
+
+    [RelayCommand]
+    private async Task AssignCommentValueLevelsAsync(CodeListDto codeList)
+    {
+        if (codeList.Comment == null || codeList.CommentId == 0 || string.IsNullOrWhiteSpace(codeList.CommentUniqueId))
+            return;
+
+        var result = await _dialogHostService.ShowDialogAsync("AssignCommentValueLevelsDialog", new DialogParameters
+        {
+            { "CommentId", codeList.CommentId },
+            { "CommentUniqueId", codeList.CommentUniqueId }
+        });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<int>>("ValueLevelIds", out var valueLevelIds))
+            return;
+
+        var assignedCount = await _valueLevelService.AssignCommentToValueLevelsAsync(
+            codeList.CommentId,
+            codeList.CommentUniqueId,
+            valueLevelIds);
+        _notificationService.Success($"Assigned comment to {assignedCount} value level(s).");
     }
 
     [RelayCommand]
@@ -507,18 +535,6 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
         _activeProjectRefresh?.Dispose();
         _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
 
-        if (!ProjectDataLoadCompleted)
-        {
-            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
-            return;
-        }
-
-        foreach (var codeListDto in _sourceCache.Items)
-        {
-            UnregisterCodeListDtoPropertyChanged(codeListDto);
-            RegisterCodeListDtoPropertyChanged(codeListDto);
-        }
-        await RefreshReferencedFlagsAsync();
     }
 
     private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
@@ -555,8 +571,6 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
 
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         await base.OnNavigatedFromAsync(navigationContext);
         foreach (var codeListDto in _sourceCache.Items)
             UnregisterCodeListDtoPropertyChanged(codeListDto);

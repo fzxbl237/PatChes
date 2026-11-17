@@ -19,7 +19,18 @@ public interface ISdtmXptImportService
         string variableName,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyDictionary<string, string?>> ReadDistinctValuesWithDecodedValuesAsync(
+        ProjectFile file,
+        string variableName,
+        string decodedValueVariableName,
+        CancellationToken cancellationToken = default);
+
     Task<SdtmXptDataResult?> ReadDataAsync(
         ProjectFile file,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<string, SdtmXptValueLevelDimension>?> ReadValueLevelDimensionsAsync(
+        ProjectFile file,
+        IReadOnlyList<SdtmXptValueLevelDimensionRequest> requests,
         CancellationToken cancellationToken = default);
 }

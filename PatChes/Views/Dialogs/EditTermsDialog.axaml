@@ -17,18 +17,11 @@
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid
-        Margin="36"
         MinWidth="850"
-        RowDefinitions="Auto,500,Auto"
+        RowDefinitions="500,Auto"
         Width="900">
-        <atom:TextBlock
-            FontSize="24"
-            FontWeight="Bold"
-            Foreground="#14213D"
-            Margin="0,0,0,18"
-            Text="{Binding Title}" />
         <Grid
-            Grid.Row="1"
+            Grid.Row="0"
             RowDefinitions="Auto,*"
             RowSpacing="12">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
@@ -57,20 +50,20 @@
                 <atom:Button
                     ButtonType="Default"
                     Command="{Binding AddTermsFromXptCommand}"
-                    Content="从 XPT 添加"
+                    Content="Add from XPT"
                     Grid.Column="1"
                     Icon="{antd-icons:AntDesignIconProvider Kind=DatabaseOutlined}" />
                 <atom:Button
                     ButtonType="Primary"
                     Command="{Binding AddTermCommand}"
-                    Content="新增"
+                    Content="Add"
                     Grid.Column="2"
                     Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />
             </Grid>
             <customGrid:DataGrid
                 Background="White"
                 BorderBrush="#D0D0D0"
-                BorderThickness="1"
+                BorderThickness="0.5"
                 CanUserReorderRows="True"
                 ColumnHeaderHeight="34"
                 Grid.Row="1"
@@ -196,7 +189,7 @@
         <Border
             BorderBrush="#E6EAF0"
             BorderThickness="0,1,0,0"
-            Grid.Row="2"
+            Grid.Row="1"
             Margin="0,18,0,0"
             Padding="0,18,0,0">
             <StackPanel
@@ -206,11 +199,11 @@
                 <atom:Button
                     ButtonType="Default"
                     Command="{Binding CancelCommand}"
-                    Content="取消" />
+                    Content="Cancel" />
                 <atom:Button
                     ButtonType="Primary"
                     Command="{Binding SaveCommand}"
-                    Content="确认" />
+                    Content="OK" />
             </StackPanel>
         </Border>
     </Grid>

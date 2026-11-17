@@ -1,4 +1,4 @@
-﻿﻿using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -21,9 +21,12 @@ using Avalonia.VisualTree;
 using AtomLineEdit = AtomUI.Desktop.Controls.LineEdit;
 using AtomButton = AtomUI.Desktop.Controls.Button;
 using AtomIconButton = AtomUI.Desktop.Controls.IconButton;
+
+using AtomEmpty = AtomUI.Desktop.Controls.Empty;
 using AtomUI.Icons.AntDesign;
 using Avalonia.Threading;
 using PatChes.Controls.DataGrid.Searching;
+using PatChes.Services;
 
 namespace PatChes.Controls.DataGrid;
 
@@ -61,6 +64,9 @@ public class DataGrid : TemplatedControl
     private DataGridScrollPanel? _scrollPanel;
     private DataGridColumnHeadersPresenter? _headersPresenter;
     private Border? _headerClipper;
+    private Border? _tableBorder;
+    private Grid? _tableGrid;
+    private Border? _statusBarBorder;
     private ScrollBar? _vScrollBar;
     private ScrollBar? _hScrollBar;
     private bool _updatingScrollBars;
@@ -91,6 +97,9 @@ public class DataGrid : TemplatedControl
     private bool _itemsDirty = true;
     private List<object>? _cachedItems;
     private TextBlock? _statusBar;
+
+    private AtomEmpty? _emptyState;
+    private AtomButton? _emptyClearButton;
     private DataGridRow? _draggedRow;
     private DataGridRow? _dragPreviewRow;
     private RowDragAnimation? _dragPreviewAnimation;
@@ -154,6 +163,12 @@ public class DataGrid : TemplatedControl
     public SearchModel? SearchModel { get => GetValue(SearchModelProperty); set => SetValue(SearchModelProperty, value); }
     public object? SearchBarRightContent { get => GetValue(SearchBarRightContentProperty); set => SetValue(SearchBarRightContentProperty, value); }
 
+    public static readonly StyledProperty<string?> EmptyMessageProperty =
+        AvaloniaProperty.Register<DataGrid, string?>(nameof(EmptyMessage));
+
+    /// <summary>没有数据时显示的文案，为空时使用内置的“暂无数据”。</summary>
+    public string? EmptyMessage { get => GetValue(EmptyMessageProperty); set => SetValue(EmptyMessageProperty, value); }
+
     public static readonly StyledProperty<IEnumerable?> ItemsSourceProperty =
         AvaloniaProperty.Register<DataGrid, IEnumerable?>(nameof(ItemsSource));
     public static readonly StyledProperty<object?> SelectedItemProperty =
@@ -180,6 +195,9 @@ public class DataGrid : TemplatedControl
     public static readonly StyledProperty<IBrush?> RowHoverBackgroundProperty =
         AvaloniaProperty.Register<DataGrid, IBrush?>(nameof(RowHoverBackground),
             new SolidColorBrush(Color.Parse("#F5FAFF")));
+    public static readonly StyledProperty<IBrush?> RowSelectedBackgroundProperty =
+        AvaloniaProperty.Register<DataGrid, IBrush?>(nameof(RowSelectedBackground),
+            new SolidColorBrush(Color.Parse("#D6EBFF")));
     public static readonly StyledProperty<int> LeftFrozenColumnCountProperty =
         AvaloniaProperty.Register<DataGrid, int>(nameof(LeftFrozenColumnCount), 0);
     public static readonly StyledProperty<int> RightFrozenColumnCountProperty =
@@ -206,8 +224,35 @@ public class DataGrid : TemplatedControl
     public double ColumnHeaderHeight { get => GetValue(ColumnHeaderHeightProperty); set => SetValue(ColumnHeaderHeightProperty, value); }
     public IBrush? HeaderBackground { get => GetValue(HeaderBackgroundProperty); set => SetValue(HeaderBackgroundProperty, value); }
     public IBrush? RowBackground { get => GetValue(RowBackgroundProperty); set => SetValue(RowBackgroundProperty, value); }
+
+    /// <summary>
+    /// 单元格底下的行底色（行选中 / 悬停优先），供单元格在需要"露出行底色"时使用
+    /// （编辑态圆角露出的四个角、选中格的背景）。返回的是可直接赋值给 Background 的笔刷：
+    /// 只在源笔刷本身就是共享实例时才复制一份，避免改到 grid 级别的笔刷。
+    /// </summary>
+    internal IBrush GetRowSurfaceBrush(bool isRowSelected, bool isPointerOver)
+    {
+        if (isRowSelected)
+        {
+            var selected = RowSelectedBackground as SolidColorBrush ?? new SolidColorBrush(Color.Parse("#D6EBFF"));
+            return new SolidColorBrush(selected.Color);
+        }
+
+        if (isPointerOver && RowHoverBackground is SolidColorBrush hover)
+            return new SolidColorBrush(hover.Color);
+
+        if (RowBackground is SolidColorBrush background)
+            return new SolidColorBrush(background.Color);
+
+        if (RowBackground != null)
+            return RowBackground;
+
+        return new SolidColorBrush(isPointerOver ? Colors.Transparent : Colors.White);
+    }
+
     public IBrush? AlternatingRowBackground { get => GetValue(AlternatingRowBackgroundProperty); set => SetValue(AlternatingRowBackgroundProperty, value); }
     public IBrush? RowHoverBackground { get => GetValue(RowHoverBackgroundProperty); set => SetValue(RowHoverBackgroundProperty, value); }
+    public IBrush? RowSelectedBackground { get => GetValue(RowSelectedBackgroundProperty); set => SetValue(RowSelectedBackgroundProperty, value); }
     public int LeftFrozenColumnCount { get => GetValue(LeftFrozenColumnCountProperty); set => SetValue(LeftFrozenColumnCountProperty, value); }
     public int RightFrozenColumnCount { get => GetValue(RightFrozenColumnCountProperty); set => SetValue(RightFrozenColumnCountProperty, value); }
     public bool IsReadOnly { get => GetValue(IsReadOnlyProperty); set => SetValue(IsReadOnlyProperty, value); }
@@ -280,6 +325,16 @@ public class DataGrid : TemplatedControl
 
     protected override Type StyleKeyOverride => typeof(DataGrid);
 
+    internal bool ShowsVerticalGridLines =>
+        GridLinesVisibility is DataGridGridLinesVisibility.Vertical or DataGridGridLinesVisibility.Both;
+
+    static DataGrid()
+    {
+        BorderThicknessProperty.OverrideDefaultValue<DataGrid>(new Thickness(0.5));
+        CornerRadiusProperty.OverrideDefaultValue<DataGrid>(new CornerRadius(8));
+        BorderBrushProperty.OverrideDefaultValue<DataGrid>(new SolidColorBrush(Color.Parse("#D0D0D0")));
+    }
+
     public DataGrid()
     {
         _selectedItemsView = new ReadOnlyObservableCollection<object>(_selectedItemsCollection);
@@ -299,7 +354,7 @@ public class DataGrid : TemplatedControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        SubscribeCollectionChanged();
+        RefreshRows();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -327,7 +382,8 @@ public class DataGrid : TemplatedControl
             Margin = new Thickness(4),
             VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
             FontSize = 13,
-            IsAllowClear = true
+            IsAllowClear = true,
+            InnerLeftContent = new SearchOutlined(),
         };
 
         if (_usesExternalSearchModel)
@@ -406,9 +462,9 @@ public class DataGrid : TemplatedControl
             //Background = new SolidColorBrush(Color.Parse("#F5F5F5")),
             Background = new SolidColorBrush(Color.Parse("#FFFFFF")),
             BorderBrush = new SolidColorBrush(Color.Parse("#E0E0E0")),
-            BorderThickness = new Thickness(1),
+            BorderThickness = new Thickness(0.5),
             CornerRadius = new CornerRadius(6),
-            Margin = new Thickness(0, 8, 8, 6),
+            Margin = new Thickness(0, 8, 0, 6),
             Padding = new Thickness(4, 2),
             Child = content,
         };
@@ -926,8 +982,8 @@ public class DataGrid : TemplatedControl
         _headerClipper = new Border
         {
             ClipToBounds = true,
-            BorderBrush = new SolidColorBrush(Color.Parse("#D0D0D0")),
-            BorderThickness = new Thickness(0, 0.5, 0, 0.5),
+            BorderBrush = new SolidColorBrush(Color.Parse("#E8E8E8")),
+            BorderThickness = new Thickness(0, 0, 0, 0.5),
             Background = HeaderBackground,
             ZIndex = 10,
         };
@@ -950,57 +1006,83 @@ public class DataGrid : TemplatedControl
         {
             Orientation = Avalonia.Layout.Orientation.Horizontal,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
+            Margin = new Thickness(4, 2, 4, 3),
         };
         _hScrollBar.ValueChanged += OnHScrollBarChanged;
 
-        var root = new Grid
+        _tableGrid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"),
             ClipToBounds = true,
         };
+        _tableGrid.SizeChanged += (_, _) => UpdateTableClip();
 
-        Grid.SetRow(_headerClipper, 1);
+        Grid.SetRow(_headerClipper, 0);
         Grid.SetColumn(_headerClipper, 0);
-        root.Children.Add(_headerClipper);
+        _tableGrid.Children.Add(_headerClipper);
 
-        // Search bar
-        _searchBarBorder = BuildSearchBar();
-        Grid.SetRow(_searchBarBorder, 0);
-        Grid.SetColumn(_searchBarBorder, 0);
-        Grid.SetColumnSpan(_searchBarBorder, 2);
-        root.Children.Add(_searchBarBorder);
-        UpdateSearchBarVisibility();
-
-        Grid.SetRow(_scrollPanel, 2);
+        Grid.SetRow(_scrollPanel, 1);
         Grid.SetColumn(_scrollPanel, 0);
-        root.Children.Add(_scrollPanel);
+        _tableGrid.Children.Add(_scrollPanel);
 
-        Grid.SetRow(_vScrollBar, 2);
+        // 空状态与行区域同格，不随行的虚拟化和滚动偏移移动
+        _emptyState = BuildEmptyState();
+        Grid.SetRow(_emptyState, 1);
+        Grid.SetColumn(_emptyState, 0);
+        _tableGrid.Children.Add(_emptyState);
+
+        Grid.SetRow(_vScrollBar, 1);
         Grid.SetColumn(_vScrollBar, 1);
-        root.Children.Add(_vScrollBar);
+        _tableGrid.Children.Add(_vScrollBar);
+
+        Grid.SetRow(_hScrollBar, 2);
+        Grid.SetColumn(_hScrollBar, 0);
+        _tableGrid.Children.Add(_hScrollBar);
 
         _statusBar = new TextBlock
         {
             FontSize = 12,
             Foreground = new SolidColorBrush(Color.Parse("#666666")),
-            Margin = new Thickness(8, 2),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
         };
-        var statusBarBorder = new Border
+        _statusBarBorder = new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#F5F5F5")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#E0E0E0")),
-            BorderThickness = new Thickness(0, 1, 0, 0),
+            Background = HeaderBackground ?? new SolidColorBrush(Color.Parse("#F0F0F0")),
+            BorderBrush = new SolidColorBrush(Color.Parse("#E8E8E8")),
+            BorderThickness = new Thickness(0, 0.5, 0, 0),
+            Padding = new Thickness(12, 8),
             Child = _statusBar,
         };
-        Grid.SetRow(statusBarBorder, 3);
-        Grid.SetColumn(statusBarBorder, 0);
-        root.Children.Add(statusBarBorder);
+        Grid.SetRow(_statusBarBorder, 3);
+        Grid.SetColumn(_statusBarBorder, 0);
+        Grid.SetColumnSpan(_statusBarBorder, 2);
+        _tableGrid.Children.Add(_statusBarBorder);
 
-        Grid.SetRow(_hScrollBar, 4);
-        Grid.SetColumn(_hScrollBar, 0);
-        root.Children.Add(_hScrollBar);
+        _tableBorder = new Border
+        {
+            Background = Background ?? Brushes.White,
+            BorderBrush = BorderBrush,
+            BorderThickness = BorderThickness,
+            CornerRadius = CornerRadius,
+            ClipToBounds = true,
+            Child = _tableGrid,
+        };
+
+        var root = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*"),
+            ClipToBounds = true,
+        };
+
+        // Search bar
+        _searchBarBorder = BuildSearchBar();
+        Grid.SetRow(_searchBarBorder, 0);
+        root.Children.Add(_searchBarBorder);
+        UpdateSearchBarVisibility();
+
+        Grid.SetRow(_tableBorder, 1);
+        root.Children.Add(_tableBorder);
 
         ClipToBounds = true;
         LogicalChildren.Clear();
@@ -1038,8 +1120,80 @@ public class DataGrid : TemplatedControl
         e.Handled = true;
     }
 
+    private AtomEmpty BuildEmptyState()
+    {
+        _emptyClearButton = new AtomButton
+        {
+            Content = new StackPanel
+            {
+                Orientation = Avalonia.Layout.Orientation.Horizontal,
+                Spacing = 6,
+                Children =
+                {
+                    new Avalonia.Controls.Shapes.Path
+                    {
+                        Data = Geometry.Parse(
+                            "M12.531 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14v6a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341l.427-.473 M16.5 3.5l5 5 M21.5 3.5l-5 5"),
+                        Stroke = new SolidColorBrush(Color.Parse("#666666")),
+                        StrokeThickness = 1.75,
+                        Stretch = Stretch.Uniform,
+                        Width = 16,
+                        Height = 16,
+                        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                    },
+                    new TextBlock
+                    {
+                        Text = "清除筛选",
+                        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                    },
+                },
+            },
+            FontSize = 12,
+            Padding = new Thickness(10, 4),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            IsVisible = false,
+        };
+        Avalonia.Automation.AutomationProperties.SetName(_emptyClearButton, "清除筛选");
+        _emptyClearButton.Click += (_, _) =>
+        {
+            _searchDebounceTimer?.Stop();
+            _pendingSearchQuery = null;
+            if (_searchTextBox != null) _searchTextBox.Text = string.Empty;
+            _searchModel?.Clear();
+            ClearAllFilters();
+            Focus();
+        };
+
+        return new AtomEmpty
+        {
+            IsVisible = false,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Description = "暂无数据",
+            Footer = _emptyClearButton,
+        };
+    }
+
+    /// <summary>行数为零时显示空状态；筛选或搜索导致无结果时给出清除入口。</summary>
+    private void UpdateEmptyState()
+    {
+        if (_emptyState == null) return;
+
+        var empty = GetItemCount() == 0;
+        PseudoClasses.Set(":empty", empty);
+        _emptyState.IsVisible = empty;
+        if (!empty) return;
+
+        var filtering = Columns.Any(column => column.IsFiltered) || HasSearchDescriptors();
+        _emptyState.Description = filtering ? "没有匹配的行" : EmptyMessage ?? "暂无数据";
+        if (_emptyClearButton != null)
+            _emptyClearButton.IsVisible = filtering;
+    }
+
     private void UpdateStatusBar()
     {
+        UpdateEmptyState();
+
         if (_statusBar == null) return;
         int total = GetTotalItemCount();
         int filtered = GetItemCount();
@@ -1101,6 +1255,10 @@ public class DataGrid : TemplatedControl
         }
         foreach (var row in _realizedRows)
             row.InvalidateArrange();
+        // 冻结列阴影的可见性是在 DataGridScrollPanel.ArrangeOverride 里按 HorizontalOffset 算的，
+        // 所以这里必须让面板重新 arrange。否则拖水平滚动条回到最左边时，如果已实现的列集合没有变化
+        // （有 overscan），RefreshRealizedRowColumnsIfNeeded 会直接返回，阴影就一直留在屏幕上。
+        _scrollPanel?.InvalidateArrange();
     }
 
     private void OnVScrollBarChanged(object? sender, RoutedEventArgs e)
@@ -1152,6 +1310,10 @@ public class DataGrid : TemplatedControl
             _horizontalOffset = nextOffset;
             SyncHorizontalOffset();
             RefreshRealizedRowColumnsIfNeeded();
+            // 上面 offset 变化小于 0.5 就直接返回了，但"滚回最左边"往往只有零点几个像素的差值，
+            // 于是阴影的可见性永远不会被重算。这里每次都按当前状态无条件写一遍。
+            _scrollPanel?.UpdateFrozenShadowVisibility();
+            _headersPresenter?.UpdateFrozenShadowVisibility();
         }, DispatcherPriority.Render);
     }
 
@@ -1241,7 +1403,7 @@ public class DataGrid : TemplatedControl
                 double targetWidth = totalWeight > 0
                     ? remainingWidth * column.Width.Value / totalWeight
                     : 0;
-                double constrainedWidth = Math.Clamp(targetWidth, column.MinWidth, column.MaxWidth);
+                double constrainedWidth = Math.Clamp(targetWidth, column.GetLayoutMinWidth(), column.MaxWidth);
                 if (Math.Abs(constrainedWidth - targetWidth) < 0.01) continue;
 
                 column.SetActualWidth(constrainedWidth);
@@ -1311,13 +1473,7 @@ public class DataGrid : TemplatedControl
             }
         }
         if (_headerClipper != null)
-        {
-            bool hasVisibleHeader = Columns.Any(column =>
-                column.IsVisible && !string.IsNullOrWhiteSpace(column.Header?.ToString()));
-            _headerClipper.BorderThickness = hasVisibleHeader
-                ? new Thickness(0, 0.5, 0, 0.5)
-                : new Thickness(0, 0, 0, 0.5);
-        }
+            _headerClipper.BorderThickness = new Thickness(0, 0, 0, 0.5);
 
         _headersPresenter.InvalidateMeasure();
         _headersPresenter.InvalidateArrange();
@@ -1458,6 +1614,11 @@ public class DataGrid : TemplatedControl
 
     private void UpdateViewport()
     {
+        var sourceCount = (ItemsSource as System.Collections.ICollection)?.Count ?? -1;
+        var cachedCount = _cachedItems?.Count ?? -1;
+        if (sourceCount != cachedCount || (_realizedRows.Count == 0 && sourceCount > 0 && _templateApplied))
+        {
+        }
         if (_scrollPanel == null || ItemsSource == null)
         {
             ClearRows();
@@ -1467,6 +1628,14 @@ public class DataGrid : TemplatedControl
             return;
         }
         int itemCount = GetItemCount();
+        if (itemCount <= 0)
+        {
+            ClearRows();
+            _realizedFirstIndex = -1;
+            _realizedLastIndex = -1;
+            ClearPendingCurrentCellRestore();
+            return;
+        }
         double vpH = GetViewportHeight();
         if (vpH <= 0) vpH = 600;
 
@@ -1490,6 +1659,8 @@ public class DataGrid : TemplatedControl
                     row.IsSelected = selected;
             }
             _scrollPanel.InvalidateArrange();
+            _scrollPanel.UpdateFrozenShadowVisibility();
+            _headersPresenter?.UpdateFrozenShadowVisibility();
             if (SelectionUnit == DataGridSelectionUnit.Cell)
                 ApplyCellSelectionVisuals();
             RestorePendingCurrentCell();
@@ -1554,6 +1725,7 @@ public class DataGrid : TemplatedControl
             _rowPool.RemoveAt(_rowPool.Count - 1);
             row.IsVisible = true;
             ReuseRow(row, index, item);
+            row.UpdateCells();
             if (!_scrollPanel!.Children.Contains(row))
                 _scrollPanel.Children.Add(row);
         }
@@ -1748,7 +1920,7 @@ public class DataGrid : TemplatedControl
             }
         }
 
-        _verticalOffset = 0;
+        ResetScrollOffsets();
         SelectedIndex = -1;
         _selectionAnchorIndex = -1;
         _currentRow = null;
@@ -1761,6 +1933,26 @@ public class DataGrid : TemplatedControl
         UpdateScrollBars();
         UpdateViewport();
         SyncHeaderFilterIcons();
+    }
+
+    /// <summary>
+    /// 筛选结果变化时把横纵向偏移一起归零，并让已实现的行按新的列实现状态重建单元格。
+    /// 不能只把 HorizontalOffset 置零：行和表头只在 offset 差值超过半个像素时才会收到对应的
+    /// 重排，而带动画地拖滚动条回到 0 产生的正是这种零点几像素的差值，于是行会停在上一轮的
+    /// 偏移上。列实现签名一起失效，取消筛选后的第一帧就能重建出正确的列集合。
+    /// </summary>
+    private void ResetScrollOffsets()
+    {
+        _verticalOffset = 0;
+        _horizontalOffset = 0;
+        _pendingHorizontalOffset = 0;
+        _realizedColumnSignature = null;
+        _lastRealizedHorizontalOffset = double.NaN;
+        if (_hScrollBar != null)
+            _hScrollBar.Value = 0;
+        if (_vScrollBar != null)
+            _vScrollBar.Value = 0;
+        SyncHorizontalOffset();
     }
 
     private void SyncHeaderFilterIcons()
@@ -3307,9 +3499,28 @@ public class DataGrid : TemplatedControl
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 _searchRefreshQueued = false;
+                if (!HasSearchDescriptors())
+                {
+                    // Nothing is being searched for, so search can neither highlight nor hide a row.
+                    // RefreshResults would still raise ResultsChanged, and the handler clears every
+                    // realized row, which leaves the viewport empty right after a collection reset.
+                    return;
+                }
+
                 _searchAdapter?.RefreshResults();
             }, Avalonia.Threading.DispatcherPriority.Background);
         });
+    }
+
+    private bool HasSearchDescriptors()
+    {
+        foreach (var descriptor in _searchModel?.Descriptors ?? Array.Empty<SearchDescriptor>())
+        {
+            if (!string.IsNullOrEmpty(descriptor.Query) || descriptor.AllowEmpty)
+                return true;
+        }
+
+        return false;
     }
 
     public void RefreshRows()
@@ -3344,6 +3555,10 @@ public class DataGrid : TemplatedControl
             ScrollToFirstSelectedItem(GetItemsList().Cast<object>());
             ScrollIntoView(ScrollIntoViewItem);
         }
+        else if (change.Property == EmptyMessageProperty)
+        {
+            UpdateEmptyState();
+        }
         else if (change.Property == ScrollIntoViewItemProperty)
         {
             ScrollIntoView(ScrollIntoViewItem);
@@ -3370,8 +3585,55 @@ public class DataGrid : TemplatedControl
         else if (change.Property == SelectedIndexProperty) UpdateViewport();
         else if (change.Property == GridLinesVisibilityProperty)
         {
+            SyncHeaderSeparators();
             foreach (var row in _realizedRows) row.RefreshVisuals();
         }
+        else if (change.Property == BorderBrushProperty
+                 || change.Property == BorderThicknessProperty
+                 || change.Property == CornerRadiusProperty
+                 || change.Property == BackgroundProperty)
+        {
+            SyncTableBorder();
+        }
+        else if (change.Property == HeaderBackgroundProperty)
+        {
+            var headerBg = HeaderBackground ?? new SolidColorBrush(Color.Parse("#F0F0F0"));
+            if (_headerClipper != null)
+                _headerClipper.Background = headerBg;
+            if (_statusBarBorder != null)
+                _statusBarBorder.Background = headerBg;
+        }
+    }
+
+    private void SyncTableBorder()
+    {
+        if (_tableBorder == null) return;
+        _tableBorder.Background = Background ?? Brushes.White;
+        _tableBorder.BorderBrush = BorderBrush;
+        _tableBorder.BorderThickness = BorderThickness;
+        _tableBorder.CornerRadius = CornerRadius;
+        UpdateTableClip();
+    }
+
+    private void UpdateTableClip()
+    {
+        if (_tableGrid == null) return;
+        var width = _tableGrid.Bounds.Width;
+        var height = _tableGrid.Bounds.Height;
+        var radius = Math.Max(0, CornerRadius.TopLeft - Math.Max(BorderThickness.Left, BorderThickness.Top));
+        if (radius <= 0 || width <= 0 || height <= 0)
+        {
+            _tableGrid.Clip = null;
+            return;
+        }
+        _tableGrid.Clip = new RectangleGeometry(new Rect(0, 0, width, height), radius, radius);
+    }
+
+    private void SyncHeaderSeparators()
+    {
+        if (_headersPresenter == null) return;
+        foreach (var header in _headersPresenter.Children.OfType<DataGridColumnHeader>())
+            header.SyncSeparators();
     }
 
     private static void ApplyScrollBarTheme(ScrollBar scrollbar)
@@ -3505,6 +3767,12 @@ public class DataGrid : TemplatedControl
 
     private void OnItemErrorsChanged(object? sender, DataErrorsChangedEventArgs e)
     {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnItemErrorsChanged(sender, e), DispatcherPriority.Render);
+            return;
+        }
+
         if (sender is not INotifyDataErrorInfo indei) return;
 
         bool hasItemError = false;
@@ -3596,27 +3864,7 @@ internal class DataGridScrollPanel : Panel
         hOff = Math.Clamp(hOff, 0, maxHOff);
 
         EnsureFrozenShadows();
-
-        double scrollableEnd = leftFrozenW + scrollableW - hOff;
-        double rightFrozenMaxX = vpW - rightFrozenW;
-        if (rightFrozenMaxX < 0) rightFrozenMaxX = 0;
-        scrollableEnd = Math.Min(scrollableEnd, rightFrozenMaxX);
-
-        bool hasLeftShadow = leftFrozen > 0 && scrollableW > scrollableVisible && hOff > 0;
-        bool hasRightShadow = rightFrozen > 0 && scrollableW > scrollableVisible && hOff < maxHOff - 0.5;
-
-        if (_leftFrozenShadow != null)
-        {
-            _leftFrozenShadow.IsVisible = hasLeftShadow;
-            if (hasLeftShadow)
-                _leftFrozenShadow.Arrange(new Rect(leftFrozenW - 6, 0, 6, finalSize.Height));
-        }
-        if (_rightFrozenShadow != null)
-        {
-            _rightFrozenShadow.IsVisible = hasRightShadow;
-            if (hasRightShadow)
-                _rightFrozenShadow.Arrange(new Rect(scrollableEnd - 1, 0, 6, finalSize.Height));
-        }
+        UpdateFrozenShadowVisibility();
 
         var arrangedRows = 0;
         for (int i = 0; i < Children.Count; i++)
@@ -3634,10 +3882,59 @@ internal class DataGridScrollPanel : Panel
         return finalSize;
     }
 
+    /// <summary>
+    /// 按当前 HorizontalOffset 重新判定冻结列阴影的可见性与位置。
+    /// 之所以要从 ArrangeOverride 里单独抽出来、由 DataGrid 在偏移变化时直接调用：Avalonia 只在
+    /// Arrange 结果与上一次不同时才会把重排应用到视觉树，若偏移只差零点几个像素、或面板正好
+    /// 被跳过一次重排，阴影的 IsVisible 就会停在旧值上（表现为滚回最左边阴影不消失）。
+    /// </summary>
+    internal void UpdateFrozenShadowVisibility(Size? panelSize = null)
+    {
+        if (OwningGrid == null)
+            return;
+
+        var columns = OwningGrid.Columns;
+        int leftFrozen = Math.Min(OwningGrid.LeftFrozenColumnCount, columns.Count);
+        int rightFrozen = Math.Min(OwningGrid.RightFrozenColumnCount, columns.Count);
+        int totalCount = columns.Count;
+
+        double vpW = panelSize?.Width ?? (Bounds.Width > 0 ? Bounds.Width : OwningGrid.Bounds.Width);
+        double panelH = panelSize?.Height ?? Bounds.Height;
+        double leftFrozenW = OwningGrid.GetLeftFrozenWidth();
+        double rightFrozenW = OwningGrid.GetRightFrozenWidth();
+        double totalW = columns.Sum(c => c.GetEffectiveWidth());
+
+        double hOff = OwningGrid.HorizontalOffset;
+        double scrollableW = totalW - leftFrozenW - rightFrozenW;
+        double scrollableVisible = vpW - leftFrozenW - rightFrozenW;
+        if (scrollableVisible < 0) scrollableVisible = 0;
+        double maxHOff = Math.Max(0, scrollableW - scrollableVisible);
+        hOff = Math.Clamp(hOff, 0, maxHOff);
+
+        double scrollableEnd = leftFrozenW + scrollableW - hOff;
+        double rightFrozenMaxX = Math.Max(0, vpW - rightFrozenW);
+        scrollableEnd = Math.Min(scrollableEnd, rightFrozenMaxX);
+
+        bool hasLeftShadow = leftFrozen > 0 && scrollableW > scrollableVisible && hOff > 0.5;
+        bool hasRightShadow = rightFrozen > 0 && scrollableW > scrollableVisible && hOff < maxHOff - 0.5;
+
+        if (_leftFrozenShadow != null)
+        {
+            _leftFrozenShadow.IsVisible = hasLeftShadow;
+            if (hasLeftShadow)
+                _leftFrozenShadow.Arrange(new Rect(leftFrozenW - 6, 0, 6, panelH));
+        }
+        if (_rightFrozenShadow != null)
+        {
+            _rightFrozenShadow.IsVisible = hasRightShadow;
+            if (hasRightShadow)
+                _rightFrozenShadow.Arrange(new Rect(scrollableEnd - 1, 0, 6, panelH));
+        }
+    }
+
     private void EnsureFrozenShadows()
     {
         if (_leftFrozenShadow != null) return;
-
         _leftFrozenShadow = new Border
         {
             IsVisible = false,

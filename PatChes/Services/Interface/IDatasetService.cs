@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using PatChes.Models;
 using PatChes.Models.Dto;
+using SqlSugar;
 namespace PatChes.Services.Interface;
 
 public interface IDatasetService
@@ -25,7 +26,7 @@ public interface IDatasetService
     Task<int> SaveDatasetsAsync(IReadOnlyList<DatasetDto> datasetDtos);
     Task<bool> DeleteDatasetAsync(DatasetDto datasetDto);
     
-    Task<bool> DeleteDatasetsByProjectIdAsync(int projectId);
+    Task<bool> DeleteDatasetsByProjectIdAsync(int projectId, ISqlSugarClient? projectDb = null);
     
     Task InsertDatasetsWithVariablesAsync(IReadOnlyList<Dataset> datasets);
 }

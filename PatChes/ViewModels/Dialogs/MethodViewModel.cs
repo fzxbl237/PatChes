@@ -19,16 +19,16 @@ using PatChes.Services.Interface;
 using PatChes.Validations.Form;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using FluentValidation;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class MethodViewModel : ObservableObject, IDialogHostAware
+public partial class MethodViewModel : DialogViewModelBase
 {
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly IDocumentService _documentService;
     private readonly FormMethodValidator _formMethodValidator;
     private readonly IValidator<MethodDto> _validator;
@@ -38,8 +38,7 @@ public partial class MethodViewModel : ObservableObject, IDialogHostAware
     private int _projectId;
     private CdiscDataType _cdiscDataType;
 
-    public string? DialogHostName { get; set; }
-
+    
     [ObservableProperty]
     private string? _title;
 
@@ -61,19 +60,21 @@ public partial class MethodViewModel : ObservableObject, IDialogHostAware
 
     public MethodViewModel(
         IMessageService messageService,
+        INotificationService notificationService,
         IDocumentService documentService,
         ICurrentProjectService currentProjectService,
         FormMethodValidator formMethodValidator,
         IValidator<MethodDto> validator)
     {
         _messageService = messageService;
+        _notificationService = notificationService;
         _documentService = documentService;
         _currentProjectService = currentProjectService;
         _formMethodValidator = formMethodValidator;
         _validator = validator;
     }
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
         if (parameters.ContainsKey("Title"))
@@ -156,7 +157,7 @@ public partial class MethodViewModel : ObservableObject, IDialogHostAware
         var validationResult = await _validator.ValidateAsync(Method);
         if (!validationResult.IsValid)
         {
-            _messageService.Error(validationResult.Errors.First().ErrorMessage);
+            _notificationService.Error(validationResult.Errors.First().ErrorMessage);
             return;
         }
 
@@ -183,12 +184,12 @@ public partial class MethodViewModel : ObservableObject, IDialogHostAware
             } }
         }
         };
-        DialogHost.Close(DialogHostName ?? "Root", dialogResult);
+        Close(dialogResult);
     }
 
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName ?? "Root", new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

@@ -18,7 +18,6 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
     private readonly object _activeRefreshGate = new();
     private CancellationTokenSource? _activeRefreshCancellation;
     private Func<CancellationToken, Task>? _activeProjectRefresh;
-    private long _defineDataChangeVersion;
 
     protected ConfirmNavigationViewModelBase()
     {
@@ -26,23 +25,27 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
             ((ConfirmNavigationViewModelBase)recipient).ReceiveDefineDataChanged(message));
     }
 
-    protected long DefineDataChangeVersion => Interlocked.Read(ref _defineDataChangeVersion);
-
-    protected bool IsDefineDataVersionCurrent(long version) => DefineDataChangeVersion == version;
-
+    /// <summary>
+    /// 本页面是否是 define 区域当前显示的页面，由 OnNavigatedToAsync / OnNavigatedFromAsync 维护。
+    /// 只用来控制"要不要显示 loading"这类纯 UI 行为，不参与"要不要刷新数据"的判断：
+    /// 停在 FileView 时切换 Project，页面照样在后台刷新，回到 Define 就是新数据。
+    /// </summary>
     protected bool IsPageActive { get; private set; }
 
     private void ReceiveDefineDataChanged(DefineDataChangedMessage message)
     {
-        if (message.Reason == DefineDataChangeReason.LookupRefreshed)
-        {
-            if (IsPageActive)
-                ScheduleActiveProjectRefresh();
-            return;
-        }
 
-        if (message.Reason == DefineDataChangeReason.CurrentProjectChanged)
+        if (message.Reason is DefineDataChangeReason.LookupRefreshed or DefineDataChangeReason.DataRebuilt)
         {
+            // 这两者都表示"数据源已经就绪，可以加载了"，也是刷新的触发点：LookupRefreshed 保证
+            // 校验器拿到的是新项目的 lookup 表，DataRebuilt（导入 define 之后）让页面重新读库。
+            // 不看 IsPageActive —— 停在 FileView 时切换 Project 或导入也要在后台查库，
+            // 回到 Define 就是新数据。
+            ScheduleActiveProjectRefresh();
+        }
+        else if (message.Reason == DefineDataChangeReason.CurrentProjectChanged)
+        {
+            // 只把在途的那次刷新作废（它查的是旧项目），真正的刷新由紧随其后的 LookupRefreshed 触发。
             lock (_activeRefreshGate)
             {
                 var cancellation = _activeRefreshCancellation;
@@ -51,8 +54,20 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
             }
         }
 
-        var version = Interlocked.Increment(ref _defineDataChangeVersion);
-        OnDefineDataChanged(message);
+        RunOnUiThread(message);
+    }
+
+    private void RunOnUiThread(DefineDataChangedMessage message)
+    {
+        // LookupRefreshed 是从后台线程发出来的，而 OnDefineDataChanged 会改绑定属性，
+        // 所以统一回到 UI 线程执行。
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            OnDefineDataChanged(message);
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() => OnDefineDataChanged(message));
     }
 
     public IDisposable RegisterActiveProjectRefresh(Func<CancellationToken, Task> refresh)
@@ -61,6 +76,10 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
         {
             _activeProjectRefresh = refresh;
         }
+
+        // 每次进入页面都刷新，避免页面缓存与数据库数据脱节。
+        if (IsPageActive)
+            ScheduleActiveProjectRefresh();
 
         return new ActiveRefreshRegistration(this, refresh);
     }
@@ -91,16 +110,12 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
     {
         try
         {
-            var waitingLogged = false;
             while (IsLoading)
             {
-                if (!waitingLogged)
-                {
-                    waitingLogged = true;
-                }
-
                 await Task.Delay(25, cancellation.Token);
             }
+
+            cancellation.Token.ThrowIfCancellationRequested();
 
             Func<CancellationToken, Task>? refresh;
             lock (_activeRefreshGate)
@@ -154,6 +169,8 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
     {
         if (IsLoading)
         {
+            // 当前加载结束后重新读取，避免丢掉重叠触发的刷新。
+            ScheduleActiveProjectRefresh();
             return;
         }
 
@@ -185,25 +202,16 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
         return Task.CompletedTask;
     }
 
-    protected bool ProjectDataLoadCompleted { get; set; }
-
     protected virtual void OnDefineDataChanged(DefineDataChangedMessage message)
     {
-        ProjectDataLoadCompleted = false;
     }
 
     protected Task RefreshProjectDataAsync(Func<CancellationToken, Task> loadAsync, CancellationToken cancellationToken)
     {
-        if (ProjectDataLoadCompleted)
-            return Task.CompletedTask;
-
         return ExecuteLoadingAsync(async () =>
         {
-            var version = DefineDataChangeVersion;
             await loadAsync(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            if (IsDefineDataVersionCurrent(version))
-                ProjectDataLoadCompleted = true;
         });
     }
 

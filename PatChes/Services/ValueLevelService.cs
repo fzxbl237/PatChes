@@ -28,6 +28,7 @@ public class ValueLevelService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueS
             .Includes(o => o.VariableEntity)
             .Includes(o=>o.WhereClauses,wc=>wc.VariableEntity,var=>var.CodeList)
             .Includes(o => o.CodeList)
+            .Includes(o => o.Dictionary)
             .Includes(o => o.Method)
             .Includes(o => o.Comment)
             .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType)
@@ -37,6 +38,7 @@ public class ValueLevelService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueS
                 Method = o.Method,
                 //WhereClauses = o.WhereClauses,
                 CodeList = o.CodeList,
+                Dictionary = o.Dictionary,
                 Comment = o.Comment
             },true)
             .ToListAsync();
@@ -51,6 +53,7 @@ public class ValueLevelService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueS
         var (projectId, dataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<ValueLevel>()
             .Includes(o => o.CodeList)
+            .Includes(o => o.Dictionary)
             .Includes(o => o.WhereClauses)
             .Includes(o => o.Method)
             .Includes(o => o.Comment)
@@ -58,6 +61,7 @@ public class ValueLevelService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueS
             .Select(o => new ValueLevelDto
             {
                 CodeList = o.CodeList,
+                Dictionary = o.Dictionary,
                 Method = o.Method,
                 Comment = o.Comment
             }, true)
@@ -107,5 +111,45 @@ public class ValueLevelService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueS
         // var updated = await storage.AsUpdateable.ExecuteCommandAsync();
         //await issueService.SyncIssuesAsync(valueLevels, nameof(ValueLevelDto), dto => dto.Id);
         return executeCommandAsync;
+    }
+
+    public async Task<int> AssignMethodToValueLevelsAsync(int methodId, string methodUniqueId, IReadOnlyList<int> valueLevelIds)
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var ids = valueLevelIds.Distinct().Where(id => id > 0).ToList();
+        if (methodId == 0 || string.IsNullOrWhiteSpace(methodUniqueId) || projectId == 0 || ids.Count == 0)
+            return 0;
+
+        return await sqlSugar.Updateable<ValueLevel>()
+            .SetColumns(valueLevel => new ValueLevel
+            {
+                MethodId = methodId,
+                MethodUniqueId = methodUniqueId
+            })
+            .Where(valueLevel => ids.Contains(valueLevel.Id) &&
+                                 valueLevel.ProjectId == projectId &&
+                                 valueLevel.CdiscDataType == dataType &&
+                                 valueLevel.MethodId == 0)
+            .ExecuteCommandAsync();
+    }
+
+    public async Task<int> AssignCommentToValueLevelsAsync(int commentId, string commentUniqueId, IReadOnlyList<int> valueLevelIds)
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var ids = valueLevelIds.Distinct().Where(id => id > 0).ToList();
+        if (commentId == 0 || string.IsNullOrWhiteSpace(commentUniqueId) || projectId == 0 || ids.Count == 0)
+            return 0;
+
+        return await sqlSugar.Updateable<ValueLevel>()
+            .SetColumns(valueLevel => new ValueLevel
+            {
+                CommentId = commentId,
+                CommentUniqueId = commentUniqueId
+            })
+            .Where(valueLevel => ids.Contains(valueLevel.Id) &&
+                                 valueLevel.ProjectId == projectId &&
+                                 valueLevel.CdiscDataType == dataType &&
+                                 valueLevel.CommentId == 0)
+            .ExecuteCommandAsync();
     }
 }

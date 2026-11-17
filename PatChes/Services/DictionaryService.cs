@@ -128,6 +128,12 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
             .Select(x => x.DictionaryId)
             .Distinct()
             .ToListAsync();
+        var valueLevelDictionaryIds = await sqlSugar.Queryable<ValueLevel>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.DictionaryId > 0)
+            .Select(x => x.DictionaryId)
+            .Distinct()
+            .ToListAsync();
+        variableIds.AddRange(valueLevelDictionaryIds);
         return variableIds.ToHashSet();
     }
 
@@ -137,6 +143,15 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
         {
             await sqlSugar.Updateable<Variable>()
                 .SetColumns(x => new Variable
+                {
+                    DictionaryId = 0,
+                    DictionaryUniqueId = string.Empty,
+                    CodeListUniqueId = string.Empty
+                })
+                .Where(x => x.ProjectId == dictionary.ProjectId && x.CdiscDataType == dictionary.CdiscDataType && x.DictionaryId == dictionary.Id)
+                .ExecuteCommandAsync();
+            await sqlSugar.Updateable<ValueLevel>()
+                .SetColumns(x => new ValueLevel
                 {
                     DictionaryId = 0,
                     DictionaryUniqueId = string.Empty,

@@ -76,7 +76,7 @@ public sealed class DefineXmlExportService(
             .Where(x => x.ProjectId == projectId && x.CdiscDataType == type)
             .OrderBy(x => x.UniqueId).ToListAsync();
 
-        FillMissingValueLevelCodeListUniqueIds(valueLevels, codeLists);
+        FillMissingValueLevelCodeListUniqueIds(valueLevels, codeLists, dictionaries);
 
         var whereByValueLevel = whereClauses.GroupBy(x => x.ValueLevelId)
             .ToDictionary(x => x.Key, x => x.ToList());
@@ -99,7 +99,7 @@ public sealed class DefineXmlExportService(
     {
         var standard = type == CdiscDataType.Sdtm ? "SDTMIG" : "ADaMIG";
         var version = type == CdiscDataType.Sdtm ? Description(project.SdtmIgVersion) : Description(project.AdamIgVersion);
-        var study = Part(project.ProjectCode, "STUDY");
+        var study = Part(project.ProtocolCode, "STUDY");
         var fileOid = $"{study}.{standard}.{version}";
         var lang = project.Language == Language.Zh ? "zh" : "en";
         var settings = new XmlWriterSettings
@@ -125,7 +125,7 @@ public sealed class DefineXmlExportService(
 
         w.WriteStartElement("Study", Odm); w.WriteAttributeString("OID", fileOid);
         w.WriteStartElement("GlobalVariables", Odm);
-        Element(w, "StudyName", project.ProjectCode); Element(w, "StudyDescription", project.ProtocolDescription); Element(w, "ProtocolName", project.ProtocolCode);
+        Element(w, "StudyName", project.ProtocolCode); Element(w, "StudyDescription", project.ProtocolDescription); Element(w, "ProtocolName", project.ProtocolCode);
         w.WriteEndElement();
         w.WriteStartElement("MetaDataVersion", Odm);
         w.WriteAttributeString("OID", $"MDV.{fileOid}"); w.WriteAttributeString("Name", $"Study {study} Data Definitions");
@@ -147,10 +147,15 @@ public sealed class DefineXmlExportService(
     private static void WriteStandards(XmlWriter w, CdiscDataType type, string standard, string version, IReadOnlyList<CodeList> lists)
     {
         w.WriteStartElement("def", "Standards", Def);
-        var ct = lists.Select(x => x.Terminology).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
-        if (!string.IsNullOrWhiteSpace(ct))
+        // 每个 CodeList 由自己的 Terminology 决定引用哪个 CT 标准版本，这里为用到的每个版本
+        // 各声明一个 def:Standard，避免 CodeList 的 StandardOID 指向不存在的标准。
+        var ctVersions = lists
+            .Select(list => list.Terminology)
+            .Where(terminology => !string.IsNullOrWhiteSpace(terminology))
+            .Select(terminology => TerminologyVersion(terminology!))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var ctVersion in ctVersions)
         {
-            var ctVersion = TerminologyVersion(ct);
             w.WriteStartElement("def", "Standard", Def); Attr(w, "OID", ControlledTerminologyStandardOid(type, ctVersion));
             Attr(w, "Name", "CDISC/NCI"); Attr(w, "Type", "CT"); Attr(w, "Version", ctVersion); Attr(w, "PublishingSet", type == CdiscDataType.Sdtm ? "SDTM" : "ADaM"); Attr(w, "Status", "FINAL"); w.WriteEndElement();
         }
@@ -282,7 +287,7 @@ public sealed class DefineXmlExportService(
             var itemOid = ValueItem(v, variables, whereByValueLevel);
             var name = itemOid[("IT." + dataset + ".").Length..];
             var sasFieldName = Part(v.Variable, "VARIABLE");
-            Item(w, itemOid, name, sasFieldName, v.Type, v.Length, v.Digits, v.Format, v.Label, v.CodeListUniqueId, null, v.Origin, v.Source, v.Pages, v.Predecessor, v.CommentUniqueId, null, dictionaries, annotatedCrfId, lang);
+            Item(w, itemOid, name, sasFieldName, v.Type, v.Length, v.Digits, v.Format, v.Label, v.CodeListUniqueId, v.DictionaryUniqueId, v.Origin, v.Source, v.Pages, v.Predecessor, v.CommentUniqueId, null, dictionaries, annotatedCrfId, lang);
         }
     }
 
@@ -301,17 +306,19 @@ public sealed class DefineXmlExportService(
             Attr(w, "CodeListOID", $"CL.{Part(dictionaryId, "DICTIONARY")}");
             w.WriteEndElement();
         }
-        if (!string.IsNullOrWhiteSpace(origin) || !string.IsNullOrWhiteSpace(source) || !string.IsNullOrWhiteSpace(predecessor))
+        if (!string.IsNullOrWhiteSpace(origin) || !string.IsNullOrWhiteSpace(source) ||
+            !string.IsNullOrWhiteSpace(predecessor) || !string.IsNullOrWhiteSpace(pages))
         {
             w.WriteStartElement("def", "Origin", Def);
             Attr(w, "Type", string.IsNullOrWhiteSpace(origin) ? "Other" : origin);
             Optional(w, null, "Source", null, source);
             if (string.Equals(origin, "Predecessor", StringComparison.OrdinalIgnoreCase))
                 Description(w, predecessor, lang);
-            if (string.Equals(origin, "Collected", StringComparison.OrdinalIgnoreCase) &&
-                (string.Equals(source, "Investigator", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(source, "Subject", StringComparison.OrdinalIgnoreCase)))
+            if (!string.IsNullOrWhiteSpace(pages))
             {
+                // Page references apply regardless of the origin type.
+
+
                 DocumentRef(w, annotatedCrfId, pages);
             }
             w.WriteEndElement();
@@ -330,7 +337,7 @@ public sealed class DefineXmlExportService(
             Attr(w, "DataType", DataType(dictionary.DataType));
             w.WriteStartElement("ExternalCodeList", Odm);
             Attr(w, "Dictionary", dictionary.DictionaryName ?? dictionary.Name ?? Part(dictionary.UniqueId, "DICTIONARY"));
-            Optional(w, null, "Version", null, dictionary.Version);
+            Attr(w, "Version", dictionary.Version ?? string.Empty);
             w.WriteEndElement();
             w.WriteEndElement();
         }
@@ -338,25 +345,32 @@ public sealed class DefineXmlExportService(
         foreach (var list in lists)
         {
             w.WriteStartElement("CodeList", Odm); Attr(w, "OID", $"CL.{Part(list.UniqueId, "CODELIST")}"); Attr(w, "Name", list.Name ?? Part(list.UniqueId, "CODELIST")); Attr(w, "DataType", DataType(list.Type)); Optional(w, "def", "CommentOID", Def, Comment(list.CommentUniqueId));
-            var terminologyVersion = lists.Select(x => x.Terminology).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
-            if (!string.IsNullOrWhiteSpace(terminologyVersion))
-                Attr(w, "def", "StandardOID", Def,
-                    ControlledTerminologyStandardOid(type, TerminologyVersion(terminologyVersion)));
+            // 是否引用 CT 标准由该 CodeList 自己的 Terminology 决定：为空即非标准术语表，
+            // 标成 def:IsNonStandard，预览时显示 [Non Standard]。
+            var terminologyVersion = string.IsNullOrWhiteSpace(list.Terminology)
+                ? null
+                : TerminologyVersion(list.Terminology);
+            if (terminologyVersion != null)
+                Attr(w, "def", "StandardOID", Def, ControlledTerminologyStandardOid(type, terminologyVersion));
+            else
+                Attr(w, "def", "IsNonStandard", Def, "Yes");
             var listTerms = terms.Where(x => x.CodeListId == list.Id).OrderBy(x => x.Order).ToList();
-            var isEnumeratedList = listTerms.All(x => string.IsNullOrWhiteSpace(x.Code) && string.IsNullOrWhiteSpace(x.DecodedValue));
+            var isEnumeratedList = listTerms.All(x => string.IsNullOrWhiteSpace(x.DecodedValue));
             if (listTerms.Count == 0)
             {
                 w.WriteStartElement("EnumeratedItem", Odm);
                 Attr(w, "CodedValue", string.Empty);
-                Attr(w, "def", "ExtendedValue", Def, "Yes");
+                if (terminologyVersion != null)
+                    Attr(w, "def", "ExtendedValue", Def, "Yes");
                 w.WriteEndElement();
             }
             foreach (var term in listTerms)
             {
                 w.WriteStartElement(isEnumeratedList ? "EnumeratedItem" : "CodeListItem", Odm); Attr(w, "CodedValue", term.Name); Attr(w, "OrderNumber", term.Order.ToString(CultureInfo.InvariantCulture));
-                if (string.IsNullOrWhiteSpace(term.Code) && !string.IsNullOrWhiteSpace(term.Name))
+                // 只有引用了 CT 标准的 CodeList 才谈得上"扩展值"：非标准术语表中的值不打 [*]。
+                if (terminologyVersion != null && string.IsNullOrWhiteSpace(term.Code) && !string.IsNullOrWhiteSpace(term.Name))
                     Attr(w, "def", "ExtendedValue", Def, "Yes");
-                if (!isEnumeratedList) { w.WriteStartElement("Decode", Odm); Translated(w, term.DecodedValue, lang); w.WriteEndElement(); }
+                if (!isEnumeratedList && !string.IsNullOrWhiteSpace(term.DecodedValue)) { w.WriteStartElement("Decode", Odm); Translated(w, term.DecodedValue, lang); w.WriteEndElement(); }
                 if (!string.IsNullOrWhiteSpace(term.Code))
                 {
                     w.WriteStartElement("Alias", Odm); Attr(w, "Name", term.Code); Attr(w, "Context", "nci:ExtCodeID"); w.WriteEndElement();
@@ -438,13 +452,13 @@ public sealed class DefineXmlExportService(
         documents.Any(x => string.Equals(x.UniqueId, uniqueId, StringComparison.OrdinalIgnoreCase));
 
     private static string ImplementationGuideStandardOid(string standard, string version) =>
-        $"STD.{OidPart(standard, "STANDARD")}.{OidPart(version, "VERSION")}";
+        $"STD.{OidPart(standard, "STANDARD")} {OidPart(version, "VERSION")}";
 
     private static string ControlledTerminologyStandardOid(CdiscDataType type, string version) =>
-        $"STD.{(type == CdiscDataType.Sdtm ? "SDTM" : "ADaM")}.CT.{OidPart(version, "VERSION")}";
+        $"STD.{(type == CdiscDataType.Sdtm ? "SDTM" : "ADaM")} {OidPart(version, "VERSION")}";
 
     private static string OidPart(string? value, string fallback) =>
-        Regex.Replace(Part(value, fallback), @"\s+", ".");
+        Regex.Replace(Part(value, fallback), @"\s+", " ");
 
     private static string Part(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
     private static string? MethodOid(string? value) => string.IsNullOrWhiteSpace(value) ? null : $"MT.{Part(value, "METHOD")}";
@@ -484,9 +498,15 @@ public sealed class DefineXmlExportService(
             var prefix = includeDataset || index > 0 ? $"{dataset}." : string.Empty;
             return $"{prefix}{Part(x.Variable, "VARIABLE")}.{Comparator(x.Comparator)}";
         });
-        var values = string.Concat(clauses.Select(x => Part(x.Values, "VALUE")));
+        var values = string.Concat(clauses.Select(OidValues));
         return descriptors.Append(values);
     }
+
+    private static string OidValues(WhereClause clause) =>
+        IsInOperator(clause.Comparator) ? string.Concat(Values(clause.Values)) : Part(clause.Values, "VALUE");
+
+    private static bool IsInOperator(string? comparator) =>
+        Regex.IsMatch(comparator?.Trim() ?? string.Empty, @"^(?:NOT\s+)?IN$", RegexOptions.IgnoreCase);
 
     private static bool HasConditions(ValueLevel level, IReadOnlyDictionary<int, List<WhereClause>> map) =>
         ParseWhereClause(level.WhereClause).Count > 0 || (map.TryGetValue(level.Id, out var stored) && stored.Count > 0);
@@ -547,15 +567,28 @@ public sealed class DefineXmlExportService(
 
     private static void FillMissingValueLevelCodeListUniqueIds(
         IEnumerable<ValueLevel> valueLevels,
-        IReadOnlyList<CodeList> codeLists)
+        IReadOnlyList<CodeList> codeLists,
+        IReadOnlyList<Models.Dictionary> dictionaries)
     {
         var uniqueIdById = codeLists
             .Where(codeList => codeList.Id > 0 && !string.IsNullOrWhiteSpace(codeList.UniqueId))
             .GroupBy(codeList => codeList.Id)
             .ToDictionary(group => group.Key, group => group.First().UniqueId);
+        var dictionaryUniqueIdById = dictionaries
+            .Where(dictionary => dictionary.Id > 0 && !string.IsNullOrWhiteSpace(dictionary.UniqueId))
+            .GroupBy(dictionary => dictionary.Id)
+            .ToDictionary(group => group.Key, group => group.First().UniqueId);
 
         foreach (var valueLevel in valueLevels)
         {
+            // 引用的可能是 codelist，也可能是 dictionary（两者都存在 CodeListUniqueId 里）。
+            if (valueLevel.DictionaryId > 0 && dictionaryUniqueIdById.TryGetValue(valueLevel.DictionaryId, out var dictionaryUniqueId))
+            {
+                valueLevel.DictionaryUniqueId = dictionaryUniqueId;
+                valueLevel.CodeListUniqueId = dictionaryUniqueId;
+                continue;
+            }
+
             if (!string.IsNullOrWhiteSpace(valueLevel.CodeListUniqueId))
                 continue;
 

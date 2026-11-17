@@ -130,7 +130,7 @@
                 x:Name="CommentsGrid"
                 Background="White"
                 BorderBrush="#D0D0D0"
-                BorderThickness="1"
+                BorderThickness="0.5"
                 ColumnHeaderHeight="34"
                 Grid.Row="0"
                 Grid.RowSpan="2"
@@ -162,6 +162,11 @@
                                     Header="Link Variables"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=LinkOutlined}" />
                                 <atom:MenuItem
+                                    Command="{Binding #Root.((vm:CommentsViewModel)DataContext).AssignCommentValueLevelsCommand}"
+                                    CommandParameter="{Binding}"
+                                    Header="Link ValueLevels"
+                                    Icon="{antd-icons:AntDesignIconProvider Kind=LinkOutlined}" />
+                                <atom:MenuItem
                                     Command="{Binding #Root.((vm:CommentsViewModel)DataContext).DeleteSelectedCommand}"
                                     CommandParameter="{Binding #CommentsGrid.SelectedItems}"
                                     Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
@@ -172,11 +177,11 @@
                 </customGrid:DataGrid.Styles>
                 <customGrid:DataGrid.SearchBarRightContent>
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <atom:ToggleSwitch
+                        <ToggleButton
+                            Classes="status-filter"
                             IsChecked="{Binding IsErrorOnly}"
-                            OffContent="All"
-                            OnContent="Has Error"
-                            VerticalAlignment="Center" />
+                            VerticalAlignment="Center"
+                            atom:ToolTip.Tip="Toggle error-only filter" />
                         <atom:Button
                             Color="Default"
                             Command="{Binding AddCommentCommand}"
@@ -192,7 +197,7 @@
                         Header="Id"
                         IsReadOnly="False"
                         Width="200" />
-                    <customGrid:DataGridTextColumn
+                    <customGrid:DataGridPopupColumn
                         Binding="{Binding Description}"
                         Header="Description"
                         IsReadOnly="False"

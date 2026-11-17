@@ -34,12 +34,14 @@ using PatChes.Views.Defines;
 using PatChes.Views.Dialogs;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
+using PatChes.Messages;
 using DynamicData;
 using DynamicData.Alias;
 using DynamicData.Binding;
+using AsyncNavigation;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
-using AsyncNavigation.Abstractions;
 using PatChes.Models.Settings;
 using ReactiveUI;
 using SqlSugar;
@@ -52,11 +54,14 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
     private readonly IRegionManager _regionManager;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IDefineExcelExportService _defineExcelExportService;
+    private readonly IDefineExcelImportService _defineExcelImportService;
     private readonly IDefineXmlExportService _defineXmlExportService;
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private const string DefineRegionName = "SdtmDefineRegion";
     private static readonly TimeSpan FallbackMotionDurationMid = TimeSpan.FromMilliseconds(200);
     private CancellationTokenSource? _pendingNavigateCts;
+    private bool _isDefineExcelImporting;
 
     public ThemeConfig SegmentedConfig { get; }
 
@@ -86,9 +91,7 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
         new(){Content = "Documents"},
         new(){Content = "Define Issues"}
     ];
-
-    [ObservableProperty]
-    private TabItemData? _selectedTabStripItem;
+    
     
     [ObservableProperty]
     private SegmentedItem? _selectedSegmentedItem;
@@ -105,15 +108,19 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
         IRegionManager regionManager,
         ICurrentProjectService currentProjectService,
         IDefineExcelExportService defineExcelExportService,
+        IDefineExcelImportService defineExcelImportService,
         IDefineXmlExportService defineXmlExportService,
-        IMessageService messageService)
+        IMessageService messageService,
+        INotificationService notificationService)
     {
         _sqlSugar = sqlSugar;
         _regionManager = regionManager;
         _currentProjectService = currentProjectService;
         _defineExcelExportService = defineExcelExportService;
+        _defineExcelImportService = defineExcelImportService;
         _defineXmlExportService = defineXmlExportService;
         _messageService = messageService;
+        _notificationService = notificationService;
         SegmentedConfig = BuildControlConfig(ControlAlgorithmMode.Global);
         // _sqlSugar.CodeFirst.InitTables<Comment>();
         // _sqlSugar.CodeFirst.InitTables<Variable>();
@@ -126,10 +133,13 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
                 new ControlTokenIdentity("AtomUI", "Segmented"),
                 new ControlThemeConfigBuilder()
                     .WithAlgorithm(algorithm)
-                    .WithToken("ItemActiveBg","#ebedf0")
-                    .WithToken("ItemSelectedBg","#000000")
+                    .WithToken("ItemActiveBg","#00000000")
+                    // .WithToken("ItemSelectedBg","#000000")
+                    .WithToken("TrackBg","#ffffff")
+                    .WithToken("ItemSelectedBg","#516891")
                     .WithToken("ItemSelectedColor","#ffffff")
-                    .WithToken("ItemHoverBg","#ebedf0")
+                    // .WithToken("ItemSelectedColor","#ffffff")
+                    .WithToken("ItemHoverBg","#00000000")
                     .Build())
             .Build();
     }
@@ -168,7 +178,54 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
         }
         catch (Exception exception)
         {
-            _messageService.Error($"Export Define Excel failed: {exception.Message}");
+            _notificationService.Error($"Export Define Excel failed: {exception.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportDefineExcelAsync()
+    {
+        if (_currentProjectService.CurrentProject == null)
+        {
+            _messageService.Error("Please select a project before importing");
+            return;
+        }
+
+        if (_isDefineExcelImporting)
+            return;
+
+        var topLevel = TopLevel.GetTopLevel(AtomUI.Desktop.Controls.Window.GetMainWindow());
+        if (topLevel == null)
+            return;
+
+        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import Define Excel",
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("Excel File") { Patterns = ["*.xlsx"] }]
+        });
+        var file = files.FirstOrDefault();
+        if (file == null)
+            return;
+
+        try
+        {
+            _isDefineExcelImporting = true;
+            await using var inputStream = await file.OpenReadAsync();
+            var result = await _defineExcelImportService.ImportAsync(inputStream);
+            WeakReferenceMessenger.Default.Send(new DefineDataChangedMessage(DefineDataChangeReason.DataRebuilt));
+            _notificationService.Success(
+                $"Imported {result.DatasetCount} dataset(s), {result.VariableCount} variable(s), {result.ValueLevelCount} value level(s), {result.CodeListCount} codelist(s), {result.TermCount} term(s), {result.MethodCount} method(s), {result.CommentCount} comment(s), {result.DocumentCount} document(s) and {result.DictionaryCount} dictionary(ies)");
+            if (result.Warnings.Count > 0)
+                _notificationService.Warning(string.Join(" ", result.Warnings));
+        }
+        catch (Exception exception)
+        {
+            _notificationService.Error($"Import Define Excel failed: {exception.Message}");
+        }
+        finally
+        {
+            _isDefineExcelImporting = false;
         }
     }
 
@@ -193,7 +250,7 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
         }
         catch (Exception exception)
         {
-            _messageService.Error($"Preview Define XML failed: {exception.Message}");
+            _notificationService.Error($"Preview Define XML failed: {exception.Message}");
         }
     }
 
@@ -213,6 +270,29 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
         transformer.Load(xslReader);
         transformer.Transform(xmlReader, null, output);
         return output.ToString();
+    }
+
+    private const string DefineXslFileName = "define2-1-0.xsl";
+
+    /// <summary>
+    /// 把 define2-1-0.xsl 复制到导出的 xml 所在目录；该目录里已经有同名文件时不覆盖。
+    /// </summary>
+    private static void CopyStyleSheet(string? xmlPath)
+    {
+        if (string.IsNullOrWhiteSpace(xmlPath))
+            return;
+
+        var directory = Path.GetDirectoryName(xmlPath);
+        if (string.IsNullOrWhiteSpace(directory))
+            return;
+
+        var targetPath = Path.Combine(directory, DefineXslFileName);
+        if (File.Exists(targetPath))
+            return;
+
+        using var xslStream = AssetLoader.Open(new Uri("avares://PatChes/Assets/define2-1-0.xsl"));
+        using var targetStream = File.Create(targetPath);
+        xslStream.CopyTo(targetStream);
     }
 
     [RelayCommand]
@@ -243,11 +323,24 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
             await using var outputStream = await file.OpenWriteAsync();
             outputStream.SetLength(0);
             await _defineXmlExportService.ExportAsync(outputStream);
+
+            // xml 里的 xml-stylesheet 指向同目录的 define2-1-0.xsl，样式表要一起导出到同一个文件夹，
+            // 浏览器直接打开 xml 才能渲染成 define 报表。
+            try
+            {
+                CopyStyleSheet(file.Path.LocalPath);
+            }
+            catch (Exception exception)
+            {
+                _notificationService.Warning(
+                    $"Define XML exported, but copying {DefineXslFileName} failed: {exception.Message}");
+            }
+
             _messageService.Success("Define XML exported successfully");
         }
         catch (Exception exception)
         {
-            _messageService.Error($"Export Define XML failed: {exception.Message}");
+            _notificationService.Error($"Export Define XML failed: {exception.Message}");
         }
     }
 
@@ -302,6 +395,19 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
         return FallbackMotionDurationMid;
     }
     
+    public override async Task OnNavigatedToAsync(NavigationContext context)
+    {
+        await base.OnNavigatedToAsync(context);
+        if (SelectedSegmentedItem is not { Content: string header } || string.IsNullOrWhiteSpace(header))
+            return;
+        if (!_regionManager.TryGetRegion(DefineRegionName, out _))
+            return;
+
+        // Coming back from FileView does not re-enter the inner Datasets/Variables/… region.
+        // Re-request the current page so it gets OnNavigatedToAsync (IsPageActive, PropertyChanged).
+        await _regionManager.RequestNavigateAsync(DefineRegionName, header);
+    }
+
     [RelayCommand]
     private async Task Load()
     {

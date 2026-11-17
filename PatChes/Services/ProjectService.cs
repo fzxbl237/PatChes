@@ -12,10 +12,11 @@ using SqlSugar;
 namespace PatChes.Services;
 
 public class ProjectService(
-    ISqlSugarClient sqlSugar,
+    SqlSugarScope sqlSugar,
     IMapper mapper,
     IIssueService issueService,
     IDatasetService datasetService,
+    ILookupStore lookupStore,
     ILiteDatabase liteDatabase) : IProjectService
 {
     public async Task<List<Project>> GetAllProjectsAsync()
@@ -37,16 +38,37 @@ public class ProjectService(
     public async Task<int> DeleteProjectAsync(ProjectDto projectDto)
     {
         var projectId = projectDto.Id;
-        if (projectId > 0)
+        if (projectId <= 0)
+            return 0;
+
+        var projectDb = sqlSugar.GetConnectionScope("project");
+        await projectDb.Ado.BeginTranAsync();
+        int deletedProjects;
+        try
         {
-            await datasetService.DeleteDatasetsByProjectIdAsync(projectId);
-            await sqlSugar.Deleteable<DefineIssue>()
+            await datasetService.DeleteDatasetsByProjectIdAsync(projectId, projectDb);
+
+            await projectDb.Deleteable<DefineIssue>()
                 .Where(issue => issue.ProjectId == projectId)
                 .ExecuteCommandAsync();
-            DeleteProjectFiles(projectId);
+
+            deletedProjects = await projectDb.Deleteable(mapper.Map<Project>(projectDto)).ExecuteCommandAsync();
+
+            await projectDb.Ado.CommitTranAsync();
+        }
+        catch
+        {
+            await projectDb.Ado.RollbackTranAsync();
+            throw;
         }
 
-        return await sqlSugar.Deleteable(mapper.Map<Project>(projectDto)).ExecuteCommandAsync();
+        await lookupStore.RefreshAllAsync();
+
+        // Attachments live in LiteDB and cannot join the transaction, so they are removed
+        // only after the database changes are committed.
+        DeleteProjectFiles(projectId);
+
+        return deletedProjects;
     }
 
     private void DeleteProjectFiles(int projectId)
@@ -57,7 +79,10 @@ public class ProjectService(
             .ToList();
         foreach (var file in projectFiles)
         {
-            liteDatabase.FileStorage.Delete(file.StorageId.ToString());
+            var storageId = file.StorageId.ToString();
+            if (liteDatabase.FileStorage.Exists(storageId))
+                liteDatabase.FileStorage.Delete(storageId);
+
             files.Delete(file.Id);
         }
     }

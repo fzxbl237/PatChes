@@ -10,11 +10,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <StackPanel Margin="32" MinWidth="680" Spacing="20">
-        <atom:TextBlock
-            FontSize="22"
-            FontWeight="Bold"
-            Text="Build Value Levels" />
+    <StackPanel MinWidth="680" Spacing="20">
         <Grid ColumnDefinitions="180,*" RowDefinitions="Auto,Auto" RowSpacing="16">
             <atom:TextBlock
                 Grid.Row="0"

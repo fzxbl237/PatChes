@@ -36,8 +36,10 @@ namespace PatChes.ViewModels.Defines;
 public partial class CommentsViewModel : ConfirmNavigationViewModelBase
 {
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly ICommentService _commentService;
     private readonly IVariableService _variableService;
+    private readonly IValueLevelService _valueLevelService;
     private readonly IDocumentService _documentService;
     private readonly IIssueService _issueService;
     private readonly IDialogHostService _dialogHostService;
@@ -69,8 +71,10 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
 
     public CommentsViewModel(
         IMessageService messageService,
+        INotificationService notificationService,
         ICommentService commentService,
         IVariableService variableService,
+        IValueLevelService valueLevelService,
         IDocumentService documentService,
         IIssueService issueService,
         IDialogHostService dialogHostService,
@@ -82,8 +86,10 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         ILookupStore lookupStore)
     {
         _messageService = messageService;
+        _notificationService = notificationService;
         _commentService = commentService;
         _variableService = variableService;
+        _valueLevelService = valueLevelService;
         _documentService = documentService;
         _issueService = issueService;
         _dialogHostService = dialogHostService;
@@ -307,7 +313,30 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             commentDto.Id,
             commentDto.UniqueId,
             variableIds);
-        _messageService.Success($"Assigned comment to {assignedCount} variable(s).");
+        _notificationService.Success($"Assigned comment to {assignedCount} variable(s).");
+    }
+
+    [RelayCommand]
+    private async Task AssignCommentValueLevelsAsync(CommentDto commentDto)
+    {
+        if (commentDto.Id == 0 || string.IsNullOrWhiteSpace(commentDto.UniqueId))
+        {
+            _messageService.Error("Please save the comment before assigning value levels.");
+            return;
+        }
+
+        var result = await _dialogHostService.ShowDialogAsync("AssignCommentValueLevelsDialog", new DialogParameters());
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<int>>("ValueLevelIds", out var valueLevelIds))
+        {
+            return;
+        }
+
+        var assignedCount = await _valueLevelService.AssignCommentToValueLevelsAsync(
+            commentDto.Id,
+            commentDto.UniqueId,
+            valueLevelIds);
+        _notificationService.Success($"Assigned comment to {assignedCount} value level(s).");
     }
 
     [RelayCommand]
@@ -364,7 +393,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             UnregisterCommentDtoPropertyChanged(commentDto);
         _sourceCache.Remove(selectedComments);
         MarkDuplicates();
-        _messageService.Success($"{selectedComments.Count} comment(s) deleted successfully.");
+        _notificationService.Success($"{selectedComments.Count} comment(s) deleted successfully.");
     }
 
     private void MarkDuplicates()
@@ -418,18 +447,6 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         _activeProjectRefresh?.Dispose();
         _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
 
-        if (!ProjectDataLoadCompleted)
-        {
-            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
-            return;
-        }
-
-        foreach (var commentDto in _sourceCache.Items)
-        {
-            UnregisterCommentDtoPropertyChanged(commentDto);
-            RegisterCommentDtoPropertyChanged(commentDto);
-        }
-        await RefreshReferencedFlagsAsync();
     }
 
     private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
@@ -464,8 +481,6 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
 
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         await base.OnNavigatedFromAsync(navigationContext);
         foreach (var commentDto in _sourceCache.Items)
             UnregisterCommentDtoPropertyChanged(commentDto);

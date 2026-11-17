@@ -33,7 +33,7 @@
             <controls:DataGrid
                 Background="White"
                 BorderBrush="#D0D0D0"
-                BorderThickness="1"
+                BorderThickness="0.5"
                 ColumnHeaderHeight="34"
                 Grid.Row="0"
                 ItemsSource="{Binding Datasets}"
@@ -56,6 +56,10 @@
                                     Icon="{antd-icons:AntDesignIconProvider Kind=FormatPainterOutlined}"
                                     IsVisible="{Binding CanGenerateSupp}" />
                                 <atom:MenuItem
+                                    Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).UpdateHasNoDataCommand}"
+                                    Header="Update All Has No Data"
+                                    Icon="{antd-icons:AntDesignIconProvider Kind=ReloadOutlined}" />
+                                <atom:MenuItem
                                     Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
                                     Foreground="{atom:SharedTokenResource ColorError}"
@@ -76,11 +80,10 @@
                         HorizontalAlignment="Right"
                         Orientation="Horizontal"
                         Spacing="10">
-                        <atom:ToggleSwitch
+                        <ToggleButton
+                            Classes="status-filter"
                             IsChecked="{Binding IsErrorOnly}"
-                            OffContent="All"
-                            OnContent="Has Error"
-                            VerticalAlignment="Center" />
+                            atom:ToolTip.Tip="Toggle error-only filter" />
                         <atom:Button
                             Color="Default"
                             Command="{Binding ImportSettingDatasetsCommand}"
@@ -229,6 +232,17 @@
                                             Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).AssignCommentVariablesCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Link Variables"
+                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
+                                            SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
+                                            VerticalAlignment="Center" />
+                                        <atom:Button
+                                            ButtonType="Link"
+                                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).AssignCommentValueLevelsCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Link ValueLevels"
                                             IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
                                             SizeType="Small" />
                                         <atom:VerticalSeparator

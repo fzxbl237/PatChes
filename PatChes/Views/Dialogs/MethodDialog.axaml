@@ -13,14 +13,8 @@
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel
-        Margin="20"
         MinWidth="700"
         Spacing="15">
-        <atom:TextBlock
-            FontSize="18"
-            FontWeight="Bold"
-            HorizontalAlignment="Left"
-            Text="{Binding Title}" />
 
         <atom:Form
             HorizontalAlignment="Stretch"
@@ -41,7 +35,7 @@
                 Validators="{Binding Validators}">
                 <atom:LineEdit
                     IsEnabled="{Binding !IsInEditMode}"
-                    PlaceholderText="请输入Id"
+                    PlaceholderText="Enter Id"
                     Text="{Binding Method.UniqueId, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -52,7 +46,7 @@
                 LabelText="Name"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="请输入Name" Text="{Binding Method.Name, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="Enter Name" Text="{Binding Method.Name, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
@@ -64,9 +58,9 @@
                 Validators="{Binding Validators}">
                 <atom:ComboBox
                     ItemsSource="{Binding Types}"
-                    PlaceholderText="请输入Type"
+                    PlaceholderText="Enter Type"
                     SelectedItem="{Binding Method.Type}" />
-                <!-- <atom:LineEdit Text="{Binding Method.Type, Mode=TwoWay}" Watermark="请输入Type" /> -->
+                <!-- <atom:LineEdit Text="{Binding Method.Type, Mode=TwoWay}" Watermark="Enter Type" /> -->
             </atom:FormItem>
 
             <atom:FormItem
@@ -78,7 +72,7 @@
                 Validators="{Binding Validators}">
                 <atom:TextArea
                     Lines="4"
-                    PlaceholderText="请输入Description"
+                    PlaceholderText="Enter Description"
                     Text="{Binding Method.Description, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -88,7 +82,7 @@
                 ValidateTrigger="OnChanged">
                 <atom:TextArea
                     Lines="4"
-                    PlaceholderText="请输入Expression Context"
+                    PlaceholderText="Enter Expression Context"
                     Text="{Binding Method.ExpressionContext, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -98,7 +92,7 @@
                 ValidateTrigger="OnChanged">
                 <atom:TextArea
                     Lines="4"
-                    PlaceholderText="请输入Expression Code"
+                    PlaceholderText="Enter Expression Code"
                     Text="{Binding Method.ExpressionCode, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -142,7 +136,7 @@
                 LabelText="Pages"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="请输入Pages，多个页码请用空格分隔" Text="{Binding Method.Pages, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="Enter page numbers separated by spaces" Text="{Binding Method.Pages, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormActionsItem>
@@ -153,8 +147,8 @@
                     <atom:Button
                         ButtonType="Default"
                         Command="{Binding CancelCommand}"
-                        Content="取消" />
-                    <atom:SubmitButton Content="确认" />
+                        Content="Cancel" />
+                    <atom:SubmitButton Content="OK" />
                 </StackPanel>
             </atom:FormActionsItem>
         </atom:Form>

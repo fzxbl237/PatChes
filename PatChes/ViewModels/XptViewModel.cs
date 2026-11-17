@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Collections;
+using Avalonia.Threading;
 using AsyncNavigation;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
@@ -22,6 +23,7 @@ public partial class XptViewModel : ViewModelBase
     private readonly ISdtmXptImportService _xptImportService;
     private readonly ICurrentProjectService _currentProjectService;
     private CancellationTokenSource? _loadCancellationTokenSource;
+    private bool _isPageActive;
 
     [ObservableProperty]
     private Project? _currentProject;
@@ -55,6 +57,36 @@ public partial class XptViewModel : ViewModelBase
         _liteDatabase = liteDatabase;
         _xptImportService = xptImportService;
         _currentProjectService = currentProjectService;
+        _currentProjectService.Changed += OnCurrentProjectServiceChanged;
+    }
+
+    private void OnCurrentProjectServiceChanged()
+    {
+        if (!_isPageActive ||
+            _currentProjectService.CurrentProject?.Id == CurrentProject?.Id)
+        {
+            return;
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            RefreshForCurrentProject();
+            return;
+        }
+
+        Dispatcher.UIThread.Post(RefreshForCurrentProject);
+    }
+
+    private void RefreshForCurrentProject()
+    {
+        if (!_isPageActive ||
+            _currentProjectService.CurrentProject?.Id == CurrentProject?.Id)
+        {
+            return;
+        }
+
+        CurrentProject = _currentProjectService.CurrentProject;
+        LoadFiles();
     }
 
     partial void OnSearchTextChanged(string value)
@@ -69,6 +101,7 @@ public partial class XptViewModel : ViewModelBase
 
     public override Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
+        _isPageActive = true;
         CurrentProject = _currentProjectService.CurrentProject;
         LoadFiles();
         return Task.CompletedTask;
@@ -76,6 +109,7 @@ public partial class XptViewModel : ViewModelBase
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
+        _isPageActive = false;
         _loadCancellationTokenSource?.Cancel();
         return Task.CompletedTask;
     }

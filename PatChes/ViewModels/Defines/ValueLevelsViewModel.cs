@@ -1,4 +1,4 @@
-﻿using AsyncNavigation;
+using AsyncNavigation;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -38,6 +38,7 @@ namespace PatChes.ViewModels.Defines;
 public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 {
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly ILiteDatabase _liteDatabase;
     private readonly IValueLevelService _valueLevelService;
     private readonly IVariableService _variableService;
@@ -46,6 +47,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     private readonly ICommentService _commentService;
     private readonly IReferenceDeletionService _referenceDeletionService;
     private readonly ICodeListService _codeListService;
+    private readonly IDictionaryService _dictionaryService;
     private readonly IMethodService _methodService;
     private readonly IDialogHostService _dialogHostService;
     private readonly PatChes.Services.IDialogService _dialogService;
@@ -98,6 +100,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
     public ValueLevelsViewModel(
         IMessageService messageService,
+        INotificationService notificationService,
         ILiteDatabase liteDatabase,
         IValueLevelService valueLevelService,
         IDatasetService datasetService,
@@ -106,6 +109,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         ICommentService commentService,
         IReferenceDeletionService referenceDeletionService,
         ICodeListService codeListService,
+        IDictionaryService dictionaryService,
         IMethodService methodService,
         IDialogHostService dialogHostService,
         PatChes.Services.IDialogService dialogService,
@@ -116,6 +120,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         ILookupStore lookupStore)
     {
         _messageService = messageService;
+        _notificationService = notificationService;
         _liteDatabase = liteDatabase;
         _valueLevelService = valueLevelService;
         _datasetService = datasetService;
@@ -124,6 +129,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         _commentService = commentService;
         _referenceDeletionService = referenceDeletionService;
         _codeListService = codeListService;
+        _dictionaryService = dictionaryService;
         _methodService = methodService;
         _dialogHostService = dialogHostService;
         _dialogService = dialogService;
@@ -134,7 +140,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         _lookupStore = lookupStore;
         DatasetOptionsLoader = new DatasetOptionsAsyncLoader(datasetService);
         VariableNameOptionsLoader = new VariableNameOptionsAsyncLoader(variableService);
-        CodeListOptionsLoader = CodeListOptionsAsyncLoader.ForValueLevel(codeListService);
+        CodeListOptionsLoader = CodeListOptionsAsyncLoader.ForValueLevel(codeListService, dictionaryService);
         MethodOptionsLoader = new MethodOptionsAsyncLoader(methodService);
         CommentOptionsLoader = CommentOptionsAsyncLoader.ForPlain(commentService);
 
@@ -277,6 +283,45 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         }
     }
 
+    /// <summary>
+    /// Codelist 列既可能指向 codelist，也可能指向 dictionary（与 VariablesViewModel.ApplyCodeList 一致，dictionary 优先）。
+    /// </summary>
+    private void ApplyCodeList(ValueLevelDto valueLevelDto, string? codeListUniqueId)
+    {
+        if (codeListUniqueId == valueLevelDto.CodeList?.UniqueId || codeListUniqueId == valueLevelDto.Dictionary?.UniqueId)
+            return;
+
+        if (!string.IsNullOrWhiteSpace(codeListUniqueId) &&
+            _lookupStore.DictionariesByUniqueId.TryGetValue(codeListUniqueId, out var dictionary))
+        {
+            valueLevelDto.Dictionary = dictionary;
+            valueLevelDto.DictionaryId = dictionary.Id;
+            valueLevelDto.DictionaryUniqueId = dictionary.UniqueId;
+            valueLevelDto.CodeList = null;
+            valueLevelDto.CodeListId = 0;
+            valueLevelDto.CodeListUniqueId = dictionary.UniqueId;
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(codeListUniqueId) &&
+            _lookupStore.CodeListsByUniqueId.TryGetValue(codeListUniqueId, out var codeList))
+        {
+            valueLevelDto.CodeList = codeList;
+            valueLevelDto.CodeListId = codeList.Id;
+            valueLevelDto.CodeListUniqueId = codeList.UniqueId;
+            valueLevelDto.Dictionary = null;
+            valueLevelDto.DictionaryId = 0;
+            valueLevelDto.DictionaryUniqueId = string.Empty;
+            return;
+        }
+
+        valueLevelDto.CodeList = null;
+        valueLevelDto.CodeListId = 0;
+        valueLevelDto.Dictionary = null;
+        valueLevelDto.DictionaryId = 0;
+        valueLevelDto.DictionaryUniqueId = string.Empty;
+    }
+
     private void EnsureCacheKey(ValueLevelDto valueLevelDto)
     {
         if (valueLevelDto.CacheKey != 0)
@@ -413,13 +458,13 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                 StringComparison.OrdinalIgnoreCase));
         if (projectFile == null)
         {
-            _messageService.Error($"SDTM XPT file for {variable.DatasetName} was not found in the current project.");
+            _notificationService.Error($"SDTM XPT file for {variable.DatasetName} was not found in the current project.");
             return;
         }
 
         if (!_liteDatabase.FileStorage.Exists(projectFile.StorageId.ToString()))
         {
-            _messageService.Error($"SDTM XPT file {projectFile.FileName} is registered but its stored content is missing.");
+            _notificationService.Error($"SDTM XPT file {projectFile.FileName} is registered but its stored content is missing.");
             return;
         }
 
@@ -517,6 +562,9 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                     CodeListId = targetEntity.CodeListId,
                     CodeList = targetEntity.CodeList,
                     CodeListUniqueId = targetEntity.CodeListUniqueId,
+                    DictionaryId = targetEntity.DictionaryId,
+                    Dictionary = targetEntity.Dictionary,
+                    DictionaryUniqueId = targetEntity.DictionaryUniqueId,
                     Origin = targetEntity.Origin,
                     Source = targetEntity.Source,
                     WhereClauseExist = true,
@@ -546,7 +594,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             HasChanges = false;
             ValueLevelImportProgress = 100;
             ValueLevelImportProgressText = "Value level import completed";
-            _messageService.Success($"Built and saved {entities.Count} value level(s).");
+            _notificationService.Success($"Built and saved {entities.Count} value level(s).");
         }
         catch (OperationCanceledException)
         {
@@ -583,6 +631,235 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         HasChanges = true;
     }
     
+    [RelayCommand]
+    private async Task BatchUpdateAllLengthAndSignificantDigitsAsync()
+    {
+        var projectId = _currentProjectService.CurrentProject?.Id ?? 0;
+        if (projectId == 0)
+        {
+            _notificationService.Warning("Please select a project first.");
+            return;
+        }
+
+        var valueLevels = _sourceCache.Items
+            .Where(valueLevel => !string.IsNullOrWhiteSpace(valueLevel.Dataset) &&
+                                 !string.IsNullOrWhiteSpace(valueLevel.Variable) &&
+                                 !IsDateTimeDataType(valueLevel.Type) &&
+                                 !string.Equals(valueLevel.Type, "intervalDatetime", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (valueLevels.Count == 0)
+        {
+            _notificationService.Info("No value levels are available for a Length and decimal places update.");
+            return;
+        }
+
+        var projectFiles = _liteDatabase.GetCollection<ProjectFile>("project_files")
+            .Query()
+            .Where(file => file.ProjectId == projectId && file.FileType == ProjectFileType.Sdtm)
+            .ToList()
+            .GroupBy(file => Path.GetFileNameWithoutExtension(file.FileName), StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.OrderByDescending(file => file.UploadedAt).First())
+            .ToDictionary(
+                file => Path.GetFileNameWithoutExtension(file.FileName),
+                file => file,
+                StringComparer.OrdinalIgnoreCase);
+        if (projectFiles.Count == 0)
+        {
+            _notificationService.Error("No SDTM XPT files were found in the current project.");
+            return;
+        }
+
+        var requestsByDataset = new Dictionary<string, List<SdtmXptValueLevelDimensionRequest>>(StringComparer.OrdinalIgnoreCase);
+        var valueLevelsByKey = new Dictionary<string, ValueLevelDto>(StringComparer.Ordinal);
+        var unparsedWhereClauses = new List<string>();
+        foreach (var valueLevel in valueLevels)
+        {
+            var orGroups = ParseValueLevelWhereClause(valueLevel.WhereClause);
+            if (orGroups == null)
+            {
+                unparsedWhereClauses.Add($"{valueLevel.Dataset}.{valueLevel.Variable}");
+                continue;
+            }
+
+            var key = valueLevel.CacheKey.ToString();
+            valueLevelsByKey[key] = valueLevel;
+            if (!requestsByDataset.TryGetValue(valueLevel.Dataset!, out var requests))
+            {
+                requests = [];
+                requestsByDataset[valueLevel.Dataset!] = requests;
+            }
+
+            requests.Add(new SdtmXptValueLevelDimensionRequest(key, valueLevel.Variable!, orGroups));
+        }
+
+        var differences = new List<BatchUpdateVariableDimension>();
+        var missingDatasets = new List<string>();
+        var readFailures = new List<string>();
+        foreach (var (datasetName, requests) in requestsByDataset)
+        {
+            if (!projectFiles.TryGetValue(datasetName, out var projectFile))
+            {
+                missingDatasets.Add(datasetName);
+                continue;
+            }
+
+            if (!_liteDatabase.FileStorage.Exists(projectFile.StorageId.ToString()))
+            {
+                readFailures.Add(projectFile.FileName);
+                continue;
+            }
+
+            IReadOnlyDictionary<string, SdtmXptValueLevelDimension>? dimensions;
+            try
+            {
+                dimensions = await _sdtmXptImportService.ReadValueLevelDimensionsAsync(projectFile, requests);
+            }
+            catch (Exception)
+            {
+                readFailures.Add(projectFile.FileName);
+                continue;
+            }
+
+            if (dimensions == null)
+            {
+                readFailures.Add(projectFile.FileName);
+                continue;
+            }
+
+            foreach (var request in requests)
+            {
+                if (!valueLevelsByKey.TryGetValue(request.Key, out var valueLevel) ||
+                    !dimensions.TryGetValue(request.Key, out var dimension) ||
+                    IsDateTimeDataType(dimension.DataType) ||
+                    string.Equals(dimension.DataType, "intervalDatetime", StringComparison.OrdinalIgnoreCase) ||
+                    (valueLevel.Length == dimension.Length && valueLevel.Digits == dimension.SignificantDigits))
+                {
+                    continue;
+                }
+
+                differences.Add(new BatchUpdateVariableDimension(
+                    valueLevel.Dataset ?? datasetName,
+                    valueLevel.Variable ?? request.VariableName,
+                    valueLevel.Length,
+                    dimension.Length,
+                    valueLevel.Digits,
+                    dimension.SignificantDigits,
+                    valueLevel.WhereClause,
+                    request.Key,
+                    dimension.DataType));
+            }
+        }
+
+        if (unparsedWhereClauses.Count > 0 || missingDatasets.Count > 0 || readFailures.Count > 0)
+        {
+            var messages = new List<string>();
+            if (unparsedWhereClauses.Count > 0)
+                messages.Add($"{unparsedWhereClauses.Count} value level(s) had a WHERE clause that could not be parsed");
+            if (missingDatasets.Count > 0)
+                messages.Add($"no SDTM XPT file for {string.Join(", ", missingDatasets.Distinct(StringComparer.OrdinalIgnoreCase))}");
+            if (readFailures.Count > 0)
+                messages.Add($"could not read {string.Join(", ", readFailures)}");
+            _notificationService.Warning(string.Join("; ", messages) + ".");
+        }
+
+        if (differences.Count == 0)
+        {
+            _notificationService.Info("No Length or decimal places differences were found for value levels.");
+            return;
+        }
+
+        var result = await _dialogHostService.ShowDialogAsync(
+            "BatchUpdateVariableDimensionsDialog",
+            new DialogParameters
+            {
+                { "DatasetName", "All Value Levels" },
+                { "Message", "Select value levels to update using Length and decimal places from the matching XPT rows:" },
+                { "ShowWhereClause", true },
+                { "Differences", differences }
+            });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<BatchUpdateVariableKey>>("SelectedVariables", out var selectedVariables))
+        {
+            return;
+        }
+
+        var selectedKeys = selectedVariables
+            .Select(key => key.ItemKey)
+            .Where(key => !string.IsNullOrWhiteSpace(key))
+            .ToHashSet(StringComparer.Ordinal);
+        var dimensionsByKey = differences.ToDictionary(
+            dimension => dimension.ItemKey ?? string.Empty,
+            StringComparer.Ordinal);
+        var updatedCount = 0;
+        foreach (var valueLevel in _sourceCache.Items)
+        {
+            var key = valueLevel.CacheKey.ToString();
+            if (!selectedKeys.Contains(key) || !dimensionsByKey.TryGetValue(key, out var dimension))
+                continue;
+
+            UnregisterValueLevelDtoPropertyChanged(valueLevel);
+            var dataType = InferValueLevelDataType(valueLevel.Type, dimension);
+            if (!string.IsNullOrWhiteSpace(dataType) &&
+                !string.Equals(valueLevel.Type, dataType, StringComparison.OrdinalIgnoreCase))
+            {
+                valueLevel.Type = dataType;
+            }
+
+            valueLevel.Length = dimension.XptLength;
+            valueLevel.Digits = dimension.XptSignificantDigits;
+            RegisterValueLevelDtoPropertyChanged(valueLevel);
+            await _validator.ValidateDtoAsync(
+                valueLevel,
+                nameof(ValueLevelDto.Type),
+                nameof(ValueLevelDto.Length),
+                nameof(ValueLevelDto.Digits));
+            valueLevel.HasChanged = true;
+            _sourceCache.AddOrUpdate(valueLevel);
+            updatedCount++;
+        }
+
+        if (updatedCount > 0)
+        {
+            HasChanges = true;
+            _notificationService.Success(
+                $"Updated Length and decimal places for {updatedCount} value level(s). Save the value levels to persist the changes.");
+        }
+    }
+
+    private static string? InferValueLevelDataType(string? currentType, BatchUpdateVariableDimension dimension)
+    {
+        if (dimension.DataType is "integer" or "float" or "text")
+            return dimension.DataType;
+
+        return currentType;
+    }
+
+    private static List<List<SdtmXptWhereClauseComparison>>? ParseValueLevelWhereClause(string? whereClause)
+    {
+        if (string.IsNullOrWhiteSpace(whereClause))
+            return null;
+
+        try
+        {
+            var parsed = new WhereClauseParser().Parse(whereClause);
+            if (parsed.Conjunctions.Count == 0)
+                return null;
+
+            return parsed.Conjunctions
+                .Select(group => group.Comparisons
+                    .Select(comparison => new SdtmXptWhereClauseComparison(
+                        comparison.Identifier,
+                        comparison.Comparator.GetLiteral(),
+                        comparison.Values.ToList()))
+                    .ToList())
+                .ToList();
+        }
+        catch (SyntaxException)
+        {
+            return null;
+        }
+    }
+
     [RelayCommand]
     private async Task DeleteAsync(ValueLevelDto valueLevelDto)
     {
@@ -629,7 +906,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         _sourceCache.Remove(selectedValueLevels);
         MarkDuplicates();
         HasChanges = true;
-        _messageService.Success($"{selectedValueLevels.Count} value level(s) deleted successfully.");
+        _notificationService.Success($"{selectedValueLevels.Count} value level(s) deleted successfully.");
     }
 
     private int GetNextOrder()
@@ -835,6 +1112,78 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
+    private async Task AddDictionaryAsync(ValueLevelDto valueLevel)
+    {
+        if (_currentProjectService.CurrentProject == null)
+            return;
+
+        var result = await _dialogService.ShowAddDictionaryModelAsync();
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<DictionaryDto>("Model", out var dictionary))
+            return;
+
+        var entity = await _dictionaryService.InsertDictionaryAsync(dictionary);
+        await LinkDictionaryAsync(valueLevel, entity);
+        _messageService.Success("Dictionary created and linked to the value level successfully.");
+    }
+
+    [RelayCommand]
+    private async Task EditDictionaryAsync(ValueLevelDto valueLevel)
+    {
+        if (valueLevel.Dictionary == null)
+            return;
+
+        var result = await _dialogService.ShowEditDictionaryModelAsync(_mapper.Map<DictionaryDto>(valueLevel.Dictionary));
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<DictionaryDto>("Model", out var dictionary))
+            return;
+
+        var entity = await _dictionaryService.UpdateDictionaryAsync(dictionary);
+        foreach (var item in _sourceCache.Items.Where(o => o.DictionaryId == dictionary.Id).ToList())
+        {
+            item.Dictionary = entity;
+            item.DictionaryId = entity.Id;
+            item.DictionaryUniqueId = entity.UniqueId;
+            item.CodeListUniqueId = entity.UniqueId;
+            await _valueLevelService.UpdateValueLevelAsync(item);
+            _sourceCache.AddOrUpdate(item);
+        }
+        _messageService.Success("Dictionary updated successfully.");
+    }
+
+    [RelayCommand]
+    private async Task DeleteDictionaryAsync(ValueLevelDto valueLevel)
+    {
+        if (valueLevel.Dictionary == null || !await _referenceDeletionService.ConfirmAndDeleteDictionaryAsync(valueLevel.Dictionary))
+            return;
+
+        var affectedValueLevels = _sourceCache.Items
+            .Where(item => item.DictionaryId == valueLevel.Dictionary.Id)
+            .ToList();
+        foreach (var affectedValueLevel in affectedValueLevels)
+        {
+            affectedValueLevel.Dictionary = null;
+            affectedValueLevel.DictionaryId = 0;
+            affectedValueLevel.DictionaryUniqueId = string.Empty;
+            affectedValueLevel.CodeListUniqueId = string.Empty;
+        }
+        _sourceCache.Edit(cache => cache.AddOrUpdate(affectedValueLevels));
+        _messageService.Success("Dictionary deleted successfully.");
+    }
+
+    private async Task LinkDictionaryAsync(ValueLevelDto valueLevel, Dictionary dictionary)
+    {
+        valueLevel.Dictionary = dictionary;
+        valueLevel.DictionaryId = dictionary.Id;
+        valueLevel.DictionaryUniqueId = dictionary.UniqueId;
+        valueLevel.CodeList = null;
+        valueLevel.CodeListId = 0;
+        valueLevel.CodeListUniqueId = dictionary.UniqueId;
+        await _valueLevelService.UpdateValueLevelAsync(valueLevel);
+        _sourceCache.AddOrUpdate(valueLevel);
+    }
+
+    [RelayCommand]
     private async Task AddCommentAsync(ValueLevelDto valueLevel)
     {
         var defaultId = string.Join(".", new[] { "COM", valueLevel.Dataset, valueLevel.Variable }
@@ -892,7 +1241,29 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             valueLevel.CommentId,
             valueLevel.CommentUniqueId,
             variableIds);
-        _messageService.Success($"Assigned comment to {assignedCount} variable(s).");
+        _notificationService.Success($"Assigned comment to {assignedCount} variable(s).");
+    }
+
+    [RelayCommand]
+    private async Task AssignCommentValueLevelsAsync(ValueLevelDto valueLevel)
+    {
+        if (valueLevel.Comment == null || valueLevel.CommentId == 0 || string.IsNullOrWhiteSpace(valueLevel.CommentUniqueId))
+            return;
+
+        var result = await _dialogHostService.ShowDialogAsync("AssignCommentValueLevelsDialog", new DialogParameters
+        {
+            { "CommentId", valueLevel.CommentId },
+            { "CommentUniqueId", valueLevel.CommentUniqueId }
+        });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<int>>("ValueLevelIds", out var valueLevelIds))
+            return;
+
+        var assignedCount = await _valueLevelService.AssignCommentToValueLevelsAsync(
+            valueLevel.CommentId,
+            valueLevel.CommentUniqueId,
+            valueLevelIds);
+        _notificationService.Success($"Assigned comment to {assignedCount} value level(s).");
     }
 
     [RelayCommand]
@@ -978,7 +1349,25 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             valueLevel.MethodId,
             valueLevel.MethodUniqueId,
             variableIds);
-        _messageService.Success($"Assigned method to {assignedCount} variable(s).");
+        _notificationService.Success($"Assigned method to {assignedCount} variable(s).");
+    }
+
+    [RelayCommand]
+    private async Task AssignMethodValueLevelsAsync(ValueLevelDto valueLevel)
+    {
+        if (valueLevel.Method == null || valueLevel.MethodId == 0 || string.IsNullOrWhiteSpace(valueLevel.MethodUniqueId))
+            return;
+
+        var result = await _dialogHostService.ShowDialogAsync("AssignValueLevelsDialog", new DialogParameters());
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<int>>("ValueLevelIds", out var valueLevelIds))
+            return;
+
+        var assignedCount = await _valueLevelService.AssignMethodToValueLevelsAsync(
+            valueLevel.MethodId,
+            valueLevel.MethodUniqueId,
+            valueLevelIds);
+        _notificationService.Success($"Assigned method to {assignedCount} value level(s).");
     }
 
     [RelayCommand]
@@ -1040,17 +1429,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
         FillOriginOptions();
 
-        if (!ProjectDataLoadCompleted)
-        {
-            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
-            return;
-        }
-
-        foreach (var valueLevelDto in _sourceCache.Items)
-        {
-            UnregisterValueLevelDtoPropertyChanged(valueLevelDto);
-            RegisterValueLevelDtoPropertyChanged(valueLevelDto);
-        }
     }
 
     private void FillOriginOptions()
@@ -1079,8 +1457,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         foreach (var valueLevelDto in _sourceCache.Items)
             UnregisterValueLevelDtoPropertyChanged(valueLevelDto);
 

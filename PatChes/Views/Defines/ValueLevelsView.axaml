@@ -415,7 +415,7 @@
             <customGrid:DataGrid
                 Background="White"
                 BorderBrush="#D0D0D0"
-                BorderThickness="1"
+                BorderThickness="0.5"
                 ColumnHeaderHeight="34"
                 Grid.Row="0"
                 ItemsSource="{Binding ValueLevels}"
@@ -437,6 +437,10 @@
                         <Setter Property="ContextMenu">
                             <atom:ContextMenu x:DataType="model:ValueLevelDto">
                                 <atom:MenuItem
+                                    Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).BatchUpdateAllLengthAndSignificantDigitsCommand}"
+                                    Header="Update All Length and Decimal Places"
+                                    Icon="{antd-icons:AntDesignIconProvider Kind=ReloadOutlined}" />
+                                <atom:MenuItem
                                     Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
                                     Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
@@ -452,11 +456,11 @@
                 </customGrid:DataGrid.Styles>
                 <customGrid:DataGrid.SearchBarRightContent>
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <atom:ToggleSwitch
+                        <ToggleButton
+                            Classes="status-filter"
                             IsChecked="{Binding IsErrorOnly}"
-                            OffContent="All"
-                            OnContent="Has Error"
-                            VerticalAlignment="Center" />
+                            VerticalAlignment="Center"
+                            atom:ToolTip.Tip="Toggle error-only filter" />
                         <atom:Button
                             Color="Default"
                             Command="{Binding BuildValueLevelsCommand}"
@@ -581,7 +585,7 @@
                             </DataTemplate>
                         </customGrid:FloatingBar.FloatingBarTemplate>
                     </customGrid:DataGridTextColumn>
-                    <customGrid:DataGridTextColumn
+                    <customGrid:DataGridPopupColumn
                         Binding="{Binding Label}"
                         Header="Label"
                         IsReadOnly="False"
@@ -663,7 +667,18 @@
                                             Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).AddCodeListCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Add CodeList"
-                                            IsVisible="{Binding !CodeListExist}"
+                                            IsVisible="{Binding CodeListOrDictionaryEmpty}"
+                                            SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding CodeListOrDictionaryEmpty}"
+                                            VerticalAlignment="Center" />
+                                        <atom:Button
+                                            ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).AddDictionaryCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Add Dictionary"
+                                            IsVisible="{Binding CodeListOrDictionaryEmpty}"
                                             SizeType="Small" />
                                         <atom:Button
                                             ButtonType="Link"
@@ -694,6 +709,29 @@
                                             Content="Delete"
                                             IsDanger="True"
                                             IsVisible="{Binding CodeListExist}"
+                                            SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding CodeListAndDictionaryExist}"
+                                            VerticalAlignment="Center" />
+                                        <atom:Button
+                                            ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).EditDictionaryCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Open in Editor"
+                                            IsVisible="{Binding DictionaryExist}"
+                                            SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding DictionaryExist}"
+                                            VerticalAlignment="Center" />
+                                        <atom:Button
+                                            ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteDictionaryCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Delete"
+                                            IsDanger="True"
+                                            IsVisible="{Binding DictionaryExist}"
                                             SizeType="Small" />
                                     </StackPanel>
                                 </Border>
@@ -780,6 +818,17 @@
                                             VerticalAlignment="Center" />
                                         <atom:Button
                                             ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).AssignMethodValueLevelsCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Link ValueLevels"
+                                            IsVisible="{Binding MethodExist}"
+                                            SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding MethodExist}"
+                                            VerticalAlignment="Center" />
+                                        <atom:Button
+                                            ButtonType="Link"
                                             Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).DeleteMethodCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Delete"
@@ -851,6 +900,17 @@
                                             Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).AssignCommentVariablesCommand}"
                                             CommandParameter="{Binding}"
                                             Content="Link Variables"
+                                            IsVisible="{Binding CommentExist}"
+                                            SizeType="Small" />
+                                        <atom:VerticalSeparator
+                                            Height="18"
+                                            IsVisible="{Binding CommentExist}"
+                                            VerticalAlignment="Center" />
+                                        <atom:Button
+                                            ButtonType="Link"
+                                            Command="{Binding #Root.((vm:ValueLevelsViewModel)DataContext).AssignCommentValueLevelsCommand}"
+                                            CommandParameter="{Binding}"
+                                            Content="Link ValueLevels"
                                             IsVisible="{Binding CommentExist}"
                                             SizeType="Small" />
                                         <atom:VerticalSeparator

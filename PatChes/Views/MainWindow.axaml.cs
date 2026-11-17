@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
+using PatChes.Services;
 using PatChes.ViewModels;
 using Window = AtomUI.Desktop.Controls.Window;
 
@@ -12,21 +13,34 @@ namespace PatChes.Views;
 
 public partial class MainWindow : Window
 {
-    private bool _isPointerPressedOnTitleBar;
-
-    private PointerPressedEventArgs? _lastMousePressedEventArgs;
     
+    private bool _allowClose;
 
     public MainWindow()
     {
         InitializeComponent();
         AddHandler(InputElement.KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        Closing += OnClosing;
     }
     
     private void InitializeComponent(){
         AvaloniaXamlLoader.Load(this);
     }
     
+
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_allowClose)
+            return;
+
+        e.Cancel = true;
+        var confirmed = await UiDialog.ConfirmAsync("确定要退出吗？", "退出");
+        if (!confirmed)
+            return;
+
+        _allowClose = true;
+        Close();
+    }
 
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
     {
@@ -48,33 +62,5 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void TitleBarOnPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            _isPointerPressedOnTitleBar = true;
-            _lastMousePressedEventArgs = e;
-        }
-    }
-
-    private void TitleBarOnPointerMoved(object? sender, PointerEventArgs e)
-    {
-        if (!_isPointerPressedOnTitleBar || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            return;
-        }
-        _isPointerPressedOnTitleBar = false;
-        if(_lastMousePressedEventArgs!=null)
-            BeginMoveDrag(_lastMousePressedEventArgs);
-    }
-
-    private void TitleBarOnPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        _isPointerPressedOnTitleBar = false;
-    }
-
-    private void TitleBarOnPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
-    {
-        _isPointerPressedOnTitleBar = false;
-    }
+    
 }

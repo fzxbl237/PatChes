@@ -1,6 +1,8 @@
 ﻿<Styles
     xmlns="https://github.com/avaloniaui"
+    xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
+    xmlns:controls="using:PatChes.Controls.DataGrid"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Design.PreviewWith>
         <Border Padding="20">
@@ -39,38 +41,31 @@
     <!-- </Style> -->
 
 
-    <Style Selector="DataGrid">
-        <Setter Property="GridLinesVisibility" Value="Horizontal" />
-        <Setter Property="RowBackground" Value="Transparent" />
-    </Style>
-    <!--  Add Styles Here  -->
-    <Style Selector="DataGridColumnHeader">
-        <Setter Property="AreSeparatorsVisible" Value="False" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="MinHeight" Value="50" />
-    </Style>
 
-    <Style Selector="DataGridCell.template:cell-selected">
+    <!--  Status toggle: funnel icon morphs into a warning outline when only error rows are shown  -->
+    <Style Selector="ToggleButton.status-filter">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="MinWidth" Value="24" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-    </Style>
-    <Style Selector="DataGridRow:current">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="#FF64B5F6" />
-    </Style>
-
-    <Style Selector="DataGridCell:current /template/ Rectangle#CurrencyVisual">
-        <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="DataGridCell:focus /template/ Grid#FocusVisual">
-        <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="DataGridRow:selected">
-        <Setter Property="Background" Value="Transparent" />
-        <Style Selector="^ /template/ Rectangle#BackgroundRectangle">
-            <Setter Property="Opacity" Value="0.5" />
-            <Setter Property="Fill" Value="LightGray" />
-        </Style>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border
+                    Background="Transparent"
+                    Height="24"
+                    Name="Root"
+                    Width="24">
+                    <controls:ErrorFilterIcon
+                        HorizontalAlignment="Center"
+                        IsActive="{TemplateBinding IsChecked}"
+                        VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
     </Style>
 </Styles>

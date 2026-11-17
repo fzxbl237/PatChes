@@ -11,7 +11,6 @@ using PatChes.Services;
 using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using Dm.util;
 using DynamicData;
 using AsyncNavigation.Abstractions;
@@ -20,10 +19,9 @@ using SqlSugar;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class EditKeyVariablesViewModel(IVariableService variableService) : ObservableObject, IDialogHostAware
+public partial class EditKeyVariablesViewModel(IVariableService variableService) : DialogViewModelBase
 {
-    public string DialogHostName { get; set; } = "Root";
-    
+        
     private DatasetDto _datasetDto;
 
     [ObservableProperty]
@@ -32,9 +30,10 @@ public partial class EditKeyVariablesViewModel(IVariableService variableService)
     [ObservableProperty]
     private IList<ISelectOption> _selectedOptions =[];
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
+        EnsureTitle(parameters, "Edit Key Variables");
         if (parameters.ContainsKey("DatasetDto"))
         {
             _datasetDto = parameters.GetValue<DatasetDto>("DatasetDto");
@@ -76,13 +75,13 @@ public partial class EditKeyVariablesViewModel(IVariableService variableService)
             Result = DialogButtonResult.Yes,
             Parameters = new DialogParameters { { "KeyVariables", keyVariables } }
         };
-        DialogHost.Close("Root",dialogResult );
+        Close(dialogResult );
     }
     
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close("Root",new DialogHostResult{Result = DialogButtonResult.Cancel} );
+        Close(new DialogHostResult{Result = DialogButtonResult.Cancel} );
     }
     
     

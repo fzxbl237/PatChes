@@ -273,17 +273,17 @@
                 </DataGrid.Columns>
             </DataGrid>
             -->
-            <customGrid:DataGrid x:Name="CodeListsGrid" Grid.Row="0" Grid.RowSpan="2" Background="White" BorderBrush="#D0D0D0" BorderThickness="1" ColumnHeaderHeight="34" ItemsSource="{Binding CodeLists}" LeftFrozenColumnCount="2" Margin="8,4" RowHeight="32" ScrollIntoViewItem="{Binding ScrollTarget}" SelectScrollIntoViewItem="True" SelectionMode="Extended" SelectionUnit="Cell">
+            <customGrid:DataGrid x:Name="CodeListsGrid" Grid.Row="0" Grid.RowSpan="2" Background="White" BorderBrush="#D0D0D0" BorderThickness="0.5" ColumnHeaderHeight="34" ItemsSource="{Binding CodeLists}" LeftFrozenColumnCount="2" Margin="8,4" RowHeight="32" ScrollIntoViewItem="{Binding ScrollTarget}" SelectScrollIntoViewItem="True" SelectionMode="Extended" SelectionUnit="Cell">
                 <customGrid:DataGrid.Styles>
                     <Style Selector="customGrid|DataGridRow"><Setter Property="ContextMenu"><atom:ContextMenu x:DataType="dto:CodeListDto"><atom:MenuItem Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditCodeListCommand}" CommandParameter="{Binding}" Header="Edit CodeList" Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditTermsCommand}" CommandParameter="{Binding}" Header="Edit Terms" Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}" Header="Delete" Foreground="{atom:SharedTokenResource ColorError}" Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteSelectedCommand}" CommandParameter="{Binding #CodeListsGrid.SelectedItems}" Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}" Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" /><atom:MenuItem Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).MergeSelectedCodeListsCommand}" CommandParameter="{Binding #CodeListsGrid.SelectedItems}" Header="Merge" Icon="{antd-icons:AntDesignIconProvider Kind=MergeCellsOutlined}" /></atom:ContextMenu></Setter></Style>
                 </customGrid:DataGrid.Styles>
                 <customGrid:DataGrid.SearchBarRightContent>
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                        <atom:ToggleSwitch
+                        <ToggleButton
+                            Classes="status-filter"
                             IsChecked="{Binding IsErrorOnly}"
-                            OffContent="All"
-                            OnContent="Has Error"
-                            VerticalAlignment="Center" />
+                            VerticalAlignment="Center"
+                            atom:ToolTip.Tip="Toggle error-only filter" />
                         <atom:Button
                             ButtonType="Default"
                             Command="{Binding AddCodeListFromVariableCommand}"
@@ -294,9 +294,10 @@
                 <customGrid:DataGrid.Columns>
                     <customGrid:DataGridCheckBoxColumn IsReadOnly="False" Width="40" />
                     <customGrid:DataGridTextColumn Binding="{Binding UniqueId}" Header="ID" IsReadOnly="False" Width="150" />
-                    <customGrid:DataGridTextColumn Binding="{Binding Name}" Header="Name" IsReadOnly="False" Width="300" />
+                    <customGrid:DataGridPopupColumn Binding="{Binding Name}" Header="Name" IsReadOnly="False" Width="300" />
                     <customGrid:DataGridTextColumn Binding="{Binding Code}" Header="NCI Code" IsReadOnly="True" Width="200" />
                     <customGrid:DataGridComboBoxColumn Binding="{Binding Type}" Header="Type" IsReadOnly="False" ItemsSource="{Binding DataTypeOptions}" Width="180" />
+                    <customGrid:DataGridTextColumn Binding="{Binding Terminology}" Header="Terminology" IsReadOnly="False" Width="180" />
                     <customGrid:DataGridAutoCompleteColumn Binding="{Binding CommentUniqueId, UpdateSourceTrigger=LostFocus}" Header="Comment" IsReadOnly="False" OptionsAsyncLoader="{Binding CommentOptionsLoader}" Width="200">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="atom:AutoCompleteOption">
@@ -322,6 +323,8 @@
                                         <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditCommentCommand}" CommandParameter="{Binding Comment}" Content="Open in Editor" IsVisible="{Binding CommentExist}" SizeType="Small" />
                                         <atom:VerticalSeparator Height="18" IsVisible="{Binding CommentExist}" VerticalAlignment="Center" />
                                         <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).AssignCommentVariablesCommand}" CommandParameter="{Binding}" Content="Link Variables" IsVisible="{Binding CommentExist}" SizeType="Small" />
+                                        <atom:VerticalSeparator Height="18" IsVisible="{Binding CommentExist}" VerticalAlignment="Center" />
+                                        <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).AssignCommentValueLevelsCommand}" CommandParameter="{Binding}" Content="Link ValueLevels" IsVisible="{Binding CommentExist}" SizeType="Small" />
                                         <atom:VerticalSeparator Height="18" IsVisible="{Binding CommentExist}" VerticalAlignment="Center" />
                                         <atom:Button ButtonType="Link" Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteCommentCommand}" CommandParameter="{Binding Comment}" Content="Delete" IsDanger="True" IsVisible="{Binding CommentExist}" SizeType="Small" />
                                     </StackPanel>

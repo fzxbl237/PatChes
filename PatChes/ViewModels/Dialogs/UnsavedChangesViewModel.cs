@@ -3,23 +3,21 @@ using System.Threading;
 using PatChes.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class UnsavedChangesViewModel : ObservableObject, IDialogHostAware
+public partial class UnsavedChangesViewModel : DialogViewModelBase
 {
-    public string DialogHostName { get; set; } = "Root";
-
+    
     [ObservableProperty]
     private string _title = "You have unsaved changes";
 
     [ObservableProperty]
     private string _message = "Do you want to save changes before leaving?";
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
         if (parameters.TryGetValue("Title", out string title) && !string.IsNullOrWhiteSpace(title))
@@ -36,18 +34,18 @@ public partial class UnsavedChangesViewModel : ObservableObject, IDialogHostAwar
     [RelayCommand]
     private void Save()
     {
-        DialogHost.Close(DialogHostName, new DialogHostResult(DialogButtonResult.OK));
+        Close(new DialogHostResult(DialogButtonResult.OK));
     }
 
     [RelayCommand]
     private void Discard()
     {
-        DialogHost.Close(DialogHostName, new DialogHostResult(DialogButtonResult.No));
+        Close(new DialogHostResult(DialogButtonResult.No));
     }
 
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName, new DialogHostResult(DialogButtonResult.Cancel));
+        Close(new DialogHostResult(DialogButtonResult.Cancel));
     }
 }

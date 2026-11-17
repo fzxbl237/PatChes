@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -53,6 +54,21 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             cancellationToken);
     }
 
+    public async Task<IReadOnlyDictionary<string, string?>> ReadDistinctValuesWithDecodedValuesAsync(
+        ProjectFile file,
+        string variableName,
+        string decodedValueVariableName,
+        CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(
+            () => ReadDistinctValuesWithDecodedValuesCore(
+                file,
+                variableName,
+                decodedValueVariableName,
+                cancellationToken),
+            cancellationToken);
+    }
+
     public async Task<SdtmXptDataResult?> ReadDataAsync(
         ProjectFile file,
         CancellationToken cancellationToken = default)
@@ -60,6 +76,78 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         return await Task.Run(
             () => ReadDataCore(file, cancellationToken),
             cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<string, SdtmXptValueLevelDimension>?> ReadValueLevelDimensionsAsync(
+        ProjectFile file,
+        IReadOnlyList<SdtmXptValueLevelDimensionRequest> requests,
+        CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(
+            () => ReadValueLevelDimensionsCore(file, requests, cancellationToken),
+            cancellationToken);
+    }
+
+    private IReadOnlyDictionary<string, SdtmXptValueLevelDimension>? ReadValueLevelDimensionsCore(
+        ProjectFile file,
+        IReadOnlyList<SdtmXptValueLevelDimensionRequest> requests,
+        CancellationToken cancellationToken)
+    {
+        if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
+            return null;
+
+        using var sourceStream = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
+        var factory = new DataEntryFactory(ValidationOptions.CreateBuilder().Build());
+        var sourceOptions = SourceOptions.builder()
+            .WithName(Path.GetFileNameWithoutExtension(file.FileName).ToUpperInvariant())
+            .WithStream(sourceStream, file.Size)
+            .WithType(SourceOptions.StandardTypes.SasTransport)
+            .Build();
+
+        using var dataSource = new SasTransportDataSource(sourceOptions, factory);
+        var variableNames = dataSource.GetVariables().ToList();
+        var states = new List<ValueLevelDimensionState>();
+        foreach (var request in requests)
+        {
+            var sourceVariableName = variableNames.FirstOrDefault(name =>
+                string.Equals(name, request.VariableName, StringComparison.OrdinalIgnoreCase));
+            if (string.IsNullOrWhiteSpace(sourceVariableName))
+                continue;
+
+            states.Add(new ValueLevelDimensionState(
+                request.Key,
+                sourceVariableName,
+                string.Equals(
+                    (string?)dataSource.GetVariableProperty(sourceVariableName, DataSource.VariableProperty.Type),
+                    "Char",
+                    StringComparison.OrdinalIgnoreCase),
+                Convert.ToInt32(dataSource.GetVariableProperty(sourceVariableName, DataSource.VariableProperty.Length) ?? 0),
+                request.OrGroups));
+        }
+
+        while (dataSource.HasRecords())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var records = dataSource.GetRecords(BatchSize);
+            if (records.Count == 0)
+                break;
+
+            foreach (var record in records)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var state in states)
+                {
+                    if (!state.Matches(record))
+                        continue;
+
+                    state.Add(
+                        record.DefinesVariable(state.VariableName) ? record.GetValue(state.VariableName) : null,
+                        factory);
+                }
+            }
+        }
+
+        return states.ToDictionary(state => state.Key, state => state.Build(), StringComparer.Ordinal);
     }
 
     private SdtmXptDataResult? ReadDataCore(
@@ -149,6 +237,75 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         return values.OrderBy(value => value, StringComparer.Ordinal).ToList();
     }
 
+    private IReadOnlyDictionary<string, string?> ReadDistinctValuesWithDecodedValuesCore(
+        ProjectFile file,
+        string variableName,
+        string decodedValueVariableName,
+        CancellationToken cancellationToken)
+    {
+        if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
+            return new Dictionary<string, string?>(StringComparer.Ordinal);
+
+        using var sourceStream = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
+        var factory = new DataEntryFactory(ValidationOptions.CreateBuilder().Build());
+        var sourceOptions = SourceOptions.builder()
+            .WithName(Path.GetFileNameWithoutExtension(file.FileName).ToUpperInvariant())
+            .WithStream(sourceStream, file.Size)
+            .WithType(SourceOptions.StandardTypes.SasTransport)
+            .Build();
+
+        using var dataSource = new SasTransportDataSource(sourceOptions, factory);
+        var variables = dataSource.GetVariables().ToList();
+        var sourceVariableName = variables.FirstOrDefault(name =>
+            string.Equals(name, variableName, StringComparison.OrdinalIgnoreCase));
+        if (string.IsNullOrWhiteSpace(sourceVariableName))
+            return new Dictionary<string, string?>(StringComparer.Ordinal);
+
+        var sourceDecodedValueVariableName = string.Equals(
+            decodedValueVariableName,
+            sourceVariableName,
+            StringComparison.OrdinalIgnoreCase)
+            ? null
+            : variables.FirstOrDefault(name =>
+                string.Equals(name, decodedValueVariableName, StringComparison.OrdinalIgnoreCase));
+        var values = new Dictionary<string, string?>(StringComparer.Ordinal);
+        while (dataSource.HasRecords())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var records = dataSource.GetRecords(BatchSize);
+            if (records.Count == 0)
+                break;
+
+            foreach (var record in records)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var valueEntry = record.GetValue(sourceVariableName);
+                if (valueEntry?.HasValue != true)
+                    continue;
+
+                var value = valueEntry.ToString();
+                if (string.IsNullOrWhiteSpace(value))
+                    continue;
+
+                var decodedValueEntry = sourceDecodedValueVariableName == null
+                    ? null
+                    : record.GetValue(sourceDecodedValueVariableName);
+                var decodedValue = decodedValueEntry?.HasValue == true
+                    ? decodedValueEntry.ToString()
+                    : null;
+                if (!values.TryGetValue(value, out var existingDecodedValue) ||
+                    (string.IsNullOrWhiteSpace(existingDecodedValue) && !string.IsNullOrWhiteSpace(decodedValue)))
+                {
+                    values[value] = decodedValue;
+                }
+            }
+        }
+
+        return values
+            .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+    }
+
     private SdtmXptImportResult? ImportCore(
         ProjectFile file,
         SdtmXptImportOptions options,
@@ -185,6 +342,10 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
                 variableName,
                 (string?)dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Label),
                 (string?)dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Format),
+                string.Equals(
+                    (string?)dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Type),
+                    "Char",
+                    StringComparison.OrdinalIgnoreCase),
                 Convert.ToInt32(dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Order) ?? 0),
                 Convert.ToInt32(dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Length) ?? 0),
                 requestedDistinct.Contains(variableName)),
@@ -235,18 +396,231 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         progress?.Report(new SdtmXptImportProgress(fileName, recordCount, bytesRead, bytesTotal));
     }
 
+    private sealed class ValueLevelDimensionState(
+        string key,
+        string variableName,
+        bool isCharacter,
+        int physicalLength,
+        IReadOnlyList<IReadOnlyList<SdtmXptWhereClauseComparison>> orGroups)
+    {
+        private DataEntry.DataType? _minimumType;
+        private int _maximumIntegerDigits;
+        private int _maximumDecimalDigits;
+        private int _maximumTextLength;
+        private bool _sawRecord;
+        private bool _hasValue;
+        private bool _hasNonNumeric;
+
+        public string Key { get; } = key;
+        public string VariableName { get; } = variableName;
+
+        public bool Matches(DataRecord record)
+        {
+            if (orGroups.Count == 0)
+                return false;
+
+            foreach (var group in orGroups)
+            {
+                if (group.All(comparison => Matches(record, comparison)))
+                    return true;
+            }
+
+            return false;
+        }
+
+        public void Add(DataEntry? entry, DataEntryFactory factory)
+        {
+            _sawRecord = true;
+            var value = entry?.ToString() ?? string.Empty;
+            var inferredType = VariableName.EndsWith("DTC", StringComparison.OrdinalIgnoreCase)
+                ? DataEntry.DataType.DateTime
+                : factory.Create(value).Type;
+            if (_minimumType == null || inferredType < _minimumType)
+                _minimumType = inferredType;
+
+            if (entry?.HasValue != true)
+                return;
+
+            var normalizedValue = value.Trim();
+            if (normalizedValue.Length == 0)
+                return;
+
+            var isDate = VariableName.EndsWith("DTC", StringComparison.OrdinalIgnoreCase);
+            var strippedValue = normalizedValue;
+            var hasComparisonPrefix = isCharacter && TryStripComparisonPrefix(normalizedValue, out strippedValue);
+            var numericCandidate = hasComparisonPrefix ? strippedValue : normalizedValue;
+            string normalizedNumeric = numericCandidate;
+            var parsedNumeric = !isDate &&
+                                !hasComparisonPrefix &&
+                                TryNormalizeNumeric(numericCandidate, out normalizedNumeric);
+            if (!parsedNumeric)
+                _hasNonNumeric = true;
+
+            var observedValue = parsedNumeric
+                ? isCharacter && IsPlainDecimal(numericCandidate) ? numericCandidate : normalizedNumeric
+                : isCharacter
+                    ? value
+                    : isDate
+                        ? normalizedValue
+                        : numericCandidate;
+            if (observedValue.Length == 0)
+                return;
+
+            _hasValue = true;
+            _maximumTextLength = Math.Max(_maximumTextLength, observedValue.Length);
+            if (!parsedNumeric)
+                return;
+
+            var decimalPoint = observedValue.IndexOf('.');
+            var integerPart = decimalPoint >= 0 ? observedValue[..decimalPoint] : observedValue;
+            var decimalPart = decimalPoint >= 0 ? observedValue[(decimalPoint + 1)..] : string.Empty;
+            _maximumIntegerDigits = Math.Max(_maximumIntegerDigits, integerPart.TrimStart('-', '+').Length);
+            _maximumDecimalDigits = Math.Max(_maximumDecimalDigits, decimalPart.Length);
+        }
+
+        public SdtmXptValueLevelDimension Build()
+        {
+            var allNumeric = _hasValue && !_hasNonNumeric;
+            var dataType = VariableName.EndsWith("DTC", StringComparison.OrdinalIgnoreCase)
+                ? "datetime"
+                : isCharacter
+                    ? !_hasValue
+                        ? "text"
+                        : allNumeric && _maximumDecimalDigits > 0
+                            ? "float"
+                            : allNumeric
+                                ? "integer"
+                                : "text"
+                    : !_sawRecord
+                        ? null
+                        : _hasValue
+                            ? _minimumType?.ToString().ToLowerInvariant()
+                            : "integer";
+            int? length = dataType switch
+            {
+                "integer" => isCharacter ? Math.Max(_maximumIntegerDigits, 1) : physicalLength,
+                "float" => _hasValue ? _maximumIntegerDigits + _maximumDecimalDigits : null,
+                "text" => _hasValue ? _maximumTextLength : 1,
+                _ => null
+            };
+            return new SdtmXptValueLevelDimension(
+                dataType,
+                length,
+                dataType == "float" ? _maximumDecimalDigits : null);
+        }
+
+        private static bool Matches(DataRecord record, SdtmXptWhereClauseComparison comparison)
+        {
+            var actual = GetTrimmedValue(record, comparison.VariableName);
+            var comparator = comparison.Comparator.Replace(" ", string.Empty).ToUpperInvariant();
+            var expected = comparison.Values;
+            return comparator switch
+            {
+                "EQ" or "IN" => actual != null &&
+                                expected.Any(value => string.Equals(actual, value, StringComparison.OrdinalIgnoreCase)),
+                "NE" or "NOTIN" => actual == null ||
+                                   expected.All(value => !string.Equals(actual, value, StringComparison.OrdinalIgnoreCase)),
+                "ISNULL" => actual == null,
+                "ISNOTNULL" => actual != null,
+                "LT" or "LE" or "GT" or "GE" => CompareOrdered(actual, expected.FirstOrDefault(), comparator),
+                _ => false
+            };
+        }
+
+        private static bool CompareOrdered(string? actual, string? expected, string comparator)
+        {
+            if (actual == null || expected == null)
+                return false;
+
+            int comparison;
+            if (decimal.TryParse(actual, NumberStyles.Float, CultureInfo.InvariantCulture, out var actualNumber) &&
+                decimal.TryParse(expected, NumberStyles.Float, CultureInfo.InvariantCulture, out var expectedNumber))
+            {
+                comparison = actualNumber.CompareTo(expectedNumber);
+            }
+            else
+            {
+                comparison = string.Compare(actual, expected, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return comparator switch
+            {
+                "LT" => comparison < 0,
+                "LE" => comparison <= 0,
+                "GT" => comparison > 0,
+                "GE" => comparison >= 0,
+                _ => false
+            };
+        }
+
+        private static string? GetTrimmedValue(DataRecord record, string variableName)
+        {
+            if (!record.DefinesVariable(variableName))
+                return null;
+
+            var entry = record.GetValue(variableName);
+            if (entry?.HasValue != true)
+                return null;
+
+            var value = entry.ToString().Trim();
+            return value.Length == 0 ? null : value;
+        }
+
+        private static bool TryNormalizeNumeric(string value, out string normalized)
+        {
+            normalized = value;
+            if (!decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var numericValue))
+                return false;
+
+            const int maximumUsefulDecimalDigits = 6;
+            numericValue = decimal.Round(numericValue, maximumUsefulDecimalDigits, MidpointRounding.AwayFromZero);
+            normalized = numericValue.ToString("G29", CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        private static bool TryStripComparisonPrefix(string value, out string stripped)
+        {
+            var trimmed = value.Trim();
+            string[] prefixes = ["<=", ">=", "=<", "=>", "<", ">", "≤", "≥", "＜", "＞", "≦", "≧"];
+            int best = -1;
+            foreach (var prefix in prefixes)
+            {
+                if (trimmed.StartsWith(prefix, StringComparison.Ordinal) && prefix.Length > best)
+                    best = prefix.Length;
+            }
+
+            if (best < 0)
+            {
+                stripped = trimmed;
+                return false;
+            }
+
+            stripped = trimmed[best..].Trim();
+            return true;
+        }
+
+
+        private static bool IsPlainDecimal(string value)
+        {
+            return System.Text.RegularExpressions.Regex.IsMatch(value, @"^[+-]?\d+(\.\d+)?$");
+        }
+    }
+
     private sealed class VariableState(
         string name,
         string? label,
         string? format,
+        bool isCharacter,
         int order,
-        int length,
+        int physicalLength,
         bool collectDistinct)
     {
         private readonly HashSet<string> _distinctIndex = new(StringComparer.Ordinal);
         private readonly List<string> _distinctValues = [];
         private DataEntry.DataType? _minimumType;
-        private int? _significantDigits;
+        private int _maximumIntegerDigits;
+        private int _maximumDecimalDigits;
+        private int _maximumTextLength;
         private bool _sawRecord;
         private bool _hasValue;
 
@@ -265,31 +639,83 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             if (!entry.HasValue)
                 return;
 
-            _hasValue = true;
-            var value = entry.ToString().Trim();
-            if (collectDistinct && !string.IsNullOrWhiteSpace(value) && _distinctIndex.Add(value))
-                _distinctValues.Add(value);
+            var value = entry.ToString();
+            var normalizedValue = value.Trim();
+            if (normalizedValue.Length == 0)
+                return;
 
-            var decimalPoint = value.IndexOf('.');
-            if (decimalPoint >= 0)
+            var observedValue = isCharacter
+                ? value
+                : Name.EndsWith("DTC", StringComparison.OrdinalIgnoreCase)
+                    ? normalizedValue
+                    : NormalizeNumericValue(normalizedValue);
+            if (observedValue.Length == 0)
+                return;
+
+            _hasValue = true;
+            _maximumTextLength = Math.Max(_maximumTextLength, observedValue.Length);
+            if (collectDistinct && _distinctIndex.Add(observedValue))
+                _distinctValues.Add(observedValue);
+
+            var decimalPoint = observedValue.IndexOf('.');
+            var integerPart = decimalPoint >= 0
+                ? observedValue[..decimalPoint]
+                : observedValue;
+            var decimalPart = decimalPoint >= 0
+                ? observedValue[(decimalPoint + 1)..]
+                : string.Empty;
+            _maximumIntegerDigits = Math.Max(
+                _maximumIntegerDigits,
+                integerPart.TrimStart('-', '+').Length);
+            _maximumDecimalDigits = Math.Max(_maximumDecimalDigits, decimalPart.Length);
+        }
+
+        private static string NormalizeNumericValue(string value)
+        {
+            if (!decimal.TryParse(
+                    value,
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out var numericValue))
             {
-                var digits = value[(decimalPoint + 1)..].TrimEnd('0').Length;
-                _significantDigits = Math.Max(_significantDigits ?? 0, digits);
+                return value;
             }
+
+            const int maximumUsefulDecimalDigits = 6;
+            numericValue = decimal.Round(
+                numericValue,
+                maximumUsefulDecimalDigits,
+                MidpointRounding.AwayFromZero);
+            return numericValue.ToString("G29", CultureInfo.InvariantCulture);
         }
 
         public SdtmXptVariable Build()
         {
-            var dataType = Name.EndsWith("DTC", StringComparison.OrdinalIgnoreCase)
-                ? "datetime"
-                : _sawRecord ? _minimumType?.ToString().ToLowerInvariant() : null;
+            var dataType = isCharacter
+                ? "text"
+                : Name.EndsWith("DTC", StringComparison.OrdinalIgnoreCase)
+                    ? "datetime"
+                    : !_sawRecord
+                        ? null
+                        : _hasValue
+                            ? _minimumType?.ToString().ToLowerInvariant()
+                            : "integer";
+            int? length = dataType switch
+            {
+                "integer" => physicalLength,
+                "float" => _hasValue
+                    ? _maximumIntegerDigits + _maximumDecimalDigits
+                    : null,
+                "text" => _hasValue ? _maximumTextLength : 1,
+                _ => null
+            };
             return new SdtmXptVariable(
                 Name,
                 label,
                 format,
                 Order,
                 dataType,
-                dataType == "float" ? _significantDigits : null,
+                dataType == "float" ? _maximumDecimalDigits : null,
                 length,
                 _hasValue,
                 _distinctValues);

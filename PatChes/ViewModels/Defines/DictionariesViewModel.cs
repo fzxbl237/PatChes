@@ -31,6 +31,7 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 {
     private readonly IDictionaryService _dictionaryService;
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly IDialogHostService _dialogHostService;
     private readonly PatChes.Services.IDialogService _dialogService;
     private readonly ICurrentProjectService _currentProjectService;
@@ -62,6 +63,7 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
     public DictionariesViewModel(
         IDictionaryService dictionaryService,
         IMessageService messageService,
+        INotificationService notificationService,
         IDialogHostService dialogHostService,
         PatChes.Services.IDialogService dialogService,
         ICurrentProjectService currentProjectService,
@@ -70,6 +72,7 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
     {
         _dictionaryService = dictionaryService;
         _messageService = messageService;
+        _notificationService = notificationService;
         _dialogHostService = dialogHostService;
         _dialogService = dialogService;
         _currentProjectService = currentProjectService;
@@ -146,7 +149,8 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
                     break;
                 case nameof(DictionaryDto.DictionaryName):
                     MarkDuplicates();
-                    await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.DictionaryName));
+                    // DictionaryName 变了，Version 的标准写法判断也跟着变，两个一起校验。
+                    await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.DictionaryName), nameof(DictionaryDto.Version));
                     break;
                 case nameof(DictionaryDto.Version):
                     await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.Version));
@@ -243,7 +247,7 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 
         MarkDuplicates();
         RefreshDictionaries();
-        _messageService.Success($"{selectedDictionaries.Count} dictionary item(s) deleted successfully.");
+        _notificationService.Success($"{selectedDictionaries.Count} dictionary item(s) deleted successfully.");
     }
 
     [RelayCommand]
@@ -278,18 +282,6 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         _activeProjectRefresh?.Dispose();
         _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
 
-        if (!ProjectDataLoadCompleted)
-        {
-            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
-            return;
-        }
-
-        foreach (var dictionaryDto in _allDictionaries)
-        {
-            UnregisterDictionaryDtoPropertyChanged(dictionaryDto);
-            RegisterDictionaryDtoPropertyChanged(dictionaryDto);
-        }
-        await RefreshReferencedFlagsAsync();
     }
 
     private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
@@ -337,8 +329,6 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         foreach (var dictionaryDto in _allDictionaries)
             UnregisterDictionaryDtoPropertyChanged(dictionaryDto);
 

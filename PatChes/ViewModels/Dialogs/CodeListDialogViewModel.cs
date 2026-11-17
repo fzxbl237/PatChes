@@ -17,7 +17,6 @@ using PatChes.Services;
 using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using LiteDB;
 using MapsterMapper;
 using AsyncNavigation.Abstractions;
@@ -26,7 +25,7 @@ using SqlSugar;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
+public partial class CodeListDialogViewModel: DialogViewModelBase
 {
     private readonly ISqlSugarClient _sqlSugar;
     private readonly ICurrentProjectService _currentProjectService;
@@ -34,14 +33,16 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
     private readonly IVariableService _variableService;
     private readonly ICodeListService _codeListService;
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly ILiteDatabase _liteDatabase;
     private readonly IMapper _mapper;
-    public string? DialogHostName { get; set; } = "Root";
-    
+        
     //public AvaloniaList<Comment> Comments { get; set; } = [];
     
     public AvaloniaList<string> Types { get; set; } = ["text", "integer", "float","datetime","date","time",
         "partialDate","partialTime","partialDateTime","incompleteDatetime","durationDatetime","intervalDatetime"];
+
+    public AvaloniaList<string> Terminologies { get; set; } = [string.Empty, "SDTM 2026-03-27"];
 
     [ObservableProperty]
     private AvaloniaList<CodeListOption> _codeLists = [];
@@ -74,6 +75,7 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
         IVariableService variableService,
         ICodeListService codeListService,
         IMessageService messageService,
+        INotificationService notificationService,
         ILiteDatabase liteDatabase,
         IMapper mapper)
     {
@@ -83,6 +85,7 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
         _variableService = variableService;
         _codeListService = codeListService;
         _messageService = messageService;
+        _notificationService = notificationService;
         _liteDatabase = liteDatabase;
         _mapper = mapper;
     }
@@ -96,7 +99,7 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
         }
     }
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
         CodeListDto.PropertyChanged -= CodeListDtoOnPropertyChanged;
@@ -104,6 +107,7 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
         Display = "Select CodeList";
         IsInEditMode = parameters.TryGetValue<CodeListDto>("Model", out var model);
         DialogTitle = IsInEditMode ? "Edit CodeList" : "Add CodeList";
+        EnsureTitle(parameters, DialogTitle);
         IsVariableSelectionVisible = !IsInEditMode &&
                                      (parameters.ContainsKey("Variable") ||
                                       (parameters.TryGetValue<bool>("SelectVariable", out var selectVariable) && selectVariable));
@@ -125,6 +129,9 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
         }
 
         CodeListDto.PropertyChanged += CodeListDtoOnPropertyChanged;
+        // 已存在但不在候选项里的 Terminology 要保留，否则 ComboBox 匹配不到会把值清成空。
+        if (!string.IsNullOrWhiteSpace(CodeListDto.Terminology) && !Terminologies.Contains(CodeListDto.Terminology))
+            Terminologies.Add(CodeListDto.Terminology);
         if (string.IsNullOrWhiteSpace(CodeListDto.Type))
             CodeListDto.Type = Types[0];
     }
@@ -267,7 +274,7 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
                 .AnyAsync();
             if (exists)
             {
-                _messageService.Error($"CodeList {CodeListDto.UniqueId} already exists in the current project.");
+                _notificationService.Error($"CodeList {CodeListDto.UniqueId} already exists in the current project.");
                 return;
             }
         }
@@ -286,13 +293,13 @@ public partial class CodeListDialogViewModel: ObservableObject, IDialogHostAware
                 { "Variable", SelectedVariable?.Variable }
             }
         };
-        DialogHost.Close("Root",dialogResult );
+        Close(dialogResult );
     }
     
     [RelayCommand]
     private void Cancel()
     {
         CodeListDto.PropertyChanged -= CodeListDtoOnPropertyChanged;
-        DialogHost.Close("Root",new DialogHostResult{Result = DialogButtonResult.Cancel} );
+        Close(new DialogHostResult{Result = DialogButtonResult.Cancel} );
     }
 }

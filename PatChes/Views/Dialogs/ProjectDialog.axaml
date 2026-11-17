@@ -14,15 +14,7 @@
     <UserControl.Resources>
         <converter:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
     </UserControl.Resources>
-    <StackPanel
-        Margin="20"
-        MinWidth="700"
-        Spacing="15">
-        <atom:TextBlock
-            FontSize="18"
-            FontWeight="Bold"
-            HorizontalAlignment="Left"
-            Text="{Binding Title}" />
+    <StackPanel MinWidth="700" Spacing="15">
 
         <atom:Form
             HorizontalAlignment="Stretch"
@@ -37,50 +29,53 @@
                 FieldName="ProjectCode"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="项目号"
+                LabelText="Project Code"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
                     IsEnabled="{Binding IsNotEditMode}"
-                    PlaceholderText="请输入项目编号"
+                    PlaceholderText="Enter project code"
                     Text="{Binding Project.ProjectCode, Mode=TwoWay}" />
             </atom:FormItem>
             <atom:FormItem
                 FieldName="ProtocolCode"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="项目名称"
+                LabelText="Project Name"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="请输入项目名称" Text="{Binding Project.ProtocolCode, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="Enter project name" Text="{Binding Project.ProtocolCode, Mode=TwoWay}" />
             </atom:FormItem>
             <atom:FormItem
                 FieldName="ProtocolDescription"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="项目描述"
+                LabelText="Project Description"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:TextArea
                     Lines="4"
-                    PlaceholderText="请输入项目描述"
+                    PlaceholderText="Enter project description"
                     Text="{Binding Project.ProtocolDescription, Mode=TwoWay}" />
             </atom:FormItem>
             <atom:FormItem
                 FieldName="DrugCode"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="药物号"
+                LabelText="Drug Code"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="请输入药物号" Text="{Binding Project.DrugCode, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="Enter drug code" Text="{Binding Project.DrugCode, Mode=TwoWay}" />
             </atom:FormItem>
             <atom:FormItem
                 FieldName="SdtmIgVersion"
-                LabelText="SDTM IG 版本"
+                LabelText="SDTM IG Version"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:ComboBox ItemsSource="{Binding SdtmIgVersions}" SelectedItem="{Binding Project.SdtmIgVersion, Mode=TwoWay}">
+                <atom:ComboBox
+                    ItemsSource="{Binding SdtmIgVersions}"
+                    SelectedItem="{Binding Project.SdtmIgVersion, Mode=TwoWay}"
+                    Width="150">
                     <atom:ComboBox.ItemTemplate>
                         <DataTemplate>
                             <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
@@ -90,10 +85,13 @@
             </atom:FormItem>
             <atom:FormItem
                 FieldName="AdamIgVersion"
-                LabelText="ADaM IG 版本"
+                LabelText="ADaM IG Version"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:ComboBox ItemsSource="{Binding AdamIgVersions}" SelectedItem="{Binding Project.AdamIgVersion, Mode=TwoWay}">
+                <atom:ComboBox
+                    ItemsSource="{Binding AdamIgVersions}"
+                    SelectedItem="{Binding Project.AdamIgVersion, Mode=TwoWay}"
+                    Width="150">
                     <atom:ComboBox.ItemTemplate>
                         <DataTemplate>
                             <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
@@ -103,10 +101,13 @@
             </atom:FormItem>
             <atom:FormItem
                 FieldName="Language"
-                LabelText="语言"
+                LabelText="Language"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Project.Language, Mode=TwoWay}">
+                <atom:ComboBox
+                    ItemsSource="{Binding Languages}"
+                    SelectedItem="{Binding Project.Language, Mode=TwoWay}"
+                    Width="150">
                     <atom:ComboBox.ItemTemplate>
                         <DataTemplate>
                             <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
@@ -122,8 +123,8 @@
                     <atom:Button
                         ButtonType="Default"
                         Command="{Binding CancelCommand}"
-                        Content="取消" />
-                    <atom:SubmitButton Content="确认" />
+                        Content="Cancel" />
+                    <atom:SubmitButton Content="OK" />
                 </StackPanel>
             </atom:FormActionsItem>
         </atom:Form>

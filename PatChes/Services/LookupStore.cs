@@ -84,7 +84,9 @@ public sealed class LookupStore : ILookupStore
             _scheduledRefreshCancellation = new CancellationTokenSource();
 
             if (_refreshPosted)
+            {
                 return;
+            }
 
             _refreshPosted = true;
         }
@@ -138,7 +140,6 @@ public sealed class LookupStore : ILookupStore
                     WeakReferenceMessenger.Default.Send(
                         new DefineDataChangedMessage(DefineDataChangeReason.LookupRefreshed));
                 }
-
                 return;
             }
         }
@@ -219,7 +220,11 @@ public sealed class LookupStore : ILookupStore
                 cancellationToken.ThrowIfCancellationRequested();
                 CodeListsByUniqueId = items
                     .Where(o => !string.IsNullOrWhiteSpace(o.UniqueId))
-                    .ToFrozenDictionary(o => o.UniqueId ?? string.Empty, o => o);
+                    .GroupBy(o => o.UniqueId!, StringComparer.Ordinal)
+                    .ToFrozenDictionary(
+                        group => group.Key,
+                        group => group.OrderByDescending(o => o.Id).First(),
+                        StringComparer.Ordinal);
                 _codeLists.Edit(cache =>
                 {
                     cache.Clear();

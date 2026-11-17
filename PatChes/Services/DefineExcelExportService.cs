@@ -65,7 +65,7 @@ public class DefineExcelExportService(
             .OrderBy(x => x.UniqueId)
             .ToListAsync();
 
-        FillMissingValueLevelCodeListUniqueIds(valueLevels, codeLists);
+        FillMissingValueLevelCodeListUniqueIds(valueLevels, codeLists, dictionaries);
 
         await Task.Run(() =>
         {
@@ -137,7 +137,8 @@ public class DefineExcelExportService(
 
     private static void WriteDefineSheet(IXLWorksheet worksheet, Project project, CdiscDataType dataType)
     {
-        worksheet.Cell("B2").Value = project.ProjectCode ?? string.Empty;
+        // StudyName / ProtocolName 都用 Project Name（对应 Project.ProtocolCode）。
+        worksheet.Cell("B2").Value = project.ProtocolCode ?? string.Empty;
         worksheet.Cell("B3").Value = project.ProtocolDescription ?? string.Empty;
         worksheet.Cell("B4").Value = project.ProtocolCode ?? string.Empty;
         worksheet.Cell("B5").Value = dataType == CdiscDataType.Sdtm ? "SDTM-IG" : "ADaM-IG";
@@ -336,15 +337,28 @@ public class DefineExcelExportService(
 
     private static void FillMissingValueLevelCodeListUniqueIds(
         IEnumerable<ValueLevel> valueLevels,
-        IReadOnlyList<CodeList> codeLists)
+        IReadOnlyList<CodeList> codeLists,
+        IReadOnlyList<Models.Dictionary> dictionaries)
     {
         var uniqueIdById = codeLists
             .Where(codeList => codeList.Id > 0 && !string.IsNullOrWhiteSpace(codeList.UniqueId))
             .GroupBy(codeList => codeList.Id)
             .ToDictionary(group => group.Key, group => group.First().UniqueId);
+        var dictionaryUniqueIdById = dictionaries
+            .Where(dictionary => dictionary.Id > 0 && !string.IsNullOrWhiteSpace(dictionary.UniqueId))
+            .GroupBy(dictionary => dictionary.Id)
+            .ToDictionary(group => group.Key, group => group.First().UniqueId);
 
         foreach (var valueLevel in valueLevels)
         {
+            // 引用的可能是 codelist，也可能是 dictionary（两者都存在 CodeListUniqueId 里）。
+            if (valueLevel.DictionaryId > 0 && dictionaryUniqueIdById.TryGetValue(valueLevel.DictionaryId, out var dictionaryUniqueId))
+            {
+                valueLevel.DictionaryUniqueId = dictionaryUniqueId;
+                valueLevel.CodeListUniqueId = dictionaryUniqueId;
+                continue;
+            }
+
             if (!string.IsNullOrWhiteSpace(valueLevel.CodeListUniqueId))
                 continue;
 

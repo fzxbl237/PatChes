@@ -6,22 +6,15 @@
     x:DataType="vm:CommentViewModel"
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
-    xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dialogs="using:PatChes.ViewModels.Dialogs"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel
-        Margin="20"
         MinWidth="700"
         Spacing="15">
-        <atom:TextBlock
-            FontSize="18"
-            FontWeight="Bold"
-            HorizontalAlignment="Left"
-            Text="{Binding Title}" />
-
         <atom:Form
             HorizontalAlignment="Stretch"
             LabelColInfo="5*"
@@ -41,7 +34,7 @@
                 Validators="{Binding Validators}">
                 <atom:LineEdit
                     IsEnabled="{Binding !IsInEditMode}"
-                    PlaceholderText="请输入Id"
+                    PlaceholderText="Enter Id"
                     Text="{Binding Comment.UniqueId, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -52,7 +45,7 @@
                 LabelText="Description"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:TextArea PlaceholderText="请输入Description" Text="{Binding Comment.Description, Mode=TwoWay}" />
+                <atom:TextArea PlaceholderText="Enter Description" Text="{Binding Comment.Description, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
@@ -95,19 +88,20 @@
                 LabelText="Pages"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="请输入Pages，多个页码请用空格分隔" Text="{Binding Comment.Pages, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="Enter page numbers separated by spaces" Text="{Binding Comment.Pages, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormActionsItem>
                 <StackPanel
                     HorizontalAlignment="Right"
+                    Margin="0,0,0,0"
                     Orientation="Horizontal"
                     Spacing="15">
                     <atom:Button
                         ButtonType="Default"
                         Command="{Binding CancelCommand}"
-                        Content="取消" />
-                    <atom:SubmitButton Content="确认" />
+                        Content="Cancel" />
+                    <atom:SubmitButton Content="OK" />
                 </StackPanel>
             </atom:FormActionsItem>
         </atom:Form>

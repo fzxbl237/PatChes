@@ -36,8 +36,10 @@ namespace PatChes.ViewModels.Defines;
 public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 {
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly IMethodService _methodService;
     private readonly IVariableService _variableService;
+    private readonly IValueLevelService _valueLevelService;
     private readonly IDocumentService _documentService;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IDialogHostService _dialogHostService;
@@ -70,8 +72,10 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
     public MethodsViewModel(
         IMessageService messageService,
+        INotificationService notificationService,
         IMethodService methodService,
         IVariableService variableService,
+        IValueLevelService valueLevelService,
         IDocumentService documentService,
         ICurrentProjectService currentProjectService,
         IDialogHostService dialogHostService,
@@ -82,8 +86,10 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         ILookupStore lookupStore)
     {
         _messageService = messageService;
+        _notificationService = notificationService;
         _methodService = methodService;
         _variableService = variableService;
+        _valueLevelService = valueLevelService;
         _documentService = documentService;
         _currentProjectService = currentProjectService;
         _dialogHostService = dialogHostService;
@@ -355,7 +361,30 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
             methodDto.Id,
             methodDto.UniqueId,
             variableIds);
-        _messageService.Success($"Assigned method to {assignedCount} variable(s).");
+        _notificationService.Success($"Assigned method to {assignedCount} variable(s).");
+    }
+
+    [RelayCommand]
+    private async Task AssignMethodValueLevelsAsync(MethodDto methodDto)
+    {
+        if (methodDto.Id == 0 || string.IsNullOrWhiteSpace(methodDto.UniqueId))
+        {
+            _messageService.Error("Please save the method before assigning value levels.");
+            return;
+        }
+
+        var result = await _dialogHostService.ShowDialogAsync("AssignValueLevelsDialog", new DialogParameters());
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<int>>("ValueLevelIds", out var valueLevelIds))
+        {
+            return;
+        }
+
+        var assignedCount = await _valueLevelService.AssignMethodToValueLevelsAsync(
+            methodDto.Id,
+            methodDto.UniqueId,
+            valueLevelIds);
+        _notificationService.Success($"Assigned method to {assignedCount} value level(s).");
     }
 
     [RelayCommand]
@@ -402,7 +431,7 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
         _sourceCache.Remove(selectedMethods);
         MarkDuplicates();
-        _messageService.Success($"{selectedMethods.Count} method(s) deleted successfully.");
+        _notificationService.Success($"{selectedMethods.Count} method(s) deleted successfully.");
     }
 
     [RelayCommand]
@@ -434,18 +463,6 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         _activeProjectRefresh?.Dispose();
         _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
 
-        if (!ProjectDataLoadCompleted)
-        {
-            Dispatcher.UIThread.Post(() => RefreshForCurrentProjectAsync(CancellationToken.None).AwaitWithOpt());
-            return;
-        }
-
-        foreach (var methodDto in _sourceCache.Items)
-        {
-            UnregisterMethodDtoPropertyChanged(methodDto);
-            RegisterMethodDtoPropertyChanged(methodDto);
-        }
-        await RefreshReferencedFlagsAsync();
     }
 
     private Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
@@ -491,8 +508,6 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         foreach (var methodDto in _sourceCache.Items)
             UnregisterMethodDtoPropertyChanged(methodDto);
 

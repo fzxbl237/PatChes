@@ -18,17 +18,15 @@
 
     <ItemGroup>
         <PackageReference Include="AsyncNavigation.Avalonia" Version="2.0.2" />
-        <PackageReference Include="AtomUI.Desktop.Controls" Version="6.1.7" />
-        <PackageReference Include="AtomUI.Desktop.Controls.DataGrid" Version="6.1.7" />
-        <PackageReference Include="Avalonia" Version="12.1.1" />
-        <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.0" />
-        <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />
-        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.1" />
-        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.1" />
+        <PackageReference Include="AtomUI.Desktop.Controls" Version="6.2.15" />
+        <PackageReference Include="AtomUI.Desktop.Controls.DataGrid" Version="6.2.15" />
+        <PackageReference Include="Avalonia" Version="12.1.6" />
+        <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
+        <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
         <PackageReference Include="ClosedXML" Version="0.105.1" />
         <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-        <PackageReference Include="DialogHost.Avalonia" Version="0.12.3" />
         <PackageReference Include="DynamicData" Version="9.4.33" />
         <PackageReference Include="FluentValidation" Version="12.1.1" />
         <PackageReference Include="LiteDB" Version="6.0.0-prerelease.77" />
@@ -54,18 +52,6 @@
       <ProjectReference Include="..\Validator.Data\Validator.Data.csproj" />
       <ProjectReference Include="..\Validator.Define\Validator.Define.csproj" />
       <ProjectReference Include="..\WhereClause\WhereClause.csproj" />
-    </ItemGroup>
-
-    <ItemGroup>
-      <Reference Include="Avalonia.Controls.DataGrid">
-        <HintPath>..\..\..\Desktop\prodatagrid_dll\avalonia12\Avalonia.Controls.DataGrid.dll</HintPath>
-      </Reference>
-      <Reference Include="ProDataGrid.FormulaEngine">
-        <HintPath>..\..\..\Desktop\prodatagrid_dll\avalonia12\ProDataGrid.FormulaEngine.dll</HintPath>
-      </Reference>
-      <Reference Include="ProDataGrid.FormulaEngine.Excel">
-        <HintPath>..\..\..\Desktop\prodatagrid_dll\avalonia12\ProDataGrid.FormulaEngine.Excel.dll</HintPath>
-      </Reference>
     </ItemGroup>
 
     <ItemGroup>

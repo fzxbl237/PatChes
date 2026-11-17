@@ -6,16 +6,14 @@ using System.Linq;
 using PatChes.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DialogHostAvalonia;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 
 namespace PatChes.ViewModels.Dialogs;
 
-public partial class DeleteConfirmedViewModel : ObservableObject, IDialogHostAware
+public partial class DeleteConfirmedViewModel : DialogViewModelBase
 {
-    public string DialogHostName { get; set; } = "Root";
-
+    
     [ObservableProperty]
     private string _title = "Delete referenced item?";
 
@@ -30,7 +28,7 @@ public partial class DeleteConfirmedViewModel : ObservableObject, IDialogHostAwa
 
     public bool HasReferences => ReferenceGroups.Count > 0;
 
-    public async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
         parameters.TryGetValue("Title", out string? title);
@@ -50,19 +48,19 @@ public partial class DeleteConfirmedViewModel : ObservableObject, IDialogHostAwa
     [RelayCommand]
     private void PreserveReferences()
     {
-        DialogHost.Close(DialogHostName, new DialogHostResult(DialogButtonResult.Yes));
+        Close(new DialogHostResult(DialogButtonResult.Yes));
     }
 
     [RelayCommand]
     private void Save()
     {
-        DialogHost.Close(DialogHostName, new DialogHostResult(DialogButtonResult.OK));
+        Close(new DialogHostResult(DialogButtonResult.OK));
     }
 
     [RelayCommand]
     private void Cancel()
     {
-        DialogHost.Close(DialogHostName, new DialogHostResult { Result = DialogButtonResult.Cancel });
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }
 

@@ -1,8 +1,9 @@
-﻿using AsyncNavigation;
+using AsyncNavigation;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
 using System.Reactive.Concurrency;
 using System.Reactive.Disposables;
@@ -13,9 +14,9 @@ using System.Threading.Tasks;
 using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
 using AtomUI.Controls;
-using Avalonia.Threading;
 using PatChes.Constants;
 using PatChes.Controls.DataGrid;
+using LiteDB;
 using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.Dto;
@@ -42,18 +43,22 @@ namespace PatChes.ViewModels.Defines;
 public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 {
     private readonly IVariableService _variableService;
+    private readonly IValueLevelService _valueLevelService;
     private readonly ICommentService _commentService;
     private readonly IMethodService _methodService;
     private readonly IReferenceDeletionService _referenceDeletionService;
     private readonly ICodeListService _codeListService;
     private readonly IDictionaryService _dictionaryService;
     private readonly IMessageService _messageService;
+    private readonly INotificationService _notificationService;
     private readonly IDialogHostService _dialogHostService;
     private readonly PatChes.Services.IDialogService _dialogService;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly IMapper _mapper;
     private readonly IValidator<VariableDto> _validator;
     private readonly ILookupStore _lookupStore;
+    private readonly ILiteDatabase _liteDatabase;
+    private readonly ISdtmXptImportService _sdtmXptImportService;
 
     public AvaloniaList<string> YesNoOptions { get; set; } = [.. ConstantOptions.YesNoOptions];
     public AvaloniaList<string> DataTypeOptions { get; set; } = [.. ConstantOptions.DataTypes];
@@ -66,7 +71,6 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     [ObservableProperty] private VariableDto? _scrollTarget;
     [ObservableProperty] private bool _isErrorOnly;
     [ObservableProperty] private bool _hasChanges;
-    [ObservableProperty] private bool _isInitialLoadCompleted;
     [ObservableProperty] private bool _showLoading = true;
     [ObservableProperty] private string? _datasetFilter;
     [ObservableProperty] private string? _variableFilter;
@@ -87,32 +91,40 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
     public VariablesViewModel(
         IVariableService variableService,
+        IValueLevelService valueLevelService,
         ICommentService commentService,
         IMethodService methodService,
         IReferenceDeletionService referenceDeletionService,
         ICodeListService codeListService,
         IDictionaryService dictionaryService,
         IMessageService messageService,
+        INotificationService notificationService,
         IDialogHostService dialogHostService,
         PatChes.Services.IDialogService dialogService,
         ICurrentProjectService currentProjectService,
         IMapper mapper,
         IValidator<VariableDto> validator,
-        ILookupStore lookupStore)
+        ILookupStore lookupStore,
+        ILiteDatabase liteDatabase,
+        ISdtmXptImportService sdtmXptImportService)
     {
         _variableService = variableService;
+        _valueLevelService = valueLevelService;
         _commentService = commentService;
         _methodService = methodService;
         _referenceDeletionService = referenceDeletionService;
         _codeListService = codeListService;
         _dictionaryService = dictionaryService;
         _messageService = messageService;
+        _notificationService = notificationService;
         _dialogHostService = dialogHostService;
         _dialogService = dialogService;
         _currentProjectService = currentProjectService;
         _mapper = mapper;
         _validator = validator;
         _lookupStore = lookupStore;
+        _liteDatabase = liteDatabase;
+        _sdtmXptImportService = sdtmXptImportService;
         MethodOptionsLoader = new MethodOptionsAsyncLoader(methodService);
         CommentOptionsLoader = CommentOptionsAsyncLoader.ForPlain(commentService);
         CodeListOptionsLoader = CodeListOptionsAsyncLoader.ForVariables(codeListService, dictionaryService);
@@ -168,53 +180,34 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
                     || Contains(searchText, o.Core));
     }
 
+    private static readonly string[] DateDataTypes =
+    [
+        "date",
+        "datetime",
+        "time",
+        "partialDate",
+        "partialTime",
+        "partialDateTime",
+        "partialDatetime",
+        "incompleteDatetime",
+        "durationDatetime",
+        "intervalDatetime"
+    ];
+
+    private static bool IsDateDataType(string? dataType)
+    {
+        return !string.IsNullOrWhiteSpace(dataType) &&
+               DateDataTypes.Contains(dataType, StringComparer.OrdinalIgnoreCase);
+    }
+
     private static bool Contains(string? searchText, string? value)
     {
         return (!string.IsNullOrWhiteSpace(value) && value.Contains(searchText!, StringComparison.OrdinalIgnoreCase));
     }
     
-    public Task LoadInitialDataAsync() => LoadInitialDataAsync(CancellationToken.None);
-
-    public async Task LoadInitialDataAsync(CancellationToken cancellationToken)
-    {
-        if (IsInitialLoadCompleted)
-            return;
-
-        var defineDataChangeVersion = DefineDataChangeVersion;
-        ShowLoading = true;
-        try
-        {
-            await LoadVariablesAsync(cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-
-            IsInitialLoadCompleted = IsDefineDataVersionCurrent(defineDataChangeVersion);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch
-        {
-            ShowLoading = false;
-            throw;
-        }
-        finally
-        {
-            if (!cancellationToken.IsCancellationRequested && IsInitialLoadCompleted)
-                ShowLoading = false;
-        }
-    }
-
-    public void CompleteInitialLoad()
-    {
-        if (IsInitialLoadCompleted)
-            ShowLoading = false;
-    }
-
     protected override void OnDefineDataChanged(DefineDataChangedMessage message)
     {
         base.OnDefineDataChanged(message);
-        IsInitialLoadCompleted = false;
         if (!IsPageActive)
             return;
         ShowLoading = true;
@@ -222,13 +215,27 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
     private async Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
     {
-        if (IsInitialLoadCompleted)
-            return;
-
         await ExecuteLoadingAsync(async () =>
         {
-            await LoadInitialDataAsync(cancellationToken);
-            CompleteInitialLoad();
+            ShowLoading = true;
+            try
+            {
+                await LoadVariablesAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+                ShowLoading = false;
+                throw;
+            }
+            finally
+            {
+                if (!cancellationToken.IsCancellationRequested)
+                    ShowLoading = false;
+            }
         });
     }
 
@@ -496,7 +503,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         }
 
         _sourceCache.Remove(selectedVariables);
-        _messageService.Success($"{selectedVariables.Count} variable(s) deleted successfully.");
+        _notificationService.Success($"{selectedVariables.Count} variable(s) deleted successfully.");
     }
     
     [RelayCommand]
@@ -519,7 +526,347 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         }
 
         await LoadVariablesAsync();
-        _messageService.Success($"{importedCount} variable(s) imported from settings successfully.");
+        _notificationService.Success($"{importedCount} variable(s) imported from settings successfully.");
+    }
+
+    [RelayCommand]
+    private Task BatchUpdateLengthAndSignificantDigitsAsync(string? datasetName)
+        => BatchUpdateVariableDimensionsAsync(datasetName, updateAllDatasets: false);
+
+    [RelayCommand]
+    private Task BatchUpdateAllLengthAndSignificantDigitsAsync(string? scope)
+    {
+        if (!string.Equals(scope, "*", StringComparison.Ordinal))
+        {
+            _notificationService.Warning("The global update command requires the all-datasets scope.");
+            return Task.CompletedTask;
+        }
+
+        return BatchUpdateVariableDimensionsAsync(null, updateAllDatasets: true);
+    }
+
+    [RelayCommand]
+    private Task BatchUpdateAllHasNoDataAsync() => BatchUpdateHasNoDataAsync();
+
+    private async Task BatchUpdateHasNoDataAsync()
+    {
+        var differences = new List<BatchUpdateVariableHasNoData>();
+        var projectId = _currentProjectService.CurrentProject?.Id ?? 0;
+        if (projectId == 0)
+        {
+            _notificationService.Warning("Please select a project first.");
+            return;
+        }
+
+        var projectFiles = _liteDatabase.GetCollection<ProjectFile>("project_files")
+            .Query()
+            .Where(file => file.ProjectId == projectId && file.FileType == ProjectFileType.Sdtm)
+            .ToList()
+            .GroupBy(
+                file => Path.GetFileNameWithoutExtension(file.FileName),
+                StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.OrderByDescending(file => file.UploadedAt).First())
+            .ToList();
+
+        if (projectFiles.Count == 0)
+        {
+            _notificationService.Error("No SDTM XPT files were found in the current project.");
+            return;
+        }
+
+        var variablesByDataset = _sourceCache.Items
+            .Where(variable => !string.IsNullOrWhiteSpace(variable.DatasetName))
+            .GroupBy(variable => variable.DatasetName!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
+
+        var storedFilesMissing = new List<string>();
+        var readFailures = new List<string>();
+        foreach (var projectFile in projectFiles)
+        {
+            var datasetName = Path.GetFileNameWithoutExtension(projectFile.FileName);
+            if (!variablesByDataset.TryGetValue(datasetName, out var currentVariables))
+                continue;
+
+            if (!_liteDatabase.FileStorage.Exists(projectFile.StorageId.ToString()))
+            {
+                storedFilesMissing.Add(projectFile.FileName);
+                continue;
+            }
+
+            SdtmXptImportResult? xptResult;
+            try
+            {
+                xptResult = await _sdtmXptImportService.ImportAsync(
+                    projectFile,
+                    new SdtmXptImportOptions());
+            }
+            catch (Exception)
+            {
+                readFailures.Add(projectFile.FileName);
+                continue;
+            }
+
+            if (xptResult == null)
+            {
+                readFailures.Add(projectFile.FileName);
+                continue;
+            }
+
+            foreach (var variable in currentVariables)
+            {
+                if (string.IsNullOrWhiteSpace(variable.VariableName) ||
+                    !xptResult.Variables.TryGetValue(variable.VariableName, out var xptVariable))
+                {
+                    continue;
+                }
+
+                var currentHasNoData = NormalizeHasNoData(variable.HasNoData);
+                var xptHasNoData = NormalizeHasNoData(xptVariable.HasValue ? "No" : "Yes");
+                if (string.Equals(currentHasNoData, xptHasNoData, StringComparison.Ordinal))
+                    continue;
+
+                differences.Add(new BatchUpdateVariableHasNoData(
+                    variable.DatasetName ?? datasetName,
+                    variable.VariableName,
+                    currentHasNoData,
+                    xptHasNoData));
+            }
+        }
+
+        if (storedFilesMissing.Count > 0 || readFailures.Count > 0)
+        {
+            var failedFileNames = storedFilesMissing.Concat(readFailures);
+            _notificationService.Warning(
+                $"Skipped {failedFileNames.Count()} SDTM XPT file(s) that could not be read: {string.Join(", ", failedFileNames)}");
+        }
+
+        if (differences.Count == 0)
+        {
+            _notificationService.Info("No Has No Data differences were found for any dataset.");
+            return;
+        }
+
+        var result = await _dialogHostService.ShowDialogAsync(
+            "BatchUpdateVariableHasNoDataDialog",
+            new DialogParameters
+            {
+                { "Differences", differences }
+            });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<BatchUpdateVariableKey>>("SelectedVariables", out var selectedVariables))
+        {
+            return;
+        }
+
+        var selectedKeys = selectedVariables
+            .Select(key => $"{key.DatasetName}\\0{key.VariableName}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var hasNoDataByKey = differences.ToDictionary(
+            difference => $"{difference.DatasetName}\\0{difference.VariableName}",
+            StringComparer.OrdinalIgnoreCase);
+
+        var updatedCount = 0;
+        foreach (var variable in _sourceCache.Items.Where(variable =>
+                     !string.IsNullOrWhiteSpace(variable.DatasetName) &&
+                     !string.IsNullOrWhiteSpace(variable.VariableName) &&
+                     selectedKeys.Contains($"{variable.DatasetName}\\0{variable.VariableName}")))
+        {
+            if (!hasNoDataByKey.TryGetValue(
+                    $"{variable.DatasetName}\\0{variable.VariableName}",
+                    out var difference) ||
+                string.IsNullOrEmpty(difference.XptHasNoData) ||
+                string.Equals(
+                    NormalizeHasNoData(variable.HasNoData),
+                    difference.XptHasNoData,
+                    StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            variable.HasNoData = difference.XptHasNoData;
+            variable.HasChanged = true;
+            _sourceCache.AddOrUpdate(variable);
+            updatedCount++;
+        }
+
+        if (updatedCount > 0)
+        {
+            HasChanges = true;
+            _notificationService.Success(
+                $"Updated Has No Data for {updatedCount} variable(s). Save the variables to persist the changes.");
+        }
+    }
+
+    private static string NormalizeHasNoData(string? value)
+        => string.Equals(value?.Trim(), "Yes", StringComparison.OrdinalIgnoreCase) ? "Yes" : "No";
+
+    private async Task BatchUpdateVariableDimensionsAsync(
+        string? requestedDatasetName,
+        bool updateAllDatasets)
+    {
+        if (!updateAllDatasets && string.IsNullOrWhiteSpace(requestedDatasetName))
+        {
+            _notificationService.Warning("The dataset name is empty.");
+            return;
+        }
+
+        var projectId = _currentProjectService.CurrentProject?.Id ?? 0;
+        if (projectId == 0)
+        {
+            _notificationService.Warning("Please select a project first.");
+            return;
+        }
+
+        var projectFiles = _liteDatabase.GetCollection<ProjectFile>("project_files")
+            .Query()
+            .Where(file => file.ProjectId == projectId && file.FileType == ProjectFileType.Sdtm)
+            .ToList()
+            .GroupBy(
+                file => Path.GetFileNameWithoutExtension(file.FileName),
+                StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.OrderByDescending(file => file.UploadedAt).First())
+            .Where(file => updateAllDatasets ||
+                           string.Equals(
+                               Path.GetFileNameWithoutExtension(file.FileName),
+                               Path.GetFileNameWithoutExtension(requestedDatasetName!),
+                               StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (projectFiles.Count == 0)
+        {
+            _notificationService.Error(string.IsNullOrWhiteSpace(requestedDatasetName)
+                ? "No SDTM XPT files were found in the current project."
+                : $"SDTM XPT file for {requestedDatasetName} was not found in the current project.");
+            return;
+        }
+
+        var variablesByDataset = _sourceCache.Items
+            .Where(variable => !string.IsNullOrWhiteSpace(variable.DatasetName) &&
+                               (updateAllDatasets ||
+                                string.Equals(
+                                    variable.DatasetName,
+                                    requestedDatasetName,
+                                    StringComparison.OrdinalIgnoreCase)))
+            .GroupBy(variable => variable.DatasetName!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
+
+        var differences = new List<BatchUpdateVariableDimension>();
+        var storedFilesMissing = new List<string>();
+        var readFailures = new List<string>();
+        foreach (var projectFile in projectFiles)
+        {
+            var datasetName = Path.GetFileNameWithoutExtension(projectFile.FileName);
+            if (!variablesByDataset.TryGetValue(datasetName, out var currentVariables))
+                continue;
+
+            if (!_liteDatabase.FileStorage.Exists(projectFile.StorageId.ToString()))
+            {
+                storedFilesMissing.Add(projectFile.FileName);
+                continue;
+            }
+
+            SdtmXptImportResult? xptResult;
+            try
+            {
+                xptResult = await _sdtmXptImportService.ImportAsync(
+                    projectFile,
+                    new SdtmXptImportOptions());
+            }
+            catch (Exception)
+            {
+                readFailures.Add(projectFile.FileName);
+                continue;
+            }
+
+            if (xptResult == null)
+            {
+                readFailures.Add(projectFile.FileName);
+                continue;
+            }
+
+            foreach (var variable in currentVariables)
+            {
+                if (string.IsNullOrWhiteSpace(variable.VariableName) ||
+                    !xptResult.Variables.TryGetValue(variable.VariableName, out var xptVariable) ||
+                    IsDateDataType(variable.DataType) ||
+                    IsDateDataType(xptVariable.DataType) ||
+                    (variable.Length == xptVariable.Length &&
+                     variable.SignificantDigits == xptVariable.SignificantDigits))
+                {
+                    continue;
+                }
+
+                differences.Add(new BatchUpdateVariableDimension(
+                    variable.DatasetName ?? datasetName,
+                    variable.VariableName,
+                    variable.Length,
+                    xptVariable.Length,
+                    variable.SignificantDigits,
+                    xptVariable.SignificantDigits));
+            }
+        }
+
+        if (storedFilesMissing.Count > 0 || readFailures.Count > 0)
+        {
+            var failedFileNames = storedFilesMissing.Concat(readFailures);
+            _notificationService.Warning(
+                $"Skipped {failedFileNames.Count()} SDTM XPT file(s) that could not be read: {string.Join(", ", failedFileNames)}");
+        }
+
+        if (differences.Count == 0)
+        {
+            _notificationService.Info(string.IsNullOrWhiteSpace(requestedDatasetName)
+                ? "No Length or Significant Digits differences were found for any dataset."
+                : $"No Length or Significant Digits differences were found for dataset {requestedDatasetName}.");
+            return;
+        }
+
+        var result = await _dialogHostService.ShowDialogAsync(
+            "BatchUpdateVariableDimensionsDialog",
+            new DialogParameters
+            {
+                { "DatasetName", requestedDatasetName ?? string.Empty },
+                { "Differences", differences }
+            });
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<BatchUpdateVariableKey>>("SelectedVariables", out var selectedVariables))
+        {
+            return;
+        }
+
+        var selectedKeys = selectedVariables
+            .Select(key => $"{key.DatasetName}\\0{key.VariableName}")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var dimensionsByKey = differences.ToDictionary(
+            dimension => $"{dimension.DatasetName}\\0{dimension.VariableName}",
+            StringComparer.OrdinalIgnoreCase);
+
+        var updatedCount = 0;
+        foreach (var variable in _sourceCache.Items.Where(variable =>
+                     !string.IsNullOrWhiteSpace(variable.DatasetName) &&
+                     !string.IsNullOrWhiteSpace(variable.VariableName) &&
+                     selectedKeys.Contains($"{variable.DatasetName}\\0{variable.VariableName}")))
+        {
+            if (!dimensionsByKey.TryGetValue(
+                    $"{variable.DatasetName}\\0{variable.VariableName}",
+                    out var dimension))
+            {
+                continue;
+            }
+
+            variable.Length = dimension.XptLength;
+            variable.SignificantDigits = dimension.XptSignificantDigits;
+            variable.HasChanged = true;
+            _sourceCache.AddOrUpdate(variable);
+            updatedCount++;
+        }
+
+        if (updatedCount > 0)
+        {
+            HasChanges = true;
+            _notificationService.Success(
+                $"Updated Length and Significant Digits for {updatedCount} variable(s). Save the variables to persist the changes.");
+        }
     }
 
     [RelayCommand]
@@ -763,10 +1110,11 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             result.Parameters.TryGetValue<CommentDto>("Model", out var comment))
         {
             var commentDto = await _commentService.InsertCommentAsync(comment);
-            var entity = _mapper.Map<Comment>(comment);
+            var entity = _mapper.Map<Comment>(commentDto);
             variable.Comment = entity;
             variable.CommentId = entity.Id;
             variable.CommentUniqueId = entity.UniqueId;
+            await _validator.ValidateDtoAsync(variable);
             _sourceCache.Edit(o=>o.AddOrUpdate(variable));
             await _variableService.UpdateVariableAsync(variable);
             _messageService.Success("Comment added successfully.");
@@ -793,6 +1141,48 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
+    private async Task AssignCommentVariablesAsync(VariableDto variable)
+    {
+        if (variable.CommentId == 0 || string.IsNullOrWhiteSpace(variable.CommentUniqueId))
+        {
+            _messageService.Error("Please save the comment before assigning variables.");
+            return;
+        }
+
+        var result = await _dialogHostService.ShowDialogAsync("AssignCommentVariablesDialog", new DialogParameters());
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<int>>("VariableIds", out var variableIds))
+            return;
+
+        var assignedCount = await _variableService.AssignCommentToVariablesAsync(
+            variable.CommentId,
+            variable.CommentUniqueId,
+            variableIds);
+        _notificationService.Success($"Assigned comment to {assignedCount} variable(s).");
+    }
+
+    [RelayCommand]
+    private async Task AssignCommentValueLevelsAsync(VariableDto variable)
+    {
+        if (variable.CommentId == 0 || string.IsNullOrWhiteSpace(variable.CommentUniqueId))
+        {
+            _messageService.Error("Please save the comment before assigning value levels.");
+            return;
+        }
+
+        var result = await _dialogHostService.ShowDialogAsync("AssignCommentValueLevelsDialog", new DialogParameters());
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<int>>("ValueLevelIds", out var valueLevelIds))
+            return;
+
+        var assignedCount = await _valueLevelService.AssignCommentToValueLevelsAsync(
+            variable.CommentId,
+            variable.CommentUniqueId,
+            valueLevelIds);
+        _notificationService.Success($"Assigned comment to {assignedCount} value level(s).");
+    }
+
+    [RelayCommand]
     private async Task AssignMethodVariablesAsync(VariableDto variable)
     {
         if (variable.MethodId == 0 || string.IsNullOrWhiteSpace(variable.MethodUniqueId))
@@ -801,7 +1191,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        var result = await _dialogHostService.ShowDialogAsync("AssignVariablesDialog", new DialogParameters());
+        var result = await _dialogHostService.ShowDialogAsync("AssignVariablesDialog", new DialogParameters { { "Title", "关联 Variables" } });
         if (result.Result != DialogButtonResult.Yes ||
             !result.Parameters.TryGetValue<List<int>>("VariableIds", out var variableIds))
             return;
@@ -810,7 +1200,28 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             variable.MethodId,
             variable.MethodUniqueId,
             variableIds);
-        _messageService.Success($"Assigned method to {assignedCount} variable(s).");
+        _notificationService.Success($"Assigned method to {assignedCount} variable(s).");
+    }
+
+    [RelayCommand]
+    private async Task AssignMethodValueLevelsAsync(VariableDto variable)
+    {
+        if (variable.MethodId == 0 || string.IsNullOrWhiteSpace(variable.MethodUniqueId))
+        {
+            _messageService.Error("Please save the method before assigning value levels.");
+            return;
+        }
+
+        var result = await _dialogHostService.ShowDialogAsync("AssignValueLevelsDialog", new DialogParameters());
+        if (result.Result != DialogButtonResult.Yes ||
+            !result.Parameters.TryGetValue<List<int>>("ValueLevelIds", out var valueLevelIds))
+            return;
+
+        var assignedCount = await _valueLevelService.AssignMethodToValueLevelsAsync(
+            variable.MethodId,
+            variable.MethodUniqueId,
+            valueLevelIds);
+        _notificationService.Success($"Assigned method to {assignedCount} value level(s).");
     }
 
     [RelayCommand]
@@ -906,27 +1317,16 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
-        _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = null;
         await base.OnNavigatedFromAsync(navigationContext);
         foreach (var variableDto in _sourceCache.Items)
             UnregisterVariableDtoPropertyChanged(variableDto);
-    }
-
-    private async Task LoadInitialDataOnNavigationAsync()
-    {
-        await ExecuteLoadingAsync(async () =>
-        {
-            await LoadInitialDataAsync();
-            CompleteInitialLoad();
-        });
     }
 
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
         await base.OnNavigatedToAsync(navigationContext);
         _activeProjectRefresh?.Dispose();
-        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
+        _activeProjectRefresh = null;
         var cdiscDataType = _currentProjectService.CdiscDataType;
         OriginOptions.Clear();
         var origins = cdiscDataType == CdiscDataType.Sdtm
@@ -934,19 +1334,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             : ConstantOptions.AdamOrigins;
         OriginOptions.AddRange(origins.Distinct(StringComparer.OrdinalIgnoreCase));
 
-        if (!IsInitialLoadCompleted)
-        {
-            ShowLoading = true;
-            Dispatcher.UIThread.Post(()=>LoadInitialDataOnNavigationAsync().AwaitWithOpt());
-        }
-        else
-        {
-            foreach (var variableDto in _sourceCache.Items)
-            {
-                UnregisterVariableDtoPropertyChanged(variableDto);
-                RegisterVariableDtoPropertyChanged(variableDto);
-            }
-        }
+        _activeProjectRefresh = RegisterActiveProjectRefresh(RefreshForCurrentProjectAsync);
     }
 
 
