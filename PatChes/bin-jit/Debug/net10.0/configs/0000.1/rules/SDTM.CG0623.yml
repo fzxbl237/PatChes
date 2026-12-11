@@ -1,0 +1,37 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --RSTIND
+      operator: exists
+Citations:
+  - Cited Guidance: Not in human clinical trials.
+    Document: Model v2.0
+    Section: Interventions|Findings
+    Item: --RSTIND
+Core:
+  Id: CDISC.SDTMIG.CG0623
+  Version: '1'
+Description: Raise an error when --RSTIND is present.
+Outcome:
+  Message: --RSTIND is present.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0623
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Interventions
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

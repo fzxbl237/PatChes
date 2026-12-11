@@ -29,7 +29,6 @@ using CommunityToolkit.Mvvm.Input;
 using DynamicData;
 using DynamicData.Binding;
 using FluentValidation;
-using MapsterMapper;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using PatChes.Messages;
@@ -54,7 +53,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     private readonly IDialogHostService _dialogHostService;
     private readonly PatChes.Services.IDialogService _dialogService;
     private readonly ICurrentProjectService _currentProjectService;
-    private readonly IMapper _mapper;
+    private readonly IProjectConfigService _projectConfigService;
     private readonly IValidator<VariableDto> _validator;
     private readonly ILookupStore _lookupStore;
     private readonly ILiteDatabase _liteDatabase;
@@ -87,6 +86,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     
     private readonly CompositeDisposable _disposables = new();
     private IDisposable? _activeProjectRefresh;
+    private int? _projectWithStandardLabelsDisabled;
     public ReadOnlyObservableCollection<VariableDto> Variables => _variables;
 
     public VariablesViewModel(
@@ -102,11 +102,11 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         IDialogHostService dialogHostService,
         PatChes.Services.IDialogService dialogService,
         ICurrentProjectService currentProjectService,
-        IMapper mapper,
         IValidator<VariableDto> validator,
         ILookupStore lookupStore,
         ILiteDatabase liteDatabase,
-        ISdtmXptImportService sdtmXptImportService)
+        ISdtmXptImportService sdtmXptImportService,
+        IProjectConfigService projectConfigService)
     {
         _variableService = variableService;
         _valueLevelService = valueLevelService;
@@ -120,7 +120,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         _dialogHostService = dialogHostService;
         _dialogService = dialogService;
         _currentProjectService = currentProjectService;
-        _mapper = mapper;
+        _projectConfigService = projectConfigService;
         _validator = validator;
         _lookupStore = lookupStore;
         _liteDatabase = liteDatabase;
@@ -247,7 +247,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
         // SQLite 的 async API 实际同步执行，查询与逐行校验必须离开 UI 线程，否则切换 Project 时界面会冻结。
         // 此处的 DTO 尚未进入 _sourceCache，也未订阅 PropertyChanged，因此后台线程上校验不会触碰任何 UI 绑定。
-        var (list, templateDefinitions) = await Task.Run(async () =>
+        var (list, templateDefinitions, projectWithStandardLabelsDisabled) = await Task.Run(async () =>
         {
             var variableTask = _variableService.GetAllVariableDtosAsync();
             var templateDefinitionsTask = _variableService.GetTemplateVariableDefinitionsAsync(cdiscDataType);
@@ -256,14 +256,17 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
             var variables = await variableTask;
             var templates = await templateDefinitionsTask;
+            var config = variables.Count == 0 ? null : await _projectConfigService.GetByProjectIdAsync(variables[0].ProjectId);
+            var validateStandardLabels = config?.ValidateStandardLabels ?? true;
+            MarkDuplicates(variables);
 
             foreach (var variableDto in variables)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await _validator.ValidateDtoAsync(variableDto, templates);
+                await _validator.ValidateMetadataDtoAsync(variableDto, validateStandardLabels, templates);
             }
 
-            return (variables, templates);
+            return (variables, templates, validateStandardLabels ? null : config?.ProjectId);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -272,6 +275,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             UnregisterVariableDtoPropertyChanged(variableDto);
 
         _templateVariableDefinitions = templateDefinitions;
+        _projectWithStandardLabelsDisabled = projectWithStandardLabelsDisabled;
         foreach (var variableDto in list)
             RegisterVariableDtoPropertyChanged(variableDto);
 
@@ -282,6 +286,9 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         });
         HasChanges = false;
     }
+
+    private Task ValidateVariableAsync(VariableDto variable, params string[] propertyNames) =>
+        _validator.ValidateMetadataDtoAsync(variable, variable.ProjectId != _projectWithStandardLabelsDisabled, _templateVariableDefinitions, propertyNames);
 
     private void RegisterVariableDtoPropertyChanged(VariableDto variableDto)
     {
@@ -331,19 +338,25 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             {
                 case nameof(VariableDto.DatasetName):
                 case nameof(VariableDto.VariableName):
-                    await _validator.ValidateDtoAsync(
+                {
+                    var changedDuplicateRows = MarkDuplicates(_sourceCache.Items);
+                    await ValidateVariableAsync(
                         variableDto,
-                        _templateVariableDefinitions,
                         nameof(VariableDto.DatasetName),
                         nameof(VariableDto.VariableName),
                         nameof(VariableDto.Label),
                         nameof(VariableDto.Origin),
                         nameof(VariableDto.CodeListUniqueId));
+                    foreach (var affected in changedDuplicateRows)
+                    {
+                        if (!ReferenceEquals(affected, variableDto))
+                            await ValidateVariableAsync(affected, nameof(VariableDto.VariableName));
+                    }
                     break;
+                }
                 case nameof(VariableDto.Label):
-                    await _validator.ValidateDtoAsync(
+                    await ValidateVariableAsync(
                         variableDto,
-                        _templateVariableDefinitions,
                         nameof(VariableDto.VariableName),
                         nameof(VariableDto.Label));
                     break;
@@ -463,8 +476,8 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     {
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Variable" },
-            { "Message", $"Are you sure you want to delete variable {variable.VariableName}?" }
+            { "Title", UiText.Get(UiTextKey.DeleteVariableTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteVariableMessage), variable.VariableName) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;
@@ -475,6 +488,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         {
             o.Remove(variable);
         });
+        await RefreshDuplicatesValidationAsync();
         _messageService.Success("Variable deleted successfully.");
     }
 
@@ -490,8 +504,8 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Selected Variables" },
-            { "Message", $"Are you sure you want to delete {selectedVariables.Count} selected variable(s)?" }
+            { "Title", UiText.Get(UiTextKey.DeleteSelectedVariablesTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteSelectedVariablesMessage), selectedVariables.Count) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;
@@ -503,7 +517,26 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         }
 
         _sourceCache.Remove(selectedVariables);
+        await RefreshDuplicatesValidationAsync();
         _notificationService.Success($"{selectedVariables.Count} variable(s) deleted successfully.");
+    }
+
+    private static List<VariableDto> MarkDuplicates(IEnumerable<VariableDto> variables)
+    {
+        return variables.SyncDuplicates(
+            variable => (
+                Dataset: variable.DatasetName?.Trim().ToUpperInvariant() ?? string.Empty,
+                Name: variable.VariableName?.Trim().ToUpperInvariant() ?? string.Empty),
+            variable => variable.IsDuplicate,
+            (variable, isDuplicate) => variable.IsDuplicate = isDuplicate,
+            key => key.Dataset.Length > 0 && key.Name.Length > 0);
+    }
+
+    private async Task RefreshDuplicatesValidationAsync()
+    {
+        var changedDuplicateRows = MarkDuplicates(_sourceCache.Items);
+        foreach (var affected in changedDuplicateRows)
+            await ValidateVariableAsync(affected, nameof(VariableDto.VariableName));
     }
     
     [RelayCommand]
@@ -909,9 +942,9 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             !result.Parameters.TryGetValue<CodeList>("CodeList", out var codeList))
             return;
 
-        codeListDto = _mapper.Map<CodeListDto>(codeList);
+        codeListDto = codeList.ToDto();
         await _codeListService.UpdateCodeListWithTermsAsync(codeListDto);
-        var updatedCodeList = _mapper.Map<CodeList>(codeListDto);
+        var updatedCodeList = codeListDto.ToEntity();
         foreach (var item in _sourceCache.Items.Where(o => o.CodeListId == codeListDto.Id).ToList())
         {
             item.CodeList = updatedCodeList;
@@ -929,7 +962,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         if (variable.CodeList == null)
             return;
 
-        var codeListDto = _mapper.Map<CodeListDto>(variable.CodeList);
+        var codeListDto = variable.CodeList.ToDto();
         var result = await _dialogHostService.ShowDialogAsync("EditTermsDialog", new DialogParameters
         {
             { "Model", codeListDto }
@@ -939,7 +972,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             return;
 
         await _codeListService.UpdateCodeListWithTermsAsync(updatedCodeList);
-        var updatedCodeListEntity = _mapper.Map<CodeList>(updatedCodeList);
+        var updatedCodeListEntity = updatedCodeList.ToEntity();
         foreach (var item in _sourceCache.Items.Where(o => o.CodeListId == updatedCodeList.Id).ToList())
         {
             item.CodeList = updatedCodeListEntity;
@@ -989,7 +1022,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         if (variable.Dictionary == null)
             return;
 
-        var result = await _dialogService.ShowEditDictionaryModelAsync(_mapper.Map<DictionaryDto>(variable.Dictionary));
+        var result = await _dialogService.ShowEditDictionaryModelAsync(variable.Dictionary.ToDto());
         if (result.Result != DialogButtonResult.Yes ||
             !result.Parameters.TryGetValue<DictionaryDto>("Model", out var dictionary))
             return;
@@ -1029,7 +1062,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
     private async Task LinkCodeListAsync(VariableDto variable, CodeListDto codeList)
     {
-        variable.CodeList = _mapper.Map<CodeList>(codeList);
+        variable.CodeList = codeList.ToEntity();
         variable.CodeListId = codeList.Id;
         variable.CodeListUniqueId = codeList.UniqueId;
         variable.Dictionary = null;
@@ -1075,7 +1108,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
         selectedVariable.CodeListId = entity.Id;
         selectedVariable.CodeListUniqueId = entity.UniqueId;
-        selectedVariable.CodeList = _mapper.Map<CodeList>(entity);
+        selectedVariable.CodeList = entity.ToEntity();
         selectedVariable.Dictionary = null;
         selectedVariable.DictionaryId = 0;
         selectedVariable.DictionaryUniqueId = string.Empty;
@@ -1110,11 +1143,11 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             result.Parameters.TryGetValue<CommentDto>("Model", out var comment))
         {
             var commentDto = await _commentService.InsertCommentAsync(comment);
-            var entity = _mapper.Map<Comment>(commentDto);
+            var entity = commentDto.ToEntity();
             variable.Comment = entity;
             variable.CommentId = entity.Id;
             variable.CommentUniqueId = entity.UniqueId;
-            await _validator.ValidateDtoAsync(variable);
+            await ValidateVariableAsync(variable);
             _sourceCache.Edit(o=>o.AddOrUpdate(variable));
             await _variableService.UpdateVariableAsync(variable);
             _messageService.Success("Comment added successfully.");
@@ -1125,7 +1158,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     private async Task EditCommentAsync(VariableDto variable)
     {
         if(variable.Comment==null) return;
-        var commentDto = _mapper.Map<CommentDto>(variable.Comment);
+        var commentDto = variable.Comment.ToDto();
         var result = await _dialogService.ShowEditCommentModelAsync(commentDto);
         if (result.Result == DialogButtonResult.Yes &&
             result.Parameters.TryGetValue<CommentDto>("Model", out var model))
@@ -1191,7 +1224,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        var result = await _dialogHostService.ShowDialogAsync("AssignVariablesDialog", new DialogParameters { { "Title", "关联 Variables" } });
+        var result = await _dialogHostService.ShowDialogAsync("AssignVariablesDialog", new DialogParameters { { "Title", UiText.Get(UiTextKey.AssignVariablesTitle) } });
         if (result.Result != DialogButtonResult.Yes ||
             !result.Parameters.TryGetValue<List<int>>("VariableIds", out var variableIds))
             return;
@@ -1263,8 +1296,8 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        var methodDto = await _methodService.InsertMethodAsync(_mapper.Map<Method>(method));
-        var methodEntity = _mapper.Map<Method>(methodDto);
+        var methodDto = await _methodService.InsertMethodAsync(method.ToEntity());
+        var methodEntity = methodDto.ToEntity();
         variable.Method = methodEntity;
         variable.MethodId = methodDto.Id;
         variable.MethodUniqueId = methodDto.UniqueId;
@@ -1280,7 +1313,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         if (variable.Method == null)
             return;
 
-        var result = await _dialogService.ShowEditMethodModelAsync(_mapper.Map<MethodDto>(variable.Method));
+        var result = await _dialogService.ShowEditMethodModelAsync(variable.Method.ToDto());
         if (result.Result != DialogButtonResult.Yes ||
             !result.Parameters.TryGetValue<MethodDto>("Model", out var method))
         {
@@ -1288,7 +1321,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         }
 
         await _methodService.UpdateMethodAsync(method);
-        variable.Method = _mapper.Map<Method>(method);
+        variable.Method = method.ToEntity();
         variable.MethodId = method.Id;
         variable.MethodUniqueId = method.UniqueId;
         _sourceCache.Edit(o => o.AddOrUpdate(variable));

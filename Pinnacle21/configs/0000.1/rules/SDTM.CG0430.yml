@@ -1,0 +1,50 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --SCAT
+      operator: exists
+    - name: --CAT
+      operator: not_exists
+Citations:
+  - Cited Guidance: A further grouping or classification of the category for the topic of the finding, event, or intervention. The category is in --CAT.
+    Document: Model v2.0
+    Item: --SCAT
+    Section: Interventions
+  - Cited Guidance: A further grouping or classification of the category for the topic of the finding, event, or intervention. The category is in --CAT.
+    Document: Model v2.0
+    Item: --SCAT
+    Section: Events
+  - Cited Guidance: A further grouping or classification of the category for the topic of the finding, event, or intervention. The category is in --CAT.
+    Document: Model v2.0
+    Item: --SCAT
+    Section: Findings
+Core:
+  Id: CDISC.SDTMIG.CG0430
+  Version: '1'
+Description: Raise an error when --SCAT exists in a dataset, but --CAT does not exist.
+Outcome:
+  Message: --SCAT exists in a dataset, but --CAT does not exist.
+  Output Variables:
+    - --CAT
+    - --SCAT
+  
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0430
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

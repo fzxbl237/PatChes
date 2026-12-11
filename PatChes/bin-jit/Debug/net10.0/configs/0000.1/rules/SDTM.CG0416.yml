@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: QLABEL
+      operator: longer_than
+      value: 40
+Citations:
+  - Cited Guidance: This is the long name or label associated with QNAM. The value
+      in QLABEL cannot be longer than 40 characters. This will often be the column
+      label in the sponsor's original dataset.
+    Document: Model v2.0
+    Item: QLABEL
+    Section: Supplemental Qualifiers
+Core:
+  Id: CDISC.SDTMIG.CG0416
+  Version: '1'
+Description: Raise an error when QLABEL > 40 chars.
+Outcome:
+  Message: QLABEL > 40 chars.
+  Output Variables:
+    - IDVAR
+    - IDVARVAL
+    - QLABEL
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0416
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Length
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - SUPP--
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

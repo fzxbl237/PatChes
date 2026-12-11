@@ -29,13 +29,12 @@ public abstract class DataGridBoundColumn : DataGridColumn
 
     internal string? BindingPath { get; private set; }
 
-    private static string? ExtractPath(BindingBase? binding)
+    private static string? ExtractPath(BindingBase? binding) => binding switch
     {
-        if (binding == null) return null;
-        if (binding is Binding b) return b.Path;
-        var prop = binding.GetType().GetProperty("Path");
-        return prop?.GetValue(binding)?.ToString();
-    }
+        ReflectionBinding reflectionBinding => reflectionBinding.Path,
+        CompiledBinding compiledBinding => compiledBinding.Path?.ToString(),
+        _ => null
+    };
 
     protected AvaloniaProperty? BindingTarget { get; set; }
 

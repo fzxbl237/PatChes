@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --DETECT
+      operator: exists
+Citations:
+  - Cited Guidance: 'The following SDTM variables, defined for use in non-clinical
+      studies (SEND), must  NEVER be used in the submission of SDTM-based data for
+      human clinical trials: --DTHREL (Findings) --EXCLFL (Findings) --REASEX (Findings)
+      --DETECT (Findings)'
+    Document: IG v3.4
+    Section: '2.7'
+Core:
+  Id: CDISC.SDTMIG.CG0355
+  Version: '1'
+Description: Raise an error when --DETECT is present in dataset.
+Outcome:
+  Message: --DETECT must never be used in SDTM-based human trials
+  Output Variables:
+    - --DETECT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0355
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Variable
+Severity: Error

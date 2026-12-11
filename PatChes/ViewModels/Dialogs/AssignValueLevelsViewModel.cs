@@ -29,7 +29,7 @@ public partial class AssignValueLevelsViewModel(IValueLevelService valueLevelSer
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "关联 ValueLevels");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.AssignValueLevelsTitle));
         var valueLevels = await valueLevelService.GetAllValueLevelDtosAsync();
         ValueLevels = valueLevels
             .Where(valueLevel => valueLevel.MethodId == 0)

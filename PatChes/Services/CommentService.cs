@@ -7,12 +7,13 @@ using PatChes.Models;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services.Interface;
-using MapsterMapper;
 using SqlSugar;
+using static PatChes.Services.DocumentService;
+using static PatChes.Services.VariableService;
 
 namespace PatChes.Services;
 
-public class CommentService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueService issueService, ICurrentProjectService currentProjectService, ILookupStore lookupStore) : ICommentService
+public class CommentService(ISqlSugarClient sqlSugar, IIssueService issueService, ICurrentProjectService currentProjectService, ILookupStore lookupStore) : ICommentService
 {
     private (int ProjectId, CdiscDataType DataType) GetCurrentProjectContext()
     {
@@ -36,14 +37,34 @@ public class CommentService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServ
 
     public async Task<List<CommentDto>> GetAllCommentDtosAsync()
     {
+        const string sql = $"""
+            SELECT {CommentColumns}, {DocumentColumns}
+            FROM [Comment] AS c
+            LEFT JOIN [Document] AS d ON d.Id = COALESCE(c.DocumentId, 0)
+            WHERE c.ProjectId = @projectId AND c.CdiscDataType = @dataType
+            ORDER BY c.Id
+            """;
         var (projectId, dataType) = GetCurrentProjectContext();
-        var comments = await sqlSugar.Queryable<Comment>()
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType)
-            .Includes(o=>o.Document)
-            .Select<CommentDto>(o=> new CommentDto(){
-                Document = o.Document
-            },true).ToListAsync();
-        //await RestoreCommentErrorsAsync(comments);
+        using var reader = await OpenProjectMetadataReaderAsync(sqlSugar, sql, projectId, dataType);
+        var documents = new Dictionary<int, Document>();
+        var documentColumn = reader.GetOrdinal("DocumentRowId");
+        var comments = new List<CommentDto>();
+        while (reader.Read())
+        {
+            comments.Add(new CommentDto
+            {
+                Id = reader.GetInt32(0),
+                UniqueId = GetStringOrNull(reader, 1),
+                Description = GetStringOrNull(reader, 2),
+                DocumentId = GetInt32OrNull(reader, 3) ?? 0,
+                DocumentUniqueId = GetStringOrNull(reader, 4),
+                Pages = GetStringOrNull(reader, 5),
+                HasErrors = GetBooleanOrDefault(reader, 6),
+                CdiscDataType = (CdiscDataType)reader.GetInt32(7),
+                ProjectId = reader.GetInt32(8),
+                Document = ReadRelated(reader, documentColumn, documents, ReadDocument)
+            });
+        }
         return comments;
     }
 
@@ -87,7 +108,7 @@ public class CommentService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServ
 
     public async Task<Comment> UpdateCommentAsync(CommentDto comment)
     {
-        var entity = mapper.Map<Comment>(comment);
+        var entity = comment.ToEntity();
         var result = await sqlSugar.Updateable(entity).ExecuteReturnEntityAsync();
         await lookupStore.RefreshAsync(LookupKind.Comment);
         return result;
@@ -95,7 +116,7 @@ public class CommentService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServ
 
     public async Task<int> SaveCommentsAsync(List<CommentDto> comments)
     {
-        var list = mapper.Map<List<Comment>>(comments);
+        var list = comments.Select(static dto => dto.ToEntity()).ToList();
         var x = await sqlSugar.Storageable(list).ToStorageAsync();
         var res1 = await x.AsInsertable.ExecuteCommandAsync();
         var res2 = await x.AsUpdateable.ExecuteCommandAsync();
@@ -226,9 +247,9 @@ public class CommentService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServ
 
     public async Task<CommentDto> InsertCommentAsync(CommentDto commentDto)
     {
-        var comment = mapper.Map<Comment>(commentDto);
+        var comment = commentDto.ToEntity();
         var entity = await InsertCommentAsync(comment);
-        return mapper.Map<CommentDto>(entity);
+        return entity.ToDto();
     }
 
     public async Task<Comment> UpdateCommentAsync(Comment comment)

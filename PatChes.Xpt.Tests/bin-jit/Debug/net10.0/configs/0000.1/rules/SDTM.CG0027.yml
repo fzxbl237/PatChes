@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --SCAT
+      operator: non_empty
+    - name: --SCAT
+      operator: equal_to
+      value: --CAT
+Citations:
+  - Cited Guidance: A further grouping or classification of the category for the topic
+      of the finding, event, or intervention. The category is in --CAT.
+    Document: Model v2.0
+    Item: --SCAT
+    Section: Interventions
+Core:
+  Id: CDISC.SDTMIG.CG0027
+  Version: '1'
+Description: Trigger error when --SCAT is not null and --SCAT is equal to --CAT
+Outcome:
+  Message: --SCAT is equal to --CAT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0027
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Warning

@@ -1,0 +1,122 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:converters="using:Avalonia.Data.Converters"
+                    xmlns:toggles="using:PatChes.Controls.Toggles">
+
+    <!-- One segment: only the label follows the pointer, the press and the selection; the pill travels behind it. -->
+    <ControlTheme x:Key="{x:Type toggles:SegmentedControlItem}" TargetType="toggles:SegmentedControlItem">
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="toggles:SegmentedControlItem">
+                <Panel>
+                    <Border Name="PART_Segment"
+                            MinHeight="36"
+                            Padding="{TemplateBinding Padding}"
+                            Background="Transparent"
+                            CornerRadius="14">
+                        <StackPanel
+                            HorizontalAlignment="Center"
+                            Orientation="Horizontal"
+                            Spacing="6"
+                            VerticalAlignment="Center">
+                            <ContentPresenter Name="PART_Label"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              VerticalAlignment="Center" />
+                            <ContentPresenter Name="PART_Accessory"
+                                              Content="{TemplateBinding Accessory}"
+                                              IsVisible="{TemplateBinding Accessory, Converter={x:Static converters:ObjectConverters.IsNotNull}}"
+                                              VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <Border Name="PART_Focus"
+                            Margin="-2"
+                            BorderBrush="{DynamicResource PatChesTextBrush}"
+                            BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                            CornerRadius="16"
+                            IsHitTestVisible="False"
+                            IsVisible="False" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PatChesMutedTextBrush}" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="0:0:0.12" />
+            </Transitions>
+        </Setter>
+
+        <Style Selector="^:pointerover, ^:pressed, ^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_Focus">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Cursor" Value="No" />
+        </Style>
+    </ControlTheme>
+
+    <!-- A track with the options inside; the selected segment's pill glides between them. -->
+    <ControlTheme x:Key="{x:Type toggles:SegmentedControl}" TargetType="toggles:SegmentedControl">
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="toggles:SegmentedControl">
+                <Border Name="PART_Frame"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        ClipToBounds="True"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <!-- The options scroll inside the frame when they are wider than the control. -->
+                    <ScrollViewer Name="PART_ScrollViewer"
+                                  HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Disabled">
+                        <Panel Name="PART_Track" Margin="3">
+                            <Border Name="PART_Selection"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    Background="{DynamicResource PatChesSurfaceBrush}"
+                                    BorderBrush="{DynamicResource PatChesBorderBrush}"
+                                    BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                                    BoxShadow="0 1 2 0 #09000000"
+                                    CornerRadius="13.5"
+                                    IsVisible="False">
+                                <Border.Transitions>
+                                    <Transitions>
+                                        <ThicknessTransition Property="Margin" Duration="0:0:0.42" Easing="0.34,1.12,0.4,1" />
+                                        <DoubleTransition Property="Width" Duration="0:0:0.42" Easing="0.34,1.12,0.4,1" />
+                                        <DoubleTransition Property="Height" Duration="0:0:0.42" Easing="0.34,1.12,0.4,1" />
+                                    </Transitions>
+                                </Border.Transitions>
+                            </Border>
+                            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                        </Panel>
+                    </ScrollViewer>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="2" />
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="Background" Value="{DynamicResource PatChesSubtleBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PatChesDividerBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource PatChesHairlineThickness}" />
+        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

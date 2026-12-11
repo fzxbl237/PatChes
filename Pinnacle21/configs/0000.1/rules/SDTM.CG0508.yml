@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --IMPLBL
+      operator: exists
+Citations:
+  - Cited Guidance: The following SDTM variables, defined for use in non-clinical
+      studies (SEND), must NEVER be used in the submission of SDTM-based data for
+      human clinical trials, --USCHFL (Interventions, Events, Findings), --DTHREL
+      (Findings), --EXCLFL (Findings), --REASEX (Findings), --IMPLBL (Findings), FETUSID
+      (Identifiers), --DETECT (Timing Variables), --NOMDY (Timing Variables), --NOMLBL
+      (Timing Variables)
+    Document: IG v3.4
+    Item: SDTM Variables Not Allowed in SDTMIG
+    Section: '2.7'
+Core:
+  Id: CDISC.SDTMIG.CG0508
+  Version: '1'
+Description: Raise an error when --IMPLBL is present.
+Outcome:
+  Message: --IMPLBL is present.
+  Output Variables:
+    - --IMPLBL
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0508
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

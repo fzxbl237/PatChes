@@ -223,13 +223,22 @@
   <xsl:variable name="g_seqStandard" select="$g_MetaDataVersion/def:Standards/def:Standard"/>
   <xsl:variable name="g_seqItemGroupDefs" select="$g_MetaDataVersion/odm:ItemGroupDef"/>
   <xsl:variable name="g_seqItemDefs" select="$g_MetaDataVersion/odm:ItemDef"/>
-  <xsl:variable name="g_seqItemDefsValueListRef" select="$g_MetaDataVersion/odm:ItemDef/def:ValueListRef"/>
   <xsl:variable name="g_seqCodeLists" select="$g_MetaDataVersion/odm:CodeList"/>
   <xsl:variable name="g_seqValueListDefs" select="$g_MetaDataVersion/def:ValueListDef"/>
   <xsl:variable name="g_seqMethodDefs" select="$g_MetaDataVersion/odm:MethodDef"/>
   <xsl:variable name="g_seqCommentDefs" select="$g_MetaDataVersion/def:CommentDef"/>
   <xsl:variable name="g_seqWhereClauseDefs" select="$g_MetaDataVersion/def:WhereClauseDef"/>
   <xsl:variable name="g_seqleafs" select="$g_MetaDataVersion/def:leaf"/>
+
+  <!-- Index frequently resolved references within the same first metadata version used above. -->
+  <xsl:key name="item-def-by-oid" match="/odm:ODM/odm:Study[1]/odm:MetaDataVersion[1]/odm:ItemDef" use="@OID"/>
+  <xsl:key name="group-item-ref-by-oid" match="/odm:ODM/odm:Study[1]/odm:MetaDataVersion[1]/odm:ItemGroupDef/odm:ItemRef" use="@ItemOID"/>
+  <xsl:key name="value-list-ref-by-oid" match="/odm:ODM/odm:Study[1]/odm:MetaDataVersion[1]/odm:ItemDef/def:ValueListRef" use="@ValueListOID"/>
+  <xsl:key name="value-list-by-oid" match="/odm:ODM/odm:Study[1]/odm:MetaDataVersion[1]/def:ValueListDef" use="@OID"/>
+  <xsl:key name="where-clause-by-oid" match="/odm:ODM/odm:Study[1]/odm:MetaDataVersion[1]/def:WhereClauseDef" use="@OID"/>
+  <xsl:key name="code-list-by-oid" match="/odm:ODM/odm:Study[1]/odm:MetaDataVersion[1]/odm:CodeList" use="@OID"/>
+  <xsl:key name="method-by-oid" match="/odm:ODM/odm:Study[1]/odm:MetaDataVersion[1]/odm:MethodDef" use="@OID"/>
+  <xsl:key name="comment-by-oid" match="/odm:ODM/odm:Study[1]/odm:MetaDataVersion[1]/def:CommentDef" use="@OID"/>
   
   <xsl:variable name="g_StandardName">
     <xsl:choose>
@@ -897,13 +906,13 @@
                     <xsl:for-each select="$WhereClauseDef/odm:RangeCheck[@def:ItemOID=$ParameterOID]">
                       
                       <xsl:variable name="whereRefItemOID" select="./@def:ItemOID"/>
-                      <xsl:variable name="whereRefItemName" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@Name"/>
-                      <xsl:variable name="whereRefItemDataType" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@DataType"/>
+                      <xsl:variable name="whereRefItemDef" select="key('item-def-by-oid', $whereRefItemOID)"/>
+                      <xsl:variable name="whereRefItemName" select="$whereRefItemDef/@Name"/>
                       <xsl:variable name="whereOP" select="./@Comparator"/>
                       <xsl:variable name="whereRefItemCodeListOID"
-                        select="$g_seqItemDefs[@OID=$whereRefItemOID]/odm:CodeListRef/@CodeListOID"/>
+                        select="$whereRefItemDef/odm:CodeListRef/@CodeListOID"/>
                       <xsl:variable name="whereRefItemCodeList"
-                        select="$g_seqCodeLists[@OID=$whereRefItemCodeListOID]"/>
+                        select="key('code-list-by-oid', $whereRefItemCodeListOID)"/>
                       
                       <xsl:call-template name="ItemGroupItemLink">
                         <xsl:with-param name="ItemGroupOID" select="$ItemGroupOID"/>
@@ -929,7 +938,7 @@
                             <p class="linebreakcell"> 
                               <xsl:call-template name="displayValue">
                                 <xsl:with-param name="Value" select="$CheckValueINNOTIN"/>
-                                <xsl:with-param name="DataType" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@DataType"/>
+                                <xsl:with-param name="DataType" select="$whereRefItemDef/@DataType"/>
                                 <xsl:with-param name="decode" select="1"/>
                                 <xsl:with-param name="CodeList" select="$whereRefItemCodeList"/>
                               </xsl:call-template>
@@ -945,7 +954,7 @@
                           <xsl:text> = </xsl:text>
                           <xsl:call-template name="displayValue">
                             <xsl:with-param name="Value" select="$CheckValueEQ"/>
-                            <xsl:with-param name="DataType" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@DataType"/>
+                            <xsl:with-param name="DataType" select="$whereRefItemDef/@DataType"/>
                             <xsl:with-param name="decode" select="1"/>
                             <xsl:with-param name="CodeList" select="$whereRefItemCodeList"/>
                           </xsl:call-template>
@@ -956,7 +965,7 @@
                           <xsl:text> &#x2260; </xsl:text>
                           <xsl:call-template name="displayValue">
                             <xsl:with-param name="Value" select="$CheckValueNE"/>
-                            <xsl:with-param name="DataType" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@DataType"/>
+                            <xsl:with-param name="DataType" select="$whereRefItemDef/@DataType"/>
                             <xsl:with-param name="decode" select="1"/>
                             <xsl:with-param name="CodeList" select="$whereRefItemCodeList"/>
                           </xsl:call-template>
@@ -984,7 +993,7 @@
                           </xsl:choose>
                           <xsl:call-template name="displayValue">
                             <xsl:with-param name="Value" select="$CheckValueOTH"/>
-                            <xsl:with-param name="DataType" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@DataType"/>
+                            <xsl:with-param name="DataType" select="$whereRefItemDef/@DataType"/>
                             <xsl:with-param name="decode" select="1"/>
                             <xsl:with-param name="CodeList" select="$whereRefItemCodeList"/>
                           </xsl:call-template>                        
@@ -1344,8 +1353,6 @@
         <xsl:call-template name="linkParentDomain"/>
         <xsl:call-template name="linkApParentDomain"/>
         
-        <xsl:variable name="nItemsWithVLM"><xsl:value-of select="count(./odm:ItemRef[@ItemOID=$g_seqItemDefsValueListRef/../@OID])"/></xsl:variable>
-        
         <xsl:variable name="isSuppQual">
           <xsl:choose>
             <xsl:when test="starts-with(@Name, 'SUPP') or starts-with(@Name, 'SQAP')">1</xsl:when>
@@ -1362,7 +1369,7 @@
  
         <xsl:variable name="addConditionColumn">
           <xsl:choose>
-            <xsl:when test="$nItemsWithVLM > 0 and $isSuppQual='0'">1</xsl:when>
+            <xsl:when test="$isSuppQual='0' and odm:ItemRef[key('item-def-by-oid', @ItemOID)/def:ValueListRef]">1</xsl:when>
             <xsl:otherwise>0</xsl:otherwise>
           </xsl:choose>              
         </xsl:variable>
@@ -1398,7 +1405,7 @@
           <xsl:variable name="ItemRef" select="."/>
           <xsl:variable name="ItemDefOID" select="@ItemOID"/>
           <xsl:variable name="ItemGroupDefOID" select="../@OID"/>
-          <xsl:variable name="ItemDef" select="../../odm:ItemDef[@OID=$ItemDefOID]"/>
+          <xsl:variable name="ItemDef" select="key('item-def-by-oid', $ItemDefOID)"/>
 
           <xsl:variable name="VLMClass">
             <xsl:choose>
@@ -1423,7 +1430,7 @@
                   <xsl:value-of select="$ItemDef/@Name"/>
                   
                   <xsl:choose>
-                    <xsl:when test="$g_seqValueListDefs[@OID = $ItemDef/def:ValueListRef/@ValueListOID]">
+                    <xsl:when test="key('value-list-by-oid', $ItemDef/def:ValueListRef/@ValueListOID)">
                       <xsl:element name="span">
                         <xsl:attribute name="class"><xsl:text>valuelist-reference</xsl:text></xsl:attribute>
                         <xsl:attribute name="onclick"><xsl:value-of select="concat('toggle_vlm(this)', ';')"/></xsl:attribute>
@@ -1576,7 +1583,7 @@
     <xsl:param name="isSuppQual"/>
     <xsl:param name="VLMClass" />
     
-        <xsl:for-each select="$g_seqValueListDefs[@OID=$OID]">
+        <xsl:for-each select="key('value-list-by-oid', $OID)">
 
               <!-- Get the individual data points -->
               <xsl:for-each select="./odm:ItemRef">
@@ -1585,21 +1592,21 @@
 
                 <xsl:variable name="ItemRef" select="."/>
                 <xsl:variable name="valueDefOID" select="@ItemOID"/>
-                <xsl:variable name="valueDef" select="../../odm:ItemDef[@OID=$valueDefOID]"/>
+                <xsl:variable name="valueDef" select="key('item-def-by-oid', $valueDefOID)"/>
                 
                 <xsl:variable name="vlOID" select="../@OID"/>
-                <xsl:variable name="parentDef" select="../../odm:ItemDef/def:ValueListRef[@ValueListOID=$vlOID]"/>
+                <xsl:variable name="parentDef" select="key('value-list-ref-by-oid', $vlOID)"/>
                 <xsl:variable name="parentOID" select="$parentDef/../@OID"/>
                 <xsl:variable name="ParentVName" select="$parentDef/../@Name"/>
                 
                 <xsl:variable name="ValueItemGroupOID"
-                  select="$g_seqItemGroupDefs/odm:ItemRef[@ItemOID=$parentOID]/../@OID"/>
+                  select="key('group-item-ref-by-oid', $parentOID)/../@OID"/>
                 
                 <xsl:variable name="whereOID" select="./def:WhereClauseRef/@WhereClauseOID"/>
-                <xsl:variable name="whereDef" select="$g_seqWhereClauseDefs[@OID=$whereOID]"/>
+                <xsl:variable name="whereDef" select="key('where-clause-by-oid', $whereOID)"/>
                 <xsl:variable name="whereRefItemOID" select="$whereDef/odm:RangeCheck/@def:ItemOID"/>
                 <xsl:variable name="whereRefItem"
-                  select="$g_seqItemDefs[@OID=$whereRefItemOID]/@Name"/>
+                  select="key('item-def-by-oid', $whereRefItemOID)/@Name"/>
                 <xsl:variable name="whereOP" select="$whereDef/odm:RangeCheck/@Comparator"/>
                 <xsl:variable name="whereVal" select="$whereDef/odm:RangeCheck/odm:CheckValue"/>
                 
@@ -2681,9 +2688,9 @@
     <xsl:param name="element" select="'p'"/>
     
     <xsl:if test="$CommentOID">
-      <xsl:variable name="Comment" select="$g_seqCommentDefs[@OID=$CommentOID]"/>
+      <xsl:variable name="Comment" select="key('comment-by-oid', $CommentOID)"/>
       <xsl:variable name="CommentTranslatedText">
-        <xsl:value-of select="normalize-space($g_seqCommentDefs[@OID=$CommentOID]/odm:Description/odm:TranslatedText)"/>
+        <xsl:value-of select="normalize-space($Comment/odm:Description/odm:TranslatedText)"/>
       </xsl:variable> 
  
       <xsl:element name="{$element}">  
@@ -2811,8 +2818,8 @@
     <xsl:param name="MethodPrefix"/>
     
     <xsl:if test="$MethodOID">
-      <xsl:variable name="Method" select="$g_seqMethodDefs[@OID=$MethodOID]"/>
-      <xsl:variable name="MethodType" select="$g_seqMethodDefs[@OID=$MethodOID]/@Type"/>
+      <xsl:variable name="Method" select="key('method-by-oid', $MethodOID)"/>
+      <xsl:variable name="MethodType" select="$Method/@Type"/>
       <xsl:variable name="MethodTranslatedText" select="$Method/odm:Description/odm:TranslatedText"/>
       <xsl:variable name="MethodFormalExpression" select="$Method/odm:FormalExpression"/>
       
@@ -2947,11 +2954,11 @@
     <xsl:variable name="ItemDef" select="$g_seqItemDefs[@Name='QVAL']" />
     <xsl:variable name="ItemDefValueListOID" select="$ItemDef[@OID=$g_seqItemGroupDefs[@Name = $suppDatasetName or @Name = $sqDatasetName]/odm:ItemRef/@ItemOID]/def:ValueListRef/@ValueListOID" />
     
-    <xsl:for-each select="odm:ItemRef|$g_seqValueListDefs[@OID=$ItemDefValueListOID]/odm:ItemRef">
+    <xsl:for-each select="odm:ItemRef|key('value-list-by-oid', $ItemDefValueListOID)/odm:ItemRef">
       <xsl:sort select="@KeySequence" data-type="number" order="ascending"/>
       <xsl:if test="@KeySequence[ .!='' ]">
       <xsl:variable name="ItemOID" select="@ItemOID"/>
-      <xsl:variable name="Name" select="$g_seqItemDefs[@OID=$ItemOID]"/>
+      <xsl:variable name="Name" select="key('item-def-by-oid', $ItemOID)"/>
       <xsl:if test="../@OID = $ItemDefValueListOID">QNAM.</xsl:if>  
       <xsl:value-of select="$Name/@Name"/>
       <xsl:if test="position() != last()">, </xsl:if>
@@ -3091,21 +3098,22 @@
     
       <xsl:if test="$Nwhereclauses &gt; 1"><xsl:text>(</xsl:text></xsl:if>
       <xsl:variable name="whereOID" select="./@WhereClauseOID"/>
-      <xsl:variable name="whereDef" select="$g_seqWhereClauseDefs[@OID=$whereOID]"/>
+      <xsl:variable name="whereDef" select="key('where-clause-by-oid', $whereOID)"/>
       
-      <xsl:if test="count($g_seqWhereClauseDefs[@OID=$whereOID])=0">
+      <xsl:if test="not($whereDef)">
         <span class="unresolved">[unresolved: <xsl:value-of select="$whereOID"/>]</span>
       </xsl:if>
       
       <xsl:for-each select="$whereDef/odm:RangeCheck">
         
         <xsl:variable name="whereRefItemOID" select="./@def:ItemOID"/>
-        <xsl:variable name="whereRefItemName" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@Name"/>
+        <xsl:variable name="whereRefItemDef" select="key('item-def-by-oid', $whereRefItemOID)"/>
+        <xsl:variable name="whereRefItemName" select="$whereRefItemDef/@Name"/>
         <xsl:variable name="whereOP" select="./@Comparator"/>
         <xsl:variable name="whereRefItemCodeListOID"
-          select="$g_seqItemDefs[@OID=$whereRefItemOID]/odm:CodeListRef/@CodeListOID"/>
+          select="$whereRefItemDef/odm:CodeListRef/@CodeListOID"/>
         <xsl:variable name="whereRefItemCodeList"
-          select="$g_seqCodeLists[@OID=$whereRefItemCodeListOID]"/>
+          select="key('code-list-by-oid', $whereRefItemCodeListOID)"/>
         
         <xsl:call-template name="ItemGroupItemLink">
           <xsl:with-param name="ItemGroupOID" select="$ItemGroupLink"/>
@@ -3132,7 +3140,7 @@
               <span class="linebreakcell">
                 <xsl:call-template name="displayValue">
                   <xsl:with-param name="Value" select="$CheckValueINNOTIN"/>
-                  <xsl:with-param name="DataType" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@DataType"/>
+                  <xsl:with-param name="DataType" select="$whereRefItemDef/@DataType"/>
                   <xsl:with-param name="decode" select="$decode"/>
                   <xsl:with-param name="CodeList" select="$whereRefItemCodeList"/>
                 </xsl:call-template>
@@ -3149,7 +3157,7 @@
             <xsl:value-of select="$Comparator_EQ"/>
             <xsl:call-template name="displayValue">
               <xsl:with-param name="Value" select="$CheckValueEQ"/>
-              <xsl:with-param name="DataType" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@DataType"/>
+              <xsl:with-param name="DataType" select="$whereRefItemDef/@DataType"/>
               <xsl:with-param name="decode" select="$decode"/>
               <xsl:with-param name="CodeList" select="$whereRefItemCodeList"/>
             </xsl:call-template>
@@ -3160,7 +3168,7 @@
             <xsl:value-of select="$Comparator_NE"/> 
             <xsl:call-template name="displayValue">
               <xsl:with-param name="Value" select="$CheckValueNE"/>
-              <xsl:with-param name="DataType" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@DataType"/>
+              <xsl:with-param name="DataType" select="$whereRefItemDef/@DataType"/>
               <xsl:with-param name="decode" select="$decode"/>
               <xsl:with-param name="CodeList" select="$whereRefItemCodeList"/>
             </xsl:call-template>
@@ -3188,7 +3196,7 @@
             </xsl:choose>
             <xsl:call-template name="displayValue">
               <xsl:with-param name="Value" select="$CheckValueOTH"/>
-              <xsl:with-param name="DataType" select="$g_seqItemDefs[@OID=$whereRefItemOID]/@DataType"/>
+              <xsl:with-param name="DataType" select="$whereRefItemDef/@DataType"/>
               <xsl:with-param name="decode" select="$decode"/>
               <xsl:with-param name="CodeList" select="$whereRefItemCodeList"/>
             </xsl:call-template>            
@@ -3244,9 +3252,10 @@
     <xsl:param name="ItemGroupOID"/>
     <xsl:param name="ItemOID"/>
     <xsl:param name="ItemName"/>
+    <xsl:variable name="linkItems" select="key('group-item-ref-by-oid', $ItemOID)"/>
     <xsl:choose>
-      <xsl:when test="$g_seqItemGroupDefs[@OID=$ItemGroupOID]/odm:ItemRef[@ItemOID=$ItemOID]">
-        <xsl:variable name="ItemDescription" select="$g_seqItemDefs[@OID=$ItemOID]/odm:Description/odm:TranslatedText"/>
+      <xsl:when test="$linkItems[../@OID=$ItemGroupOID]">
+        <xsl:variable name="ItemDescription" select="key('item-def-by-oid', $ItemOID)/odm:Description/odm:TranslatedText"/>
         <a>
           <xsl:attribute name="href">#<xsl:value-of select="$ItemGroupOID"/>.<xsl:value-of select="$ItemOID"/></xsl:attribute>
           <xsl:attribute name="title"><xsl:value-of select="$ItemDescription"/></xsl:attribute>
@@ -3255,12 +3264,11 @@
       </xsl:when>
       <xsl:otherwise>
         <!-- Item is not in current ItemGroup; only link when Item can be uniquely found in other ItemGroup -->
-        <xsl:variable name="linkItems" select="count($g_seqItemGroupDefs/odm:ItemRef[@ItemOID=$ItemOID])"/>
         <xsl:choose>
-          <xsl:when test="$linkItems = 1">
-            <xsl:variable name="ItemDescription" select="$g_seqItemDefs[@OID=$ItemOID]/odm:Description/odm:TranslatedText"/>
+          <xsl:when test="count($linkItems) = 1">
+            <xsl:variable name="ItemDescription" select="key('item-def-by-oid', $ItemOID)/odm:Description/odm:TranslatedText"/>
             <a>
-              <xsl:attribute name="href">#<xsl:value-of select="$g_seqItemGroupDefs/odm:ItemRef[@ItemOID=$ItemOID]/../@OID"/>.<xsl:value-of select="$ItemOID"/></xsl:attribute>
+              <xsl:attribute name="href">#<xsl:value-of select="$linkItems/../@OID"/>.<xsl:value-of select="$ItemOID"/></xsl:attribute>
               <xsl:attribute name="title"><xsl:value-of select="$ItemDescription"/></xsl:attribute>
               <xsl:value-of select="$ItemName"/>
             </a>
@@ -3282,7 +3290,7 @@
   <xsl:template name="displayItemDefDecodeList">
     <xsl:param name="itemDef"/>
     <xsl:variable name="CodeListOID" select="$itemDef/odm:CodeListRef/@CodeListOID"/>
-    <xsl:variable name="CodeListDef" select="$g_seqCodeLists[@OID=$CodeListOID]"/>
+    <xsl:variable name="CodeListDef" select="key('code-list-by-oid', $CodeListOID)"/>
     <xsl:variable name="n_items" select="count($CodeListDef/odm:CodeListItem|$CodeListDef/odm:EnumeratedItem)"/>
   	<xsl:variable name="CodeListDataType" select="$CodeListDef/@DataType" />
 
@@ -3324,7 +3332,7 @@
         </xsl:when>
         <xsl:otherwise>
           <xsl:choose>
-            <xsl:when test="$g_seqCodeLists[@OID=$CodeListOID]">
+            <xsl:when test="$CodeListDef">
               <a href="#CL.{$CodeListDef/@OID}">
                 <xsl:value-of select="$CodeListDef/@Name"/>
               </a>

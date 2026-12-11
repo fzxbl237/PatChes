@@ -13,11 +13,14 @@ using AsyncNavigation.Core;
 
 namespace PatChes.Services;
 
-public class DialogHostService(IServiceProvider serviceProvider) : IDialogHostService
+public class DialogHostService(IServiceProvider serviceProvider, Func<TopLevel?>? getOwner = null) : IDialogHostService
 {
     public async Task<IDialogResult> ShowDialogAsync(string name, IDialogParameters? parameters, string dialogHostName = "Root")
     {
         parameters ??= new DialogParameters();
+        var cancellationToken = parameters.ContainsKey("CancellationToken")
+            ? parameters.GetValue<CancellationToken>("CancellationToken") : CancellationToken.None;
+        cancellationToken.ThrowIfCancellationRequested();
         using var floatingBarSuspend = FloatingBar.Suspend();
         var dialogContent = serviceProvider.GetRequiredKeyedService<Control>(name);
         if (dialogContent.DataContext is not DialogViewModelBase viewModel)
@@ -26,7 +29,7 @@ public class DialogHostService(IServiceProvider serviceProvider) : IDialogHostSe
         viewModel.Parameters = parameters;
 
         // AtomUI 没有 DialogHost 那样的 Opened 事件钩子，参数装载在显示之前完成
-        await viewModel.OnDialogOpenedAsync(parameters, CancellationToken.None);
+        await viewModel.OnDialogOpenedAsync(parameters, cancellationToken);
 
         var raw = await Dialog.ShowDialogModalAsync(
             dialogContent,
@@ -40,7 +43,7 @@ public class DialogHostService(IServiceProvider serviceProvider) : IDialogHostSe
                 IsMinimizable = false,
                 IsMaskClosable = false
             },
-            GetMainWindow());
+            getOwner is null ? GetMainWindow() : getOwner(), cancellationToken);
 
         var dialogResult = raw as IDialogResult ?? new DialogHostResult { Result = DialogButtonResult.Cancel };
         IDialogAware dialogAware = viewModel;

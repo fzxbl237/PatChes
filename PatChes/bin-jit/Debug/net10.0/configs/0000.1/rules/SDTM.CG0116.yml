@@ -1,0 +1,51 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --LOC
+      operator: not_exists
+    - name: --DIR
+      operator: exists
+Citations:
+  - Cited Guidance: Variable Qualifer of --LOC.
+    Document: Model v2.0
+    Item: --DIR
+    Section: Events
+  - Cited Guidance: Variable Qualifer of --LOC.
+    Document: Model v2.0
+    Item: --DIR
+    Section: Interventions
+  - Cited Guidance: Variable Qualifer of --LOC.
+    Document: Model v2.0
+    Item: --DIR
+    Section: Findings
+Core:
+  Id: CDISC.SDTMIG.CG0116
+  Version: '1'
+Description: Raise an error when --LOC does not exists in a dataset, --DIR exists.
+Outcome:
+  Message: --DIR variable is present, when --LOC variable does not exist in a dataset.
+  Output Variables:
+    - --LOC
+    - --DIR
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0116
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Interventions
+      - Findings
+      - Events
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

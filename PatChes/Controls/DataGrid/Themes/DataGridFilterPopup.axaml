@@ -5,28 +5,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Styles.Resources>
-        <SolidColorBrush Color="#EEEEF0" x:Key="SeparatorBrush" />
-        <SolidColorBrush Color="#F0F2F5" x:Key="SortBtnBg" />
-        <SolidColorBrush Color="#D8DCE2" x:Key="SortBtnBorder" />
-        <SolidColorBrush Color="#E4E8EE" x:Key="SortBtnHoverBg" />
-        <SolidColorBrush Color="#3B82F6" x:Key="AccentBlue" />
-        <SolidColorBrush Color="#3B82F6" x:Key="CheckBg" />
-        <SolidColorBrush Color="#F0F4FA" x:Key="ItemHoverBg" />
-        <SolidColorBrush Color="#1E293B" x:Key="TextPrimary" />
-        <SolidColorBrush Color="#64748B" x:Key="TextSecondary" />
-        <SolidColorBrush Color="#94A3B8" x:Key="TextPlaceholder" />
-        <SolidColorBrush Color="#F8FAFC" x:Key="ClearBtnBg" />
-        <SolidColorBrush Color="#E2E8F0" x:Key="ClearBtnBorder" />
-        <SolidColorBrush Color="#D1D5DB" x:Key="ScrollThumbBg" />
-        <SolidColorBrush Color="#9CA3AF" x:Key="ScrollThumbHoverBg" />
-
         <ControlTheme TargetType="minidg:DataGridFilterPopup" x:Key="{x:Type minidg:DataGridFilterPopup}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="MinWidth" Value="240" />
             <Setter Property="MaxWidth" Value="320" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Background="White" ClipToBounds="True">
+                    <Border Background="{DynamicResource PatChesSurfaceBrush}" ClipToBounds="True">
                         <StackPanel Spacing="0">
 
                             <Grid Margin="10,10,10,8" ColumnDefinitions="*,112" ColumnSpacing="6">
@@ -75,7 +60,7 @@
                             </StackPanel>
 
                             <Border
-                                Background="{StaticResource SeparatorBrush}"
+                                Background="{DynamicResource PatChesDividerBrush}"
                                 Height="1"
                                 Margin="12,0" />
 
@@ -83,13 +68,13 @@
                                 Content="全选"
                                 FontSize="13"
                                 FontWeight="SemiBold"
-                                Foreground="{StaticResource TextPrimary}"
+                                Foreground="{DynamicResource PatChesTextBrush}"
                                 IsThreeState="True"
                                 Margin="20,3,8,3"
                                 x:Name="PART_SelectAllCheckBox" />
 
                             <Border
-                                Background="{StaticResource SeparatorBrush}"
+                                Background="{DynamicResource PatChesDividerBrush}"
                                 Height="1"
                                 Margin="12,0" />
 
@@ -108,11 +93,11 @@
                                     </ItemsPanelTemplate>
                                 </atom:ListBox.ItemsPanel>
                                 <atom:ListBox.ItemTemplate>
-                                    <DataTemplate x:CompileBindings="False">
+                                    <DataTemplate x:DataType="minidg:DataGridFilterItem">
                                         <atom:CheckBox
                                             Content="{Binding DisplayText}"
                                             FontSize="13"
-                                            Foreground="{StaticResource TextPrimary}"
+                                            Foreground="{DynamicResource PatChesTextBrush}"
                                             HorizontalAlignment="Stretch"
                                             IsChecked="{Binding IsChecked, Mode=TwoWay}"
                                             Margin="4,0"
@@ -123,7 +108,7 @@
                             </atom:ListBox>
 
                             <Border
-                                Background="{StaticResource SeparatorBrush}"
+                                Background="{DynamicResource PatChesDividerBrush}"
                                 Height="1"
                                 Margin="12,0" />
 
@@ -139,10 +124,11 @@
                                     SizeType="Small"
                                     x:Name="PART_ClearBtn" />
                                 <atom:Button
-                                    ButtonType="Primary"
+                                    Color="Default"
                                     Content="确定"
                                     FontSize="13"
                                     SizeType="Small"
+                                    Variant="Solid"
                                     x:Name="PART_OkBtn" />
                             </StackPanel>
 

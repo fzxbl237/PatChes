@@ -1,4 +1,5 @@
 using System;
+using CommunityToolkit.Mvvm.ComponentModel;
 using PatChes.Models.Enums;
 using LiteDB;
 using SqlSugar;
@@ -6,7 +7,7 @@ using SqlSugar;
 namespace PatChes.Models;
 
 [Tenant("project")]
-public class ProjectFile
+public partial class ProjectFile : ObservableObject
 {
     [BsonId]
     public ObjectId Id { get; set; } = ObjectId.NewObjectId();
@@ -24,4 +25,8 @@ public class ProjectFile
     public DateTime UploadedAt { get; set; } = DateTime.Now;
 
     public ObjectId StorageId { get; set; }
+
+    [BsonIgnore]
+    [ObservableProperty]
+    private bool _isProcessing;
 }

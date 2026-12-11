@@ -12,7 +12,7 @@ public sealed class IssueSeverityTagColorConverter : IValueConverter
     {
         return value?.ToString() switch
         {
-            "Error" => "error",
+            "Reject" or "Error" => "error",
             "Warning" => "warning",
             _ => "default"
         };

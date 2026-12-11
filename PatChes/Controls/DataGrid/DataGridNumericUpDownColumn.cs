@@ -1,4 +1,6 @@
-﻿using AtomNumericUpDown = AtomUI.Desktop.Controls.NumericUpDown;
+﻿using System.Runtime.CompilerServices;
+using AtomUI.Controls;
+using AtomNumericUpDown = AtomUI.Desktop.Controls.NumericUpDown;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -11,6 +13,8 @@ namespace PatChes.Controls.DataGrid;
 
 public class DataGridNumericUpDownColumn : DataGridBoundColumn
 {
+    private static readonly ConditionalWeakTable<AtomNumericUpDown, TextBox> TextEditors = new();
+
     public static readonly StyledProperty<decimal?> MinimumProperty =
         AvaloniaProperty.Register<DataGridNumericUpDownColumn, decimal?>(nameof(Minimum));
     public static readonly StyledProperty<decimal?> MaximumProperty =
@@ -52,7 +56,7 @@ public class DataGridNumericUpDownColumn : DataGridBoundColumn
 
     protected override Control? GenerateEditingElementDirect(DataGridCell cell, object? dataItem)
     {
-        return new AtomNumericUpDown
+        var editor = new AtomNumericUpDown
         {
             Minimum = Minimum ?? decimal.MinValue,
             Maximum = Maximum ?? decimal.MaxValue,
@@ -60,7 +64,16 @@ public class DataGridNumericUpDownColumn : DataGridBoundColumn
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             Margin = new Thickness(0),
+            StyleVariant = InputControlStyleVariant.Borderless,
         };
+        editor.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find("PART_TextBox") is TextBox input)
+                TextEditors.AddOrUpdate(editor, input);
+            else
+                TextEditors.Remove(editor);
+        };
+        return editor;
     }
 
     public override Control? GenerateEditingElement(DataGridCell cell, object? dataItem)
@@ -90,6 +103,11 @@ public class DataGridNumericUpDownColumn : DataGridBoundColumn
         e.Handled = true;
         Dispatcher.UIThread.Post(() => numericUpDown.Focus(), DispatcherPriority.Input);
     }
+
+    internal override bool SupportsTextInput => true;
+
+    internal override TextBox? GetTextInputEditor(Control editingElement) =>
+        editingElement is AtomNumericUpDown editor && TextEditors.TryGetValue(editor, out var input) ? input : null;
 
     public override object? PrepareCellForEdit(Control editingElement, RoutedEventArgs? editingEventArgs)
     {

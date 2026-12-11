@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Pinnacle21.Validator</RootNamespace>
+    <AssemblyName>Pinnacle21.Validator.Core</AssemblyName>
+    <Version>4.10.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Validator.Data\Validator.Data.csproj" />
+    <EmbeddedResource Include="..\..\validator-core-text_en.properties" LogicalName="validator-core-text_en.properties" />
+  </ItemGroup>
+</Project>

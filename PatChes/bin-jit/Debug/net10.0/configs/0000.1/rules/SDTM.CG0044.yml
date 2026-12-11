@@ -1,0 +1,41 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: AESTAT
+      operator: exists
+Citations:
+  - Cited Guidance: --> The following Qualifiers would not be used in AE; "--OCCUR",
+      "--STAT", and "--REASND". They are the only Qualifiers from the SDTM Events
+      Class not in the AE domain. They are not permitted because the AE domain contains
+      only records for adverse events that actually occurred.
+    Document: SDTMIG v3.4
+    Item: Assumption 9
+    Section: 6.2.1
+Core:
+  Id: CDISC.SDTMIG.CG0044
+  Version: '1'
+Description: Raise an error when AESTAT is present in AE dataset.
+Outcome:
+  Message: AESTAT variable is present in AE dataset.
+  Output Variables:
+    - AESTAT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0044
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Events
+  Domains:
+    Include:
+      - AE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

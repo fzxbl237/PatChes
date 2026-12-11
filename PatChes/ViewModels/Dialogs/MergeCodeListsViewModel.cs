@@ -63,7 +63,7 @@ public partial class MergeCodeListsViewModel : DialogViewModelBase
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "合并 CodeList");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.MergeCodeListsTitle));
         if (!parameters.TryGetValue<List<CodeListDto>>("CodeLists", out var codeLists) || codeLists.Count == 0)
             return;
 

@@ -1,0 +1,39 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: TRDIR
+      operator: exists
+Citations:
+  - Cited Guidance: The TR domain does not include anatomical location information
+      on each measurement/assessment record, because this would be a duplication of
+      information already represented in TU. The multi-domain approach to representing
+      oncology assessment data was developed largely to reduce duplication of stored
+      information.
+    Document: SDTMIG v3.4
+    Section: 6.3.12.2
+Core:
+  Id: CDISC.SDTMIG.CG0301
+  Version: '1'
+Description: Raise an error when TRDIR is present.
+Outcome:
+  Message: TRDIR is present.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0301
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - TR
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

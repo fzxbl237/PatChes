@@ -1,0 +1,70 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+      - name: --PRESP
+        operator: equal_to
+        value: "Y"
+      - name: --OCCUR
+        operator: empty
+      - name: --STAT
+        operator: not_exists
+Citations:
+  - Cited Guidance: An indication that the event was prospectively stated or detailed on the CRF
+    Document: SDTM v2.0
+    Item: --PRESP
+    Section: Events
+  - Cited Guidance: An indication as to whether a prespecified event has occurred
+    Document: SDTM v2.0
+    Item: --OCCUR
+    Section: Events
+  - Cited Guidance: Used to indicate when a question about the occurrence of a prespecified
+      event was not answered. Should be null or have a value of 'NOT DONE'
+    Document: Model v2.0
+    Item: --STAT
+    Section: Events
+  - Cited Guidance: 'An indication that the intervention was prospectively stated or
+      detailed on the CRF'
+    Document: Model v2.0
+    Item: --PRESP
+    Section: Interventions
+  - Cited Guidance: An indication as to whether a prespecified intervention has occurred.
+    Document: Model v2.0
+    Item: --OCCUR
+    Section: Interventions
+  - Cited Guidance: Used to indicate when a question about the occurrence of a prespecified
+      intervention was not answered. Should be null or have a value of 'NOT DONE'
+    Document: Model v2.0
+    Item: --STAT
+    Section: Interventions
+Core:
+  Id: CDISC.SDTMIG.CG0404
+  Version: '1'
+Description: Raise an error when --PRESP is equal to 'Y' and --OCCUR is empty and --STAT is not present in dataset.
+Outcome:
+  Message: --STAT is not present in dataset when --PRESP is equal to "Y" and --OCCUR is blank
+  Output Variables:
+    - --PRESP
+    - --OCCUR
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0404
+      Version: '2'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Events
+      - Interventions
+  Domains:
+    Exclude:
+      - DS
+      - DV
+      - EX
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

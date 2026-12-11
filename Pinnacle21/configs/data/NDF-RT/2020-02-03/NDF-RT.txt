@@ -1,0 +1,3231 @@
+N0000008290	Acetylcholine Activity Alteration
+N0000175770	Acetylcholine Release Inhibitors
+N0000180850	Actinomycin
+N0000193790	Adeno-associated Virus Vector
+N0000009920	Adrenergic alpha2-Antagonists
+N0000011310	Aldosterone Antagonists
+N0000175780	Amino Acid
+N0000175480	Amphenicol-class Antibacterial
+N0000177910	Amylin Analog
+N0000175560	Androgen Receptor Inhibitor
+N0000193810	Anesthetics
+N0000000070	Angiotensin 2 Receptor Antagonists
+N0000178310	Anti-anginal Agent
+N0000175980	Anti-coagulant
+N0000175750	Antihistamine
+N0000178300	Antimicrobial Agent
+N0000009960	Antithrombin Activators
+N0000175080	Aromatase Inhibitors
+N0000193220	Aromatic Amino Acid
+N0000008300	Aspartate Activity Alteration
+N0000175430	Atypical Antipsychotic
+N0000175680	Benzodiazepine Antagonist
+N0000175740	Benzothiazole
+N0000193820	Blood Glucose Regulators
+N0000008310	Bone Formation Inhibition
+N0000008320	Bronchial Smooth Muscle Tone Alteration
+N0000175620	CD3 Blocker Immunosuppressant
+N0000182150	CD80-directed Antibody Interactions
+N0000000140	Calcium Channel Interactions
+N0000020080	Calcium-Sensing Receptor Interactions
+N0000008330	Cardiac Rhythm Alteration
+N0000175570	Catecholamine
+N0000175640	Catecholamine-depleting Sympatholytic
+N0000008340	Cellular Death Alteration
+N0000008350	Cellular Transport Alteration
+N0000175730	Centrally-mediated Muscle Relaxation
+N0000175380	Cerebral Arteriolar Vasodilation
+N0000008360	Cholesterol Metabolism Alteration
+N0000175370	Cholinergic Antagonists
+N0000175840	Cholinergic Muscarinic Agonist
+N0000175700	Cholinergic Muscarinic Antagonist
+N0000000080	Cholinesterase Reactivators
+N0000008370	Conduction System Repolarization
+N0000175400	Conjunctival Arteriolar Vasoconstriction
+N0000175530	Copper Absorption Inhibitor
+N0000175450	Corticosteroid Hormone Receptor Agonists
+N0000000160	Cyclooxygenase Inhibitors
+N0000182140	Cytochrome P450 2C19 Inhibitors
+N0000193800	Cytomegalovirus DNA Terminase Complex Inhibitor
+N0000180290	Cytomegalovirus Pyrophosphate Analog DNA Polymerase Inhibitor
+N0000020060	DNA Polymerase Inhibitors
+N0000008380	DNA Replication Alteration
+N0000008390	Decreased Antibody Activity
+N0000008400	Decreased Autonomic Nervous System Dynorphin Activity
+N0000008410	Decreased Autonomic Nervous System Neurotensin Activity
+N0000008420	Decreased Bladder Contractility
+N0000008430	Decreased Brain Stem Disorganized Electrical Activity
+N0000008440	Decreased Brain Stem Histamine Activity
+N0000008450	Decreased CRH Activity
+N0000008460	Decreased Cardiac Muscle Endorphin Activity
+N0000008470	Decreased Cardiac Muscle Nitric Oxide Activity
+N0000008480	Decreased Cellular Death
+N0000008490	Decreased Central Nervous System Enkephalin Activity
+N0000008500	Decreased Central Nervous System Norepinephrine Activity
+N0000008510	Decreased Cerebellum Dopamine Activity
+N0000008520	Decreased Cerebellum Nerve Growth Factor Activity
+N0000008530	Decreased Cerebral Cortex Brain Derived Neurotropic Activity
+N0000008540	Decreased Cerebral Cortex Glutamate Activity
+N0000008550	Decreased Cerebral Cortex VIP Activity
+N0000008560	Decreased Collecting Duct H+ Excretion
+N0000008570	Decreased Complement Production
+N0000008580	Decreased Distal Tubule Cl- Excretion
+N0000175360	Decreased Diuresis
+N0000008590	Decreased Eicosanoid Activity
+N0000008600	Decreased Enteric Nervous System Acetylcholine Activity
+N0000008610	Decreased Enteric Nervous System GABA Activity
+N0000008620	Decreased Enteric Nervous System Serotonin Activity
+N0000008630	Decreased Follicle Stimulating Hormone Secretion
+N0000008640	Decreased Gastric Motility
+N0000008650	Decreased Glycogenesis
+N0000175550	Decreased Immunologic Activity
+N0000008660	Decreased Immunologically Active Biogenic Amine Activity
+N0000008670	Decreased Iodine Organification
+N0000008680	Decreased Large Intestinal Muscle Tone
+N0000008690	Decreased Loop of Henle Cl- Excretion
+N0000009930	Decreased Luteinizing Hormone Secretion
+N0000008700	Decreased Lysosomal Function
+N0000008710	Decreased Midbrain Brain Derived Neurotropic Activity
+N0000008720	Decreased Midbrain Glutamate Activity
+N0000008730	Decreased Midbrain VIP Activity
+N0000008740	Decreased Muscular System Dopamine Activity
+N0000008750	Decreased Muscular System Nerve Growth Factor Activity
+N0000008770	Decreased Ovarian Progesterone Secretion
+N0000008780	Decreased Parasympathetic Aspartate Activity
+N0000008790	Decreased Parasympathetic Gastrin Activity
+N0000008800	Decreased Parasympathetic Substance P Activity
+N0000008810	Decreased Peripheral Nervous System Enkephalin Activity
+N0000008820	Decreased Peripheral Nervous System Norepinephrine Activity
+N0000008760	Decreased Pharyngeal Secretions
+N0000008830	Decreased Platelet Activating Factor Degradation
+N0000008840	Decreased Protein Modification
+N0000008850	Decreased Proximal Tubule SO4-- Excretion
+N0000008860	Decreased Renal Mg++ Excretion
+N0000008870	Decreased Sensory-Somatic Nervous System Acetylcholine Activity
+N0000008880	Decreased Sensory-Somatic Nervous System GABA Activity
+N0000008890	Decreased Sensory-Somatic Nervous System Serotonin Activity
+N0000008900	Decreased Smooth Muscle Aspartate Activity
+N0000008910	Decreased Smooth Muscle Gastrin Activity
+N0000008920	Decreased Smooth Muscle Substance P Activity
+N0000008930	Decreased Spinal Cord Disorganized Electrical Activity
+N0000008940	Decreased Spinal Cord Histamine Activity
+N0000008950	Decreased Striated Muscle Aspartate Activity
+N0000008960	Decreased Striated Muscle GABA Activity
+N0000008970	Decreased Striated Muscle Serotonin Activity
+N0000175650	Decreased Sympathetic Activity
+N0000008980	Decreased Sympathetic Dynorphin Activity
+N0000008990	Decreased Sympathetic Neurotensin Activity
+N0000009000	Decreased TRH Secretion
+N0000009970	Decreased Tracheo-Bronchial Mucosal Edema
+N0000009010	Decreased Tracheobronchial Stretch Receptor Activity
+N0000009020	Dermatologic Activity Alteration
+N0000184150	Digoxin Binding Activity
+N0000175490	Dihydrofolate Reductase Inhibitor Antiprotozoal
+N0000000230	Dopamine Antagonists
+N0000175800	Dopamine-2 Receptor Antagonist
+N0000175580	Dopaminergic Agonist
+N0000000220	Electrolyte Activity
+N0000009030	Embryonic & Fetal Growth Alteration
+N0000009040	Enhance Penile Erection
+N0000188980	Equine Botulinum Antitoxin, Serotype A
+N0000000100	Estrogen Receptor Agonists
+N0000010230	Extracellular Communication
+N0000192560	Farnesoid X Receptor Agonists
+N0000181000	Fatty Acid Synthetase Inhibitors
+N0000000170	Free Radical Scavenging Activity
+N0000178480	GLP-1 Receptor Agonist
+N0000178370	Gastrointestinal Agent
+N0000009060	Glomerular Filtration Pressure Alteration
+N0000190990	Glucagon-like Peptide-2 (GLP-2) Agonists
+N0000000110	Glucocorticoid Receptor Antagonists
+N0000191500	Glycolipid Disialoganglioside-directed Antibody
+N0000020020	Glycosphingolipid Synthesis Alteration
+N0000009050	GnRH Activity Alteration
+N0000185500	Guanylate Cyclase-C Agonist
+N0000020010	HER1 Antagonists
+N0000178320	Hair Follicle Alteration
+N0000009070	Hemostasis Alteration
+N0000175860	Heparin Derivative
+N0000000190	Histamine H1 Receptor Antagonists
+N0000193830	Hormonal Agents, Stimulant/Replacement/Modifying (Sex Hormones/Modifiers)
+N0000175520	Human Immunodeficiency Virus Protease Inhibitor
+N0000175820	Hydrolytic Lysosomal Glucocerebroside-specific Enzyme
+N0000183900	Inactivated Clostridium Tetani Vaccine
+N0000183890	Inactivated Hepatitis B Virus Vaccine
+N0000009080	Increased Adhesion Factor Activity
+N0000009090	Increased Autonomic Nervous System Acetylcholine Activity
+N0000009100	Increased Autonomic Nervous System GABA Activity
+N0000009110	Increased Autonomic Nervous System Serotonin Activity
+N0000009120	Increased Bradykinin Production
+N0000009130	Increased Brain Stem Enkephalin Activity
+N0000009140	Increased Brain Stem Norepinephrine Activity
+N0000009150	Increased Cardiac Muscle Aspartate Activity
+N0000009160	Increased Cardiac Muscle Gastrin Activity
+N0000009170	Increased Cardiac Muscle Substance P Activity
+N0000009180	Increased Central Nervous System Brain Derived Neurotropic Activity
+N0000009190	Increased Central Nervous System Glutamate Activity
+N0000009200	Increased Central Nervous System VIP Activity
+N0000009210	Increased Cerebellum Epinephrine Activity
+N0000009220	Increased Cerebellum Organized Electrical Activity
+N0000009230	Increased Cerebral Cortex Dynorphin Activity
+N0000009240	Increased Cerebral Cortex Neurotensin Activity
+N0000009250	Increased Cholesterol Elimination
+N0000009260	Increased Collecting Duct Na+ Excretion
+N0000009270	Increased DNA Integrity
+N0000009280	Increased Distal Tubule PO4-- Excretion
+N0000009290	Increased Endocytosis
+N0000009300	Increased Enteric Nervous System Dynorphin Activity
+N0000009310	Increased Enteric Nervous System Neurotensin Activity
+N0000009320	Increased Erythropoetin Secretion
+N0000184160	Increased Fibrin Concentration
+N0000009330	Increased GI Smooth Muscle Tone
+N0000009340	Increased Gluconeogenesis
+N0000175960	Increased Glutathione Concentration
+N0000009350	Increased Hematopoiesis
+N0000009360	Increased Insulin Secretion
+N0000009370	Increased LES Tone
+N0000009380	Increased Lipolysis
+N0000009390	Increased Lymphocyte Cell Destruction
+N0000009400	Increased Midbrain Acetylcholine Activity
+N0000009410	Increased Midbrain GABA Activity
+N0000009420	Increased Midbrain Serotonin Activity
+N0000009430	Increased Muscular System CCK Activity
+N0000009440	Increased Muscular System Glycine Activity
+N0000009450	Increased Myeloid Cell Destruction
+N0000009460	Increased Organized Electrical Activity
+N0000009470	Increased Pancreatic Somatostatin Secretion
+N0000009480	Increased Parasympathetic Epinephrine Activity
+N0000009490	Increased Parasympathetic Organized Electrical Activity
+N0000009500	Increased Peripheral Nervous System Dynorphin Activity
+N0000009510	Increased Peripheral Nervous System Neurotensin Activity
+N0000009520	Increased Placental Human Chorionic Gonadotropin Secretion
+N0000175970	Increased Platelet Production
+N0000009530	Increased Prostatic Size
+N0000009540	Increased Proximal Tubule Na+ Excretion
+N0000009550	Increased Renal Ion Excretion
+N0000010240	Increased Renal Urea Excretion
+N0000009560	Increased Respiratory Secretions
+N0000009980	Increased Sebaceous Gland Quantity
+N0000009570	Increased Sensory-Somatic Nervous System Endorphin Activity
+N0000009580	Increased Sensory-Somatic Nervous System Norepinephrine Activity
+N0000009590	Increased Small Intestinal Muscle Tone
+N0000009600	Increased Smooth Muscle Epinephrine Activity
+N0000009610	Increased Smooth Muscle Organized Electrical Activity
+N0000009990	Increased Sperm Death
+N0000009620	Increased Spinal Cord Brain Derived Neurotropic Activity
+N0000009630	Increased Spinal Cord Glutamate Activity
+N0000009640	Increased Spinal Cord VIP Activity
+N0000009650	Increased Striated Muscle Enkephalin Activity
+N0000009660	Increased Striated Muscle Norepinephrine Activity
+N0000009670	Increased Sympathetic Disorganized Electrical Activity
+N0000009680	Increased Sympathetic Histamine Activity
+N0000009690	Increased T Lymphocyte Production
+N0000009700	Increased Thyroid Hormone Secretion
+N0000010270	Increased Vascular Smooth Muscle Tone
+N0000009710	Increased Ventilatory Gas Flow
+N0000175830	Inhibit Ovum Fertilization
+N0000009720	Inhibit Uterine Proliferative Phase
+N0000009730	Inhibition Small Intestine Fluid/Electrolyte Absorption
+N0000000240	Insulin Receptor Interactions
+N0000010280	Interleukin 2 Receptor Agonists
+N0000193340	Interleukin 4 Receptor Interactions
+N0000175710	Interleukin-1 Receptor Antagonist
+N0000175660	Interleukin-2 Receptor-directed Cytotoxin
+N0000190480	Interleukin-6 Receptor Antagonist
+N0000188370	Ion Transporter Interactions
+N0000181010	Ionophoric Activity
+N0000020070	Keratinocyte Growth Factor Receptor Interactions
+N0000188380	Ligand-Gated Ion Channel Interactions
+N0000175510	Lipid-based Polyene Antifungal
+N0000009740	Lipotropic Activity Alteration
+N0000183910	Live Attenuated Salmonella Typhi Vaccine
+N0000175590	Loop Diuretic
+N0000192700	Lymphocyte Function-Associated Antigen-1 Antagonists
+N0000175630	Mast Cell Stabilizer
+N0000175850	Melanin Synthesis Inhibitors
+N0000000250	Melatonin Receptor Agonists
+N0000175790	Methylxanthine
+N0000009750	Mitosis Alteration
+N0000175760	Monoamine Oxidase-A Inhibitors
+N0000175910	Multivitamin Preparation
+N0000181820	NMDA Receptor Glycine Antagonists
+N0000009760	Neurotensin Activity Alteration
+N0000000120	Nitric Oxide Donors
+N0000185370	Non-Standardized Chemical Allergen
+N0000175720	Nondepolarizing Neuromuscular Blocker
+N0000193840	Ophthalmic Agents
+N0000175690	Opioid Agonist
+N0000175440	Opioid Analgesic
+N0000000200	Opioid Receptor Interactions
+N0000191000	Orexin Receptor Antagonist
+N0000009770	Organ System Specific Effects
+N0000190110	Organic Anion Transporter 1 Inhibitors
+N0000187060	Organic Cation Transporter Interactions
+N0000175810	Osmotic Diuretic
+N0000009780	Ovarian Luteal Phase Alteration
+N0000191730	PCSK9 Inhibitors
+N0000009790	Pancreatic Enzymatic Secretion Alteration
+N0000009800	Phagocytosis Alteration
+N0000182960	Phosphodiesterase 4 Inhibitors
+N0000175540	Photoenhancer
+N0000192750	Plasma Kallikrein Inhibitor
+N0000020030	Platelet-derived Growth Factor Receptor Inhibitors
+N0000020040	Polysaccharide Metabolism Alteration
+N0000009810	Post Translation Protein Modification Alteration
+N0000175600	Potassium Salt
+N0000191260	Programmed Death Receptor-1 Blocking Antibody
+N0000000150	Protein Synthesis Inhibitors
+N0000009820	Pupillary Dilation
+N0000191420	Pyridone
+N0000175470	Pyrophosphate Analog DNA Polymerase Inhibitor
+N0000175870	Radioactive Diagnostic Agent for gamma-Scintigraphy
+N0000020000	Receptor Tyrosine Kinase Inhibitors
+N0000184170	Recombinant Antithrombin
+N0000175390	Renal Arteriolar Vasodilation
+N0000009830	Renal Ion Transport Alteration
+N0000175900	Renin Inhibitor
+N0000009840	Reverse Transcription to DNA Alteration
+N0000175500	Rifamycin Antibacterial
+N0000182830	Selective T Cell Costimulation Blocker
+N0000000090	Serotonin 5HT-3 Antagonists
+N0000000130	Serotonin Antagonists
+N0000185010	Serotonin-2c Receptor Agonist
+N0000000180	Sodium Channel Interactions
+N0000009850	Somatostatin Secretion Alteration
+N0000175920	Steroid Synthesis Inhibitors
+N0000009860	Stimulate Embryonic & Fetal Development
+N0000009870	Stimulation Large Intestine Fluid/Electrolyte Absorption
+N0000009880	Substance P Activity Alteration
+N0000175880	Sulfonamide
+N0000009940	Systemic Arterial Vasodilation
+N0000175410	Systemic Arteriolar Vasoconstriction
+N0000175420	Thiazide-like Diuretic
+N0000180190	Thiazolidinedione
+N0000191870	Thymidine Phosphorylase Inhibitor
+N0000009890	Thyroid Hormone Iodination Alteration
+N0000175890	Topoisomerase 1 Inhibitors
+N0000175610	Tumor Necrosis Factor Blocker
+N0000009950	Tumor Necrosis Factor Receptor Interactions
+N0000191270	UGT1A Inhibitors
+N0000192340	Urate Transporter 1 Inhibitors
+N0000175670	Uric Acid-specific Enzyme
+N0000009900	Uterine Secretory Phase Alteration
+N0000010250	Vascular Permeability Alteration
+N0000175940	Vasodilator
+N0000193180	Vasopressin V3 Receptor Antagonists
+N0000184010	Venom Neutralization
+N0000009910	Venous Vasoconstriction
+N0000193860	Viral Envelope Wrapping Protein Inhibitors
+N0000175950	Vitamin A
+N0000192800	Vitamin B6 Analog
+N0000193850	alpha-Galactosidase A Pharmacological Chaperone
+N0000175930	beta Lactamase Inhibitor
+N0000010260	beta Tubulin Interactions
+N0000183360	gamma-Aminobutyric Acid A Receptor Agonist
+N0000175771	Acetylcholine Release Inhibitor
+N0000008291	Adrenal Cortical Activity Alteration
+N0000175921	Adrenal Steroid Synthesis Inhibitors
+N0000175791	Adrenergic Decongestant
+N0000000161	Adrenergic beta-Antagonists
+N0000009921	Adrenergic beta1-Agonists
+N0000175941	Adrenocorticotropic Hormone
+N0000175801	Aluminum Complex
+N0000175781	Aminosalicylate
+N0000175561	Angiotensin 2 Receptor Blocker
+N0000000181	Angiotensin-converting Enzyme Inhibitors
+N0000188371	Anion Transporter Interactions
+N0000175481	Anthelmintic
+N0000178311	Anti-arrhythmic Agent
+N0000178371	Anti-emetic Agent
+N0000191501	Antibody-Soluble Antigen Interactions
+N0000193811	Anticonvulsants
+N0000175961	Antidote for Acetaminophen Overdose
+N0000190851	Antileishmanial
+N0000178301	Antimycobacterial Agent
+N0000175371	Appetite Alteration
+N0000008301	Astringent Activity
+N0000175641	Autonomic Ganglionic Blocker
+N0000175411	BRAF Serine/Threonine Kinase Inhibitors
+N0000184141	Bacterial Neurotoxin Neutralization
+N0000184011	Bacterial Toxin Neutralization
+N0000191421	Bispecific CD19-directed CD3-directed T Cell Engager
+N0000175861	Blocking Agent for Diagnostic Imaging
+N0000193821	Blood Products/Modifiers/Volume Expanders
+N0000008311	Bone Formation Stimulation
+N0000175471	Bovine Intestinal Adenosine Deaminase
+N0000008321	Bronchoconstriction
+N0000175741	Butyrophenone
+N0000177911	CD25-directed Receptor Interactions
+N0000010281	CD3 Receptor Interactions
+N0000175571	CD33-directed Immunoconjugate
+N0000182151	CD86-directed Antibody Interactions
+N0000175901	Calcium
+N0000008331	Cardiovascular Activity Alteration
+N0000175361	Catecholamine Synthesis Inhibitors
+N0000008341	Cellular Degradation/Digestion Alteration
+N0000175931	Cephamycin Antibacterial
+N0000008351	Cerebral Arterial Vasoconstriction
+N0000008361	Cholesterol Synthesis Alteration
+N0000175441	Complement 5 Inactivators
+N0000008371	Conjunctival Arterial Vasoconstriction
+N0000020051	Connective Tissue Permeability Alteration
+N0000175831	Copper-containing Intrauterine Device
+N0000175381	Coronary Arteriolar Vasodilation
+N0000000101	Cysteine Proteinase Inhibitors
+N0000187051	Cystine Depleting Agent
+N0000191001	Cytochrome P450 3A Inhibitor
+N0000182141	Cytochrome P450 3A4 Inhibitors
+N0000175461	Cytomegalovirus Nucleoside Analog DNA Polymerase Inhibitor
+N0000193801	DNA Terminase Complex Inhibitors
+N0000192801	Decorporation Agent
+N0000008381	Decrease Spermatogenesis
+N0000008391	Decreased Antibody Degradation
+N0000008401	Decreased Autonomic Nervous System Endorphin Activity
+N0000008411	Decreased Autonomic Nervous System Nitric Oxide Activity
+N0000008421	Decreased Bladder Sphincter Tone
+N0000008431	Decreased Brain Stem Dopamine Activity
+N0000008441	Decreased Brain Stem Nerve Growth Factor Activity
+N0000008451	Decreased CRH Secretion
+N0000008461	Decreased Cardiac Muscle Enkephalin Activity
+N0000008471	Decreased Cardiac Muscle Norepinephrine Activity
+N0000008481	Decreased Cellular Locomotion
+N0000008491	Decreased Central Nervous System Epinephrine Activity
+N0000008501	Decreased Central Nervous System Organized Electrical Activity
+N0000008511	Decreased Cerebellum Dynorphin Activity
+N0000008521	Decreased Cerebellum Neurotensin Activity
+N0000008531	Decreased Cerebral Cortex CCK Activity
+N0000008541	Decreased Cerebral Cortex Glycine Activity
+N0000008551	Decreased Cervical Dilation
+N0000008561	Decreased Collecting Duct HCO3- Excretion
+N0000008571	Decreased Cytokine Activity
+N0000008581	Decreased Distal Tubule H+ Excretion
+N0000008591	Decreased Eicosanoid Degradation
+N0000008601	Decreased Enteric Nervous System Aspartate Activity
+N0000008611	Decreased Enteric Nervous System Gastrin Activity
+N0000008621	Decreased Enteric Nervous System Substance P Activity
+N0000008631	Decreased GABA Activity
+N0000008641	Decreased Gastric Muscle Tone
+N0000008651	Decreased Glycogenolysis
+N0000008661	Decreased Immunologically Active Biogenic Amine Degradation
+N0000008671	Decreased Iodine Uptake
+N0000008681	Decreased Leukotriene Activity
+N0000008691	Decreased Loop of Henle H+ Excretion
+N0000008701	Decreased Medullary Respiratory Drive
+N0000175971	Decreased Megakaryocyte Maturation
+N0000008711	Decreased Midbrain CCK Activity
+N0000008721	Decreased Midbrain Glycine Activity
+N0000008731	Decreased Mineralocorticoid Secretion
+N0000008741	Decreased Muscular System Dynorphin Activity
+N0000008751	Decreased Muscular System Neurotensin Activity
+N0000008761	Decreased Nerve Growth Factor Activity
+N0000008771	Decreased Oxygen Carrying Capacity
+N0000008781	Decreased Parasympathetic Brain Derived Neurotropic Activity
+N0000008791	Decreased Parasympathetic Glutamate Activity
+N0000008801	Decreased Parasympathetic VIP Activity
+N0000008811	Decreased Peripheral Nervous System Epinephrine Activity
+N0000008821	Decreased Peripheral Nervous System Organized Electrical Activity
+N0000009971	Decreased Pharyngeal Mucosal Edema
+N0000008831	Decreased Platelet Activating Factor Production
+N0000008841	Decreased Protein Synthesis
+N0000008851	Decreased Pyloric Sphincter Tone
+N0000008861	Decreased Renal Na+ Excretion
+N0000008871	Decreased Sensory-Somatic Nervous System Aspartate Activity
+N0000008881	Decreased Sensory-Somatic Nervous System Gastrin Activity
+N0000008891	Decreased Sensory-Somatic Nervous System Substance P Activity
+N0000008901	Decreased Smooth Muscle Brain Derived Neurotropic Activity
+N0000008911	Decreased Smooth Muscle Glutamate Activity
+N0000008921	Decreased Smooth Muscle VIP Activity
+N0000008931	Decreased Spinal Cord Dopamine Activity
+N0000008941	Decreased Spinal Cord Nerve Growth Factor Activity
+N0000008951	Decreased Striated Muscle Brain Derived Neurotropic Activity
+N0000008961	Decreased Striated Muscle Gastrin Activity
+N0000008971	Decreased Striated Muscle Substance P Activity
+N0000008981	Decreased Sympathetic Endorphin Activity
+N0000008991	Decreased Sympathetic Nitric Oxide Activity
+N0000009001	Decreased Thyroid Stimulating Hormone Secretion
+N0000009011	Decreased Transcription to RNA
+N0000010271	Decreased Vascular Smooth Muscle Tone
+N0000175851	Depigmenting Activity
+N0000175911	Dietary Cholesterol Absorption Inhibitor
+N0000009021	Digestive Alteration
+N0000000191	Dihydrofolate Reductase Inhibitors
+N0000185501	Dihydroorotate Dehydrogenase Inhibitors
+N0000175421	Dihydropyridine Calcium Channel Blocker
+N0000009031	Embryonic & Fetal Viability Alteration
+N0000175531	Endoglycosidase
+N0000193851	Endonuclease Inhibitors
+N0000175581	Endothelin Receptor Antagonist
+N0000009041	Enkephalin Activity Alteration
+N0000000231	Enzyme Activators
+N0000188981	Equine Botulinum Antitoxin, Serotype B
+N0000192561	Farnesoid X Receptor Agonist
+N0000175631	Fibrinolysis Alteration
+N0000000111	Folic Acid Metabolism Inhibitors
+N0000175701	Full Cholinergic Nicotinic Agonists
+N0000000251	GABA B Modulators
+N0000193791	Gene Alterations
+N0000175681	General Anesthetic
+N0000175401	Genitourinary Arteriolar Vasoconstriction
+N0000190991	Glucagon-like Peptide-2 (GLP-2) Antagonists
+N0000009061	Glucose Metabolism Alteration
+N0000175491	Glycopeptide Antibacterial
+N0000020041	Glycosaminoglycan Metabolism Alteration
+N0000020021	Glycosphingolipid Synthesis Increase
+N0000009051	Gonadotropin Releasing Hormone Alteration
+N0000175661	HER2/neu Receptor Antagonist
+N0000175981	Heparin Binding Activity
+N0000180291	Herpes Simplex Virus Pyrophosphate Analog DNA Polymerase Inhibitor
+N0000009071	Histamine Activity Alteration
+N0000000151	Histamine H2 Receptor Antagonists
+N0000175071	Histone Deacetylase Inhibitors
+N0000193831	Hormonal Agents, Stimulant/Replacement/Modifying (Thyroid)
+N0000000221	Hormone Receptor Antagonists
+N0000175711	Human CTLA-4 and Fc-IgG1 Recombinant Fusion Protein
+N0000184171	Human alpha-1 Proteinase Inhibitor
+N0000175821	Hydrolytic Lysosomal Glycogen-specific Enzyme
+N0000190481	Hydroxylase Activators
+N0000000121	Hydroxymethylglutaryl-CoA Reductase Inhibitors
+N0000183891	Inactivated Human Papillomavirus Vaccine
+N0000183901	Inactivated Salmonella Typhi Vaccine
+N0000009081	Increased Adhesion Factor Degradation
+N0000009091	Increased Autonomic Nervous System Aspartate Activity
+N0000009101	Increased Autonomic Nervous System Gastrin Activity
+N0000009111	Increased Autonomic Nervous System Substance P Activity
+N0000009121	Increased Brain Derived Neurotropic Activity
+N0000009131	Increased Brain Stem Epinephrine Activity
+N0000009141	Increased Brain Stem Organized Electrical Activity
+N0000020081	Increased Calcium-sensing Receptor Sensitivity
+N0000009151	Increased Cardiac Muscle Brain Derived Neurotropic Activity
+N0000009161	Increased Cardiac Muscle Glutamate Activity
+N0000009171	Increased Cardiac Muscle VIP Activity
+N0000009181	Increased Central Nervous System CCK Activity
+N0000009191	Increased Central Nervous System Glycine Activity
+N0000009201	Increased Cerebellum Acetylcholine Activity
+N0000009211	Increased Cerebellum GABA Activity
+N0000009221	Increased Cerebellum Serotonin Activity
+N0000009231	Increased Cerebral Cortex Endorphin Activity
+N0000009241	Increased Cerebral Cortex Nitric Oxide Activity
+N0000009251	Increased Cholesterol Synthesis
+N0000009261	Increased Collecting Duct PO4-- Excretion
+N0000009271	Increased DNA Replication
+N0000009281	Increased Distal Tubule SO4-- Excretion
+N0000009291	Increased Endorphin Activity
+N0000009301	Increased Enteric Nervous System Endorphin Activity
+N0000009311	Increased Enteric Nervous System Nitric Oxide Activity
+N0000009321	Increased Esophageal Motility
+N0000009341	Increased Glucose Transport into Cells
+N0000009331	Increased GnRH Activity
+N0000178321	Increased Hair Growth
+N0000009351	Increased Histamine Activity
+N0000185001	Increased IgG Production
+N0000175551	Increased Immunologic Activity
+N0000009361	Increased Intravascular Volume
+N0000009371	Increased Large Intestinal Motility
+N0000009381	Increased Loop of Henle Ca++ Excretion
+N0000009931	Increased Luteinizing Hormone Secretion
+N0000009391	Increased Lymphocyte Cell Production
+N0000009401	Increased Midbrain Aspartate Activity
+N0000009411	Increased Midbrain Gastrin Activity
+N0000009421	Increased Midbrain Substance P Activity
+N0000009431	Increased Muscular System Disorganized Electrical Activity
+N0000009441	Increased Muscular System Histamine Activity
+N0000009451	Increased Myeloid Cell Production
+N0000009461	Increased Ovarian Estrogen Secretion
+N0000009471	Increased Parasympathetic Acetylcholine Activity
+N0000009481	Increased Parasympathetic GABA Activity
+N0000009491	Increased Parasympathetic Serotonin Activity
+N0000009501	Increased Peripheral Nervous System Endorphin Activity
+N0000009511	Increased Peripheral Nervous System Nitric Oxide Activity
+N0000009521	Increased Platelet Activating Factor Activity
+N0000009531	Increased Protein Breakdown
+N0000184161	Increased Prothrombin Concentration
+N0000009541	Increased Proximal Tubule PO4-- Excretion
+N0000009551	Increased Renal K+ Excretion
+N0000009561	Increased Reverse Transcription to DNA
+N0000009981	Increased Sebaceous Gland Activity
+N0000009571	Increased Sensory-Somatic Nervous System Enkephalin Activity
+N0000009581	Increased Sensory-Somatic Nervous System Organized Electrical Activity
+N0000009591	Increased Smooth Muscle Acetylcholine Activity
+N0000009601	Increased Smooth Muscle GABA Activity
+N0000009611	Increased Smooth Muscle Serotonin Activity
+N0000009621	Increased Spinal Cord CCK Activity
+N0000009631	Increased Spinal Cord Glycine Activity
+N0000009641	Increased Striated Muscle Acetylcholine Activity
+N0000009651	Increased Striated Muscle Epinephrine Activity
+N0000009661	Increased Striated Muscle Organized Electrical Activity
+N0000175651	Increased Sympathetic Activity
+N0000009671	Increased Sympathetic Dopamine Activity
+N0000009681	Increased Sympathetic Nerve Growth Factor Activity
+N0000009691	Increased TRH Activity
+N0000009701	Increased Tracheo-Bronchial Secretions
+N0000010251	Increased Vascular Permeability
+N0000009711	Inhibit Breast Glandular Development
+N0000009721	Inhibit Uterine Secretory Phase
+N0000009731	Inhibition Small Intestine Fluid/Electrolyte Secretion
+N0000000071	Insulin Receptor Antagonists
+N0000175521	Interferon alpha
+N0000175541	Interferon gamma
+N0000175621	Interleukin 2 Receptor-directed Antibody Interactions
+N0000193341	Interleukin 4 Receptor alpha Antagonists
+N0000191871	Interleukin-5 Antagonists
+N0000175591	Intestinal Lipase Inhibitor
+N0000010231	Intracellular Communication
+N0000188381	Ionotropic Glutamate Receptor Interactions
+N0000184151	Kallikrein Inhibitors
+N0000020071	Keratinocyte Growth Factor Receptor Agonists
+N0000191261	Lipid Emulsion
+N0000191281	Lipoglycopeptide Antibacterial
+N0000183911	Live Attenuated Varicella Zoster Virus Vaccine
+N0000192701	Lymphocyte Function-Associated Antigen-1 Antagonist
+N0000009741	Lysosomal Function Alteration
+N0000175431	Macrolide Antibacterial
+N0000000081	Macrophage Colony Stimulating Factor Receptor Interactions
+N0000175511	Methylated Sulfonamide Antibacterial
+N0000175761	Monoamine Oxidase-B Inhibitors
+N0000175751	Mood Stabilizer
+N0000175671	Mucocutaneous Epithelial Cell Growth Factor
+N0000009751	Mucosal Arterial Vasoconstriction
+N0000010261	Neurokinin 1 Receptor Interactions
+N0000175731	Neuromuscular Blockade
+N0000009761	Neurotransmitter & Neuromuscular Transmitter Activity Alteration
+N0000185371	Non-Standardized Food Allergenic Extract
+N0000175691	Opioid Antagonist
+N0000190111	Organic Anion Transporter 3 Inhibitors
+N0000187061	Organic Cation Transporter 2 Inhibitors
+N0000009771	Organic Ion Degradation Alteration
+N0000175811	Osmotic Laxative
+N0000193841	Otic Agents
+N0000009781	Ovulation Alteration
+N0000191731	PCSK9 Inhibitor
+N0000009791	Pancreatic Fluid/Electrolyte Secretion Alteration
+N0000180851	Parathyroid Hormone
+N0000181811	Pediculicide
+N0000182961	Phosphodiesterase 4 Inhibitor
+N0000009801	Photosensitizing Activity
+N0000000141	Pituitary Hormones Receptor Interactions
+N0000009961	Platelet Activating Factor Inhibitors
+N0000193221	Platelet-derived Growth Factor Receptor alpha Antagonist
+N0000000211	Potassium Channel Interactions
+N0000175601	Progesterone
+N0000175841	Progestin Antagonist
+N0000000131	Prostaglandin Receptor Interactions
+N0000009811	Prostatic Alteration
+N0000191621	Proteolytic Enzyme
+N0000009821	RNA Integrity Alteration
+N0000175871	Radioactive Diagnostic Agent for Positron Emission Tomography
+N0000020061	Receptor Activity Modifying Proteins
+N0000175391	Renal Afferent Arteriolar Vasodilation
+N0000009831	Renal Organic Ion Transport Alteration
+N0000175501	Rifamycin Antimycobacterial
+N0000009841	Saliva Production Alteration
+N0000181001	Siderophore Iron Chelating Activity
+N0000009851	Special Sensory Systems Activity Alteration
+N0000185021	Standardized Insect Venom Allergenic Extract
+N0000009861	Stimulate Ovarian Follicular Phase
+N0000009871	Stimulation Large Intestine Fluid/Electrolyte Secretion
+N0000175881	Sulfone
+N0000009881	Sunscreening Activity
+N0000009941	Systemic Arterial Vasoconstriction
+N0000009891	Thyroid Hormone Secretion Alteration
+N0000000241	Tissue Plasminogen Activators
+N0000175891	Topoisomerase 1 Inhibitor
+N0000175451	Tumor Necrosis Factor Receptor Blocking Activity
+N0000020001	Tyrosine Kinase Inhibitors
+N0000191271	UGT2B Inhibitors
+N0000181821	Uncompetitive N-methyl-D-aspartate Receptor Antagonist
+N0000192341	Urate Transporter 1 Inhibitor
+N0000175611	Urease Inhibitor
+N0000009901	Uterine Smooth Muscle Contraction or Tone
+N0000020031	VEGFR1 Inhibitors
+N0000178291	Vascular Endothelial Growth Factor-directed Antibody Interactions
+N0000193181	Vasopressin V2 Receptor Antagonist
+N0000009911	Venous Vasodilation
+N0000193861	Viral Envelope Wrapping Protein Interactions
+N0000175951	Vitamin B12
+N0000180191	Vitamin K
+N0000175772	Acetylcholine Releasing Agent
+N0000008292	Adrenal Medullary Activity Alteration
+N0000000122	Adrenergic Agonists
+N0000000092	Adrenergic Antagonists
+N0000009922	Adrenergic beta2-Agonists
+N0000175682	Amide Local Anesthetic
+N0000175562	Angiotensin Converting Enzyme Inhibitor
+N0000192702	Anthrax Protective Antigen-directed Antibody Interactions
+N0000191002	Antibody-Soluble Protein Interactions
+N0000191502	Antibody-Surface Antigen Interactions
+N0000193812	Antidementia Agents
+N0000178372	Antiemetic
+N0000190852	Antihypoglycemic Agent
+N0000175482	Antimalarial
+N0000178302	Antiparasitic Agent
+N0000184162	Antivenin
+N0000175372	Appetite Suppression
+N0000008302	Atrial Depolarization
+N0000175642	Autonomic Nervous System Activity Alteration
+N0000175422	Bile Acid Binding Resin
+N0000180292	Bile Acid Sequestrant
+N0000175802	Bile Acid
+N0000000142	Biological Macromolecular Activity
+N0000008312	Bone Resorption Alteration
+N0000182962	Bradykinin Receptor Interactions
+N0000190112	Breast Cancer Resistance Protein Interactions
+N0000008322	Bronchodilation
+N0000175572	CCR5 Co-receptor Antagonist
+N0000191422	CD19-directed Antibody Interactions
+N0000177912	CD25-directed Cytotoxin
+N0000175942	Calcitonin
+N0000175902	Calcium-sensing Receptor Agonist
+N0000175782	Cannabinoid
+N0000008332	Cariostatic Activity
+N0000188372	Cation Transporter Interactions
+N0000008342	Cellular Division Phase Alteration
+N0000175672	Cellular Proliferation Alteration
+N0000178312	Central Nervous System Agent
+N0000008352	Cerebral Arterial Vasodilation
+N0000175652	Cholinergic Ganglionic Nicotinic Agonists
+N0000175932	Cholinergic Receptor Inhibitor
+N0000175742	Cholinesterase Reactivator
+N0000008362	Coagulation Factor Activity Alteration
+N0000000192	Complement Inactivators
+N0000008372	Conjunctival Arterial Vasodilation
+N0000020052	Connective Tissue Permeability Alteration Increase
+N0000175382	Cutaneous Arteriolar Vasodilation
+N0000182632	Cytochrome P450 17A1 Inhibitors
+N0000187062	Cytochrome P450 2C8 Inhibitors
+N0000193862	Cytotoxin
+N0000008382	Decreased Adrenocorticotropic Hormone Secretion
+N0000008392	Decreased Antibody Production
+N0000008402	Decreased Autonomic Nervous System Enkephalin Activity
+N0000008412	Decreased Autonomic Nervous System Norepinephrine Activity
+N0000008422	Decreased Bradykinin Activity
+N0000008432	Decreased Brain Stem Dynorphin Activity
+N0000008442	Decreased Brain Stem Neurotensin Activity
+N0000008452	Decreased Calcitonin Secretion
+N0000020082	Decreased Calcium-sensing Receptor Sensitivity
+N0000008462	Decreased Cardiac Muscle Epinephrine Activity
+N0000008472	Decreased Cardiac Muscle Organized Electrical Activity
+N0000008482	Decreased Central Nervous System Acetylcholine Activity
+N0000008492	Decreased Central Nervous System GABA Activity
+N0000008502	Decreased Central Nervous System Serotonin Activity
+N0000008512	Decreased Cerebellum Endorphin Activity
+N0000008522	Decreased Cerebellum Nitric Oxide Activity
+N0000008532	Decreased Cerebral Cortex Disorganized Electrical Activity
+N0000008542	Decreased Cerebral Cortex Histamine Activity
+N0000008552	Decreased Cervical Smooth Muscle Tone
+N0000008562	Decreased Collecting Duct K+ Excretion
+N0000008572	Decreased Cytokine Degradation
+N0000008582	Decreased Distal Tubule HCO3- Excretion
+N0000008592	Decreased Eicosanoid Production
+N0000008602	Decreased Enteric Nervous System Brain Derived Neurotropic Activity
+N0000008612	Decreased Enteric Nervous System Glutamate Activity
+N0000008622	Decreased Enteric Nervous System VIP Activity
+N0000175632	Decreased Fibrinolysis
+N0000008642	Decreased Gastrin Activity
+N0000008652	Decreased Glycolysis
+N0000010232	Decreased Growth Factor Activity
+N0000008632	Decreased Growth Hormone Secretion
+N0000178322	Decreased Hair Growth
+N0000008662	Decreased Immunologically Active Biogenic Amine Production
+N0000008672	Decreased Kallidin Activity
+N0000008682	Decreased Leukotriene Degradation
+N0000008692	Decreased Loop of Henle HCO3- Excretion
+N0000008702	Decreased Megakaryocte Cell Destruction
+N0000008712	Decreased Midbrain Disorganized Electrical Activity
+N0000008722	Decreased Midbrain Histamine Activity
+N0000008732	Decreased Mitosis
+N0000008742	Decreased Muscular System Endorphin Activity
+N0000008752	Decreased Muscular System Nitric Oxide Activity
+N0000009972	Decreased Nasal and Sinus Mucosal Edema
+N0000008762	Decreased Neurotensin Activity
+N0000008772	Decreased Oxytocin Secretion
+N0000008782	Decreased Parasympathetic CCK Activity
+N0000008792	Decreased Parasympathetic Glycine Activity
+N0000008802	Decreased Peripheral Nervous System Acetylcholine Activity
+N0000008812	Decreased Peripheral Nervous System GABA Activity
+N0000008822	Decreased Peripheral Nervous System Serotonin Activity
+N0000008832	Decreased Platelet Aggregation
+N0000175972	Decreased Platelet Production
+N0000008842	Decreased Proximal Tubule Ca++ Excretion
+N0000008852	Decreased RNA Integrity
+N0000008862	Decreased Renal Organic Anion Excretion
+N0000009982	Decreased Sebaceous Gland Activity
+N0000008872	Decreased Sensory-Somatic Nervous System Brain Derived Neurotropic Activity
+N0000008882	Decreased Sensory-Somatic Nervous System Glutamate Activity
+N0000008892	Decreased Sensory-Somatic Nervous System VIP Activity
+N0000008902	Decreased Smooth Muscle CCK Activity
+N0000008912	Decreased Smooth Muscle Glycine Activity
+N0000008922	Decreased Somatostatin (SRIF) Activity
+N0000008932	Decreased Spinal Cord Dynorphin Activity
+N0000008942	Decreased Spinal Cord Neurotensin Activity
+N0000008952	Decreased Striated Muscle CCK Activity
+N0000008962	Decreased Striated Muscle Glutamate Activity
+N0000008972	Decreased Striated Muscle VIP Activity
+N0000008982	Decreased Sympathetic Enkephalin Activity
+N0000008992	Decreased Sympathetic Norepinephrine Activity
+N0000009002	Decreased Testosterone Secretion
+N0000009012	Decreased UES Tone
+N0000010252	Decreased Vascular Permeability
+N0000175532	Demulcent Activity
+N0000193822	Dental and Oral Agents
+N0000009022	Digestive/GI System Activity Alteration
+N0000175912	Dipeptidyl Peptidase 4 Inhibitors
+N0000009032	Embryonic Implantation Alteration
+N0000184012	Endogenous Antigen Neutralization
+N0000175362	Endothelin Receptor Interactions
+N0000009042	Epinephrine Activity Alteration
+N0000188982	Equine Botulinum Antitoxin, Serotype C
+N0000175582	Estrogen Receptor Antagonist
+N0000000152	G-Protein-linked Receptor Interactions
+N0000190992	GLP-2 Analog
+N0000000252	GTP Phosphohydrolase Activators
+N0000183362	Gadolinium-based Contrast Agent
+N0000193792	Gene Editing or Modification
+N0000009062	Glutamate Activity Alteration
+N0000020042	Glycosaminoglycan Metabolism Increase
+N0000020022	Glycosphingolipid Synthesis Decrease
+N0000009052	GnRH Secretion Alteration
+N0000020012	HER3 Antagonists
+N0000181002	HIV Fusion Protein Inhibitors
+N0000175892	Hemorrheologic Alteration
+N0000000112	Histamine Agonists
+N0000193832	Hormonal Agents, Suppressant (Parathyroid)
+N0000184172	Human C1 Esterase Inhibitor
+N0000175462	Human Immunodeficiency Virus Nucleoside Analog Reverse Transcriptase Inhibitor
+N0000185002	Humoral Immunity
+N0000192342	Hydrolytic Lysosomal Cholesteryl Ester-specific Enzyme
+N0000175822	Hydrolytic Lysosomal Neutral Glycosphingolipid-specific Enzyme
+N0000009072	Hypothalamic Endocrine Activity Alteration
+N0000019992	Hypothalmic Hormone Interactions
+N0000175792	IgE-directed Antibody Interactions
+N0000000082	Immunologic Factor Interactions
+N0000183892	Inactivated Influenza A Virus Vaccine
+N0000183902	Inactivated Yersinia Pestis Vaccine
+N0000009082	Increased Adhesion Factor Production
+N0000009092	Increased Autonomic Nervous System Brain Derived Neurotropic Activity
+N0000009102	Increased Autonomic Nervous System Glutamate Activity
+N0000009112	Increased Autonomic Nervous System VIP Activity
+N0000009122	Increased Brain Stem Acetylcholine Activity
+N0000009132	Increased Brain Stem GABA Activity
+N0000009142	Increased Brain Stem Serotonin Activity
+N0000009152	Increased Cardiac Muscle CCK Activity
+N0000009162	Increased Cardiac Muscle Glycine Activity
+N0000009172	Increased Cell Membrane Integrity
+N0000009182	Increased Central Nervous System Disorganized Electrical Activity
+N0000009192	Increased Central Nervous System Histamine Activity
+N0000009202	Increased Cerebellum Aspartate Activity
+N0000009212	Increased Cerebellum Gastrin Activity
+N0000009222	Increased Cerebellum Substance P Activity
+N0000009232	Increased Cerebral Cortex Enkephalin Activity
+N0000009242	Increased Cerebral Cortex Norepinephrine Activity
+N0000009252	Increased Coagulation Factor Activity
+N0000009262	Increased Collecting Duct SO4-- Excretion
+N0000009272	Increased Disorganized Electrical Activity
+N0000009282	Increased Dopamine Activity
+N0000009292	Increased Endothelial Coagulation Activity
+N0000009302	Increased Enteric Nervous System Enkephalin Activity
+N0000009312	Increased Enteric Nervous System Norepinephrine Activity
+N0000009322	Increased Esophageal Muscle Tone
+N0000009342	Increased Glutamate Activity
+N0000009332	Increased GnRH Secretion
+N0000009352	Increased Histamine Degradation
+N0000009362	Increased Iodine Organification
+N0000009372	Increased Large Intestinal Muscle Tone
+N0000009382	Increased Loop of Henle Cl- Excretion
+N0000009392	Increased Lysosomal Function
+N0000009402	Increased Midbrain Brain Derived Neurotropic Activity
+N0000009412	Increased Midbrain Glutamate Activity
+N0000009422	Increased Midbrain VIP Activity
+N0000009432	Increased Muscular System Dopamine Activity
+N0000009442	Increased Muscular System Nerve Growth Factor Activity
+N0000009462	Increased Ovarian Progesterone Secretion
+N0000009472	Increased Parasympathetic Aspartate Activity
+N0000009482	Increased Parasympathetic Gastrin Activity
+N0000009492	Increased Parasympathetic Substance P Activity
+N0000009502	Increased Peripheral Nervous System Enkephalin Activity
+N0000009512	Increased Peripheral Nervous System Norepinephrine Activity
+N0000009452	Increased Pharyngeal Secretions
+N0000009522	Increased Platelet Activating Factor Degradation
+N0000009532	Increased Protein Modification
+N0000009542	Increased Proximal Tubule SO4-- Excretion
+N0000009552	Increased Renal Mg++ Excretion
+N0000009572	Increased Sensory-Somatic Nervous System Epinephrine Activity
+N0000009582	Increased Sensory-Somatic Nervous System Serotonin Activity
+N0000009562	Increased Sensory-Somatic Nervous System
+N0000009592	Increased Smooth Muscle Aspartate Activity
+N0000009602	Increased Smooth Muscle Gastrin Activity
+N0000009612	Increased Smooth Muscle Substance P Activity
+N0000009622	Increased Spinal Cord Disorganized Electrical Activity
+N0000009632	Increased Spinal Cord Histamine Activity
+N0000009642	Increased Striated Muscle Aspartate Activity
+N0000009652	Increased Striated Muscle GABA Activity
+N0000009662	Increased Striated Muscle Serotonin Activity
+N0000009672	Increased Sympathetic Dynorphin Activity
+N0000009682	Increased Sympathetic Neurotensin Activity
+N0000009692	Increased TRH Secretion
+N0000009702	Increased Tracheobronchial Stretch Receptor Activity
+N0000009712	Inhibit Breast Milk Ejection
+N0000009722	Inhibition Carbohydrate Digestion
+N0000193802	Interleukin 5 Receptor alpha-directed Antibody Interactions
+N0000175622	Interleukin-2 Receptor Blocking Antibody
+N0000193342	Interleukin-4 Receptor alpha Antagonist
+N0000191872	Interleukin-5 Antagonist
+N0000009942	Intraocular Fluid Pressure Alteration
+N0000009732	Intravascular Volume Alteration
+N0000175522	Iron Chelator
+N0000020072	Keratinocyte Growth Factor Receptor Antagonists
+N0000175492	Ketolide Antibacterial
+N0000175082	Kinase Inhibitors
+N0000175962	Lead Chelating Activity
+N0000184142	Ligase Activators
+N0000183912	Live Attenuated Yellow Fever Virus Vaccine
+N0000182152	Lymphocyte Activity Modulation
+N0000181812	Lysophospholipid Receptor Interactions
+N0000175542	M2 Protein Inhibitors
+N0000175862	Magnetic Resonance Contrast Activity
+N0000009742	Male Reproductive System Activity Alteration
+N0000175852	Melanocyte Destruction
+N0000175472	Metal Chelating Activity
+N0000175592	Microtubule Inhibitor
+N0000175762	Monoamine Oxidase Type B Inhibitor
+N0000183882	Monocyte Function Alteration
+N0000009752	Mucosal Arterial Vasodilation
+N0000010262	Neurokinin 1 Antagonists
+N0000175732	Neuromuscular Nondepolarizing Blockade
+N0000009762	Nitric Oxide Activity Alteration
+N0000185372	Non-Standardized Fungal Allergenic Extract
+N0000175722	Nonsteroidal Anti-inflammatory Drug
+N0000000102	Norepinephrine Uptake Inhibitors
+N0000175692	Opioid Agonist/Antagonist
+N0000000132	Organic Anion Transporter Interactions
+N0000009772	Organic Ion Metabolism Alteration
+N0000175402	Oropharyngeal Arteriolar Vasoconstriction
+N0000009782	Oxygen Carrying Capacity Alteration
+N0000182142	P2Y12 Platelet Inhibitor
+N0000009792	Pancreatic Islet Activity Alteration
+N0000180852	Parathyroid Hormone Analog
+N0000175702	Partial Cholinergic Nicotinic Agonists
+N0000190482	Phenylalanine Hydroxylase Activators
+N0000009802	Physiological Effects
+N0000009962	Platelet Glycoprotein IIb/IIIA Inhibitors
+N0000191622	Poly(ADP-Ribose) Polymerase Inhibitors
+N0000193852	Polymerase Acidic Endonuclease Inhibitor
+N0000175602	Progestin
+N0000175832	Progestin-containing Intrauterine Device
+N0000009812	Prostatic Secretion Alteration
+N0000175712	Purine Antimetabolite
+N0000185502	Pyrimidine Synthesis Inhibitor
+N0000175432	Quinolone Antibacterial
+N0000009822	RNA Replication Alteration
+N0000175872	Radioactive Therapeutic Agent
+N0000020062	Receptor Activity Modifying Protein Agonists
+N0000175392	Renal Efferent Arteriolar Vasodilation
+N0000009832	Renal/Urological Activity Alteration
+N0000175982	Reversed Anticoagulation Activity
+N0000000212	Ribonucleotide Reductase Inhibitors
+N0000009842	Salivation Inhibition
+N0000193842	Sedatives/Hypnotics
+N0000191262	Selective Progesterone Receptor Modulators
+N0000175922	Sex Hormone Synthesis Inhibitors
+N0000010282	Skin Barrier Activity
+N0000009852	Sperm Alteration
+N0000000182	Steroid Hormone Receptor Agonists
+N0000000162	Steroid Receptor Antagonists
+N0000000172	Steroid Receptor Modulators
+N0000010222	Sterol Metabolism Alteration
+N0000175812	Stimulant Laxative
+N0000009862	Stimulate Ovarian Luteal Phase
+N0000009872	Stimulation Pancreatic Enzymatic Secretion
+N0000175502	Streptogramin Antibacterial
+N0000193222	Survival Motor Neuron-2-directed RNA Interaction
+N0000009882	Systemic Venous Vasoconstriction
+N0000175882	Tetracycline-class Drug
+N0000000222	Thyroid Hormone Receptor Antagonists
+N0000009892	Tracheobronchial Stretch Receptor Alteration
+N0000000242	Transcription Factor Activity
+N0000175752	Tricyclic Antidepressant
+N0000193302	Tryptophan Hydroxylase Inhibitors
+N0000180182	Typical Antipsychotic
+N0000191272	UGT1A1 Inhibitors
+N0000020032	VEGFR2 Inhibitors
+N0000009902	Vaginal Function Alteration
+N0000020002	Vascular Alterations
+N0000193542	Vascular Endothelial Growth Factor Inhibitors
+N0000178292	Vascular Endothelial Growth Factor-directed Antibody
+N0000192562	Vasoconstrictor
+N0000009912	Ventilatory Gas Flow Alteration
+N0000178332	Vesicular Monoamine Transporter Interactions
+N0000175612	Vinca Alkaloid
+N0000175952	Vitamin D
+N0000009932	Vitamin Uptake and Modification Alteration
+N0000175552	alpha-Adrenergic Agonist
+N0000175842	alpha-Hydroxy Acid
+N0000187052	alpha-Particle Emitting Activity
+N0000000202	beta Lactamase Inhibitors
+N0000000183	Acetyl Aldehyde Dehydrogenase Inhibitors
+N0000175833	Acidifying Activity
+N0000183363	Acquired Immunity
+N0000175883	Adrenergic Receptor Agonist
+N0000000153	Adrenergic Receptor Interactions
+N0000009923	Adrenergic beta1-Antagonists
+N0000008293	Alveolar Surface Tension Alteration
+N0000000243	Androgen Receptor Antagonists
+N0000192703	Anthrax Protective Antigen-directed Antibody
+N0000175753	Anti-epileptic Agent
+N0000178313	Anti-epileptic Agent
+N0000020023	Antibody-Surface Protein Interactions
+N0000178373	Antidiarrheal Agent
+N0000193813	Antigout Agents
+N0000175613	Antimetabolite Immunosuppressant
+N0000180853	Antimetabolite
+N0000175483	Antimycobacterial
+N0000178303	Antiprotozoal Agent
+N0000175713	Antirheumatic Agent
+N0000175373	Appetite Stimulation
+N0000175563	Aromatase Inhibitor
+N0000008303	Atrial Repolarization
+N0000175643	Autonomic Ganglionic Activity Alteration
+N0000175693	Barbiturate
+N0000180183	Bismuth
+N0000008313	Bone Resorption Inhibition
+N0000182963	Bradykinin Receptor Antagonists
+N0000190113	Breast Cancer Resistance Protein Inhibitors
+N0000008323	CCK Activity Alteration
+N0000184143	Carbamoyl Phosphate Synthetase 1 Activators
+N0000184013	Carboxypeptidase
+N0000175903	Carnitine Analog
+N0000008333	Cell Glucose Transport Alteration
+N0000008343	Cellular Growth Phase Alteration
+N0000020013	Cellular Growth Phase Reduction
+N0000000223	Cellular or Molecular Interactions
+N0000008353	Cervical Dilation Alteration
+N0000175573	Chloride Channel Activator
+N0000175653	Cholinergic Ganglionic Nicotinic Antagonists
+N0000000143	Cholinergic Nicotinic Agonists
+N0000175723	Cholinesterase Inhibitor
+N0000008363	Coagulation Factor Alteration
+N0000175843	Collagen-specific Enzyme
+N0000175703	Competitive Cholinergic Nicotinic Antagonists
+N0000008373	Connective Tissue Alteration
+N0000020053	Connective Tissue Permeability Alteration Decrease
+N0000182633	Cytochrome P450 17A1 Inhibitor
+N0000187063	Cytochrome P450 2C8 Inducers
+N0000008383	Decreased Acetylcholine Activity
+N0000008393	Decreased Aspartate Activity
+N0000008403	Decreased Autonomic Nervous System Epinephrine Activity
+N0000008413	Decreased Autonomic Nervous System Organized Electrical Activity
+N0000175893	Decreased Blood Viscosity
+N0000008423	Decreased Bradykinin Degradation
+N0000008433	Decreased Brain Stem Endorphin Activity
+N0000008443	Decreased Brain Stem Nitric Oxide Activity
+N0000010253	Decreased Capillary Permeability
+N0000008453	Decreased Cardiac Muscle Acetylcholine Activity
+N0000008463	Decreased Cardiac Muscle GABA Activity
+N0000008473	Decreased Cardiac Muscle Serotonin Activity
+N0000008483	Decreased Central Nervous System Aspartate Activity
+N0000008493	Decreased Central Nervous System Gastrin Activity
+N0000008503	Decreased Central Nervous System Substance P Activity
+N0000008513	Decreased Cerebellum Enkephalin Activity
+N0000008523	Decreased Cerebellum Norepinephrine Activity
+N0000008533	Decreased Cerebral Cortex Dopamine Activity
+N0000008543	Decreased Cerebral Cortex Nerve Growth Factor Activity
+N0000008553	Decreased Cholesterol Absorption
+N0000008563	Decreased Collecting Duct Mg++ Excretion
+N0000008573	Decreased Cytokine Production
+N0000008583	Decreased Distal Tubule K+ Excretion
+N0000008593	Decreased Embryonic & Fetal Growth
+N0000008603	Decreased Enteric Nervous System CCK Activity
+N0000008613	Decreased Enteric Nervous System Glycine Activity
+N0000008623	Decreased Epinephrine Activity
+N0000008633	Decreased GHRH Activity
+N0000008643	Decreased Glomerular Filtration Pressure
+N0000008653	Decreased Granulocytic Cell Destruction
+N0000175793	Decreased IgE Activity
+N0000008663	Decreased Immunologically Active Molecule Activity
+N0000009943	Decreased Intraocular Fluid Pressure
+N0000008673	Decreased Kallidin Degradation
+N0000008683	Decreased Leukotriene Production
+N0000008693	Decreased Loop of Henle K+ Excretion
+N0000008703	Decreased Megakaryocte Cell Production
+N0000008713	Decreased Midbrain Dopamine Activity
+N0000008723	Decreased Midbrain Nerve Growth Factor Activity
+N0000008733	Decreased Monocytic Cell Destruction
+N0000008743	Decreased Muscular System Enkephalin Activity
+N0000008753	Decreased Muscular System Norepinephrine Activity
+N0000008763	Decreased Nitric Oxide Activity
+N0000008773	Decreased PIF Activity
+N0000008783	Decreased Parasympathetic Disorganized Electrical Activity
+N0000008793	Decreased Parasympathetic Histamine Activity
+N0000008803	Decreased Peripheral Nervous System Aspartate Activity
+N0000008813	Decreased Peripheral Nervous System Gastrin Activity
+N0000008823	Decreased Peripheral Nervous System Substance P Activity
+N0000008833	Decreased Prolactin Secretion
+N0000008843	Decreased Proximal Tubule Cl- Excretion
+N0000008853	Decreased RNA Replication
+N0000008863	Decreased Renal Organic Cation Excretion
+N0000008873	Decreased Sensory-Somatic Nervous System CCK Activity
+N0000008883	Decreased Sensory-Somatic Nervous System Glycine Activity
+N0000008893	Decreased Serotonin Activity
+N0000008903	Decreased Smooth Muscle Disorganized Electrical Activity
+N0000008913	Decreased Smooth Muscle Histamine Activity
+N0000008923	Decreased Somatostatin (SRIF) Secretion
+N0000008933	Decreased Spinal Cord Endorphin Activity
+N0000008943	Decreased Spinal Cord Nitric Oxide Activity
+N0000008953	Decreased Striated Muscle Contraction
+N0000008963	Decreased Striated Muscle Glycine Activity
+N0000008973	Decreased Substance P Activity
+N0000008983	Decreased Sympathetic Epinephrine Activity
+N0000008993	Decreased Sympathetic Organized Electrical Activity
+N0000009013	Decreased Uric Acid Synthesis
+N0000175853	Depigmenting Agent
+N0000020073	Dermal Regeneration Activity
+N0000193823	Dermatological Agents
+N0000175933	Dihydrofolate Reductase Inhibitor
+N0000009023	Diminish Penile Erection
+N0000175513	Dipeptidase Inhibitors
+N0000175913	Dipeptidyl Peptidase 4 Inhibitor
+N0000000203	Dopamine Receptor Interactions
+N0000175943	Dopamine Reuptake Inhibitor Anorectic
+N0000175533	Dyes
+N0000175803	Electrolyte
+N0000009033	Emesis
+N0000175363	Endothelin Receptor Agonists
+N0000000133	Enzyme Inhibitors
+N0000000163	Enzyme Interactions
+N0000175673	Epithelial Proliferation Alteration
+N0000188983	Equine Botulinum Antitoxin, Serotype D
+N0000175683	Ester Local Anesthetic
+N0000009043	Exocytosis Alteration
+N0000193223	Fluoroquinolone Antibacterial
+N0000009053	Gamma Amino Butyric Acid (GABA) Activity Alteration
+N0000190853	Gastrointestinal Motility Inhibitor
+N0000193793	Gene Expression Interactions
+N0000175923	Glucocorticoid Synthesis Inhibitors
+N0000175783	Glucosylceramide Synthase Inhibitor
+N0000009063	Glycine Activity Alteration
+N0000000073	Glycine Agonists
+N0000020043	Glycosaminoglycan Metabolism Decrease
+N0000178323	Hematopoietic Stem Cell Function Alteration
+N0000175983	Heparin Reversal Agent
+N0000191493	Hepatitis C Virus Nucleotide Analog NS5B Polymerase Inhibitor
+N0000181003	Histamine H3 Receptor Antagonists
+N0000193833	Hormonal Agents, Suppressant (Pituitary)
+N0000175463	Human Immunodeficiency Virus 1 Non-Nucleoside Analog Reverse Transcriptase Inhibitor
+N0000191873	Humanized Monoclonal Antibody Fragment
+N0000175823	Hydrolytic Lysosomal Glycosaminoglycan-specific Enzyme
+N0000192343	Hydrolytic Lysosomal Triacylglycerol-specific Enzyme
+N0000019993	Hypothalamic Hormone Receptor Agonists
+N0000184163	Immunoglobulin G
+N0000009073	Immunologic Activity Alteration
+N0000183893	Inactivated Influenza B Virus Vaccine
+N0000009083	Increased Adrenal Epinephrine Secretion
+N0000009093	Increased Autonomic Nervous System CCK Activity
+N0000009103	Increased Autonomic Nervous System Glycine Activity
+N0000009113	Increased B Lymphocyte Destruction
+N0000009123	Increased Brain Stem Aspartate Activity
+N0000009133	Increased Brain Stem Gastrin Activity
+N0000009143	Increased Brain Stem Substance P Activity
+N0000009153	Increased Cardiac Muscle Disorganized Electrical Activity
+N0000009163	Increased Cardiac Muscle Histamine Activity
+N0000009173	Increased Cell Membrane Synthesis & Repair
+N0000009183	Increased Central Nervous System Dopamine Activity
+N0000009193	Increased Central Nervous System Nerve Growth Factor Activity
+N0000009203	Increased Cerebellum Brain Derived Neurotropic Activity
+N0000009213	Increased Cerebellum Glutamate Activity
+N0000009223	Increased Cerebellum VIP Activity
+N0000009233	Increased Cerebral Cortex Epinephrine Activity
+N0000009243	Increased Cerebral Cortex Organized Electrical Activity
+N0000009253	Increased Coagulation Factor Concentration
+N0000184153	Increased Coagulation Factor IX Activity
+N0000009263	Increased Collecting Duct Water Permeability
+N0000009273	Increased Distal Tubule Ca++ Excretion
+N0000009283	Increased Dynorphin Activity
+N0000009293	Increased Enkephalin Activity
+N0000009303	Increased Enteric Nervous System Epinephrine Activity
+N0000009313	Increased Enteric Nervous System Organized Electrical Activity
+N0000009323	Increased Exocytosis
+N0000175633	Increased Fibrinolysis
+N0000009333	Increased Gallbladder Tone
+N0000009343	Increased Glycine Activity
+N0000010233	Increased Growth Factor Activity
+N0000009353	Increased Histamine Production
+N0000009363	Increased Iodine Uptake
+N0000009373	Increased Leukotriene Activity
+N0000009383	Increased Loop of Henle H+ Excretion
+N0000009393	Increased Medullary Respiratory Drive
+N0000009403	Increased Midbrain CCK Activity
+N0000009413	Increased Midbrain Glycine Activity
+N0000009423	Increased Mineralocorticoid Secretion
+N0000183883	Increased Monocyte Activation
+N0000009433	Increased Muscular System Dynorphin Activity
+N0000009443	Increased Muscular System Neurotensin Activity
+N0000009453	Increased Nerve Growth Factor Activity
+N0000009463	Increased Oxygen Carrying Capacity
+N0000009473	Increased Parasympathetic Brain Derived Neurotropic Activity
+N0000009483	Increased Parasympathetic Glutamate Activity
+N0000009493	Increased Parasympathetic VIP Activity
+N0000009503	Increased Peripheral Nervous System Epinephrine Activity
+N0000009513	Increased Peripheral Nervous System Organized Electrical Activity
+N0000009523	Increased Platelet Activating Factor Production
+N0000009533	Increased Protein Synthesis
+N0000009543	Increased Pyloric Sphincter Tone
+N0000009553	Increased Renal Na+ Excretion
+N0000009563	Increased Sensory-Somatic Nervous System Acetylcholine Activity
+N0000009573	Increased Sensory-Somatic Nervous System GABA Activity
+N0000009583	Increased Sensory-Somatic Nervous System Substance P Activity
+N0000009593	Increased Smooth Muscle Brain Derived Neurotropic Activity
+N0000009603	Increased Smooth Muscle Glutamate Activity
+N0000009613	Increased Smooth Muscle VIP Activity
+N0000009623	Increased Spinal Cord Dopamine Activity
+N0000009633	Increased Spinal Cord Nerve Growth Factor Activity
+N0000009643	Increased Striated Muscle Brain Derived Neurotropic Activity
+N0000009653	Increased Striated Muscle Gastrin Activity
+N0000009663	Increased Striated Muscle Substance P Activity
+N0000009673	Increased Sympathetic Endorphin Activity
+N0000009683	Increased Sympathetic Nitric Oxide Activity
+N0000009693	Increased Thyroid Stimulating Hormone Secretion
+N0000009703	Increased Transcription to RNA
+N0000009933	Increased Vitamin Uptake and Modification
+N0000175543	Influenza A M2 Protein Inhibitor
+N0000009713	Inhibit Breast Milk Secretion
+N0000009723	Inhibition Fat Digestion
+N0000175453	Insulin Analog
+N0000175773	Integrin Receptor Interactions
+N0000193803	Interleukin-5 Receptor alpha-directed Cytolytic Antibody
+N0000191003	Interleukin-6-directed Antibody Interactions
+N0000009733	Iodine Organification Alteration
+N0000000193	Ion Channel Interactions
+N0000175523	Iron Supplement
+N0000184173	Kallikrein-Trypsin Inactivator
+N0000009973	Keratin Alteration
+N0000175963	Lead Chelator
+N0000010283	Lengthen Conduction System Depolarization Time
+N0000000083	Leukotriene Receptor Antagonists
+N0000175443	Lincosamide Antibacterial
+N0000183903	Live Attenuated Bacillus Anthracis Vaccine
+N0000183913	Live Human Adenovirus Type 4 Vaccine
+N0000181813	Lysosphingolipid Receptor Interactions
+N0000009743	Medullary Respiratory Center Activity Alteration
+N0000175743	Melatonin Receptor Agonist
+N0000000123	Melatonin Receptor Interactions
+N0000175473	Metal Chelator
+N0000175493	Monobactam Antibacterial
+N0000193863	Monoclonal Antibody
+N0000175383	Mucosal Arteriolar Vasodilation
+N0000191423	Multidrug and Toxin Extrusion Transporter 1 Inhibitors
+N0000009753	Muscular Arterial Vasoconstriction
+N0000175593	Natriuretic Peptide
+N0000175733	Neuromuscular Depolarizing Blockade
+N0000000173	Nitric Oxide Synthase Inhibitors
+N0000009763	Nodal Depolarization
+N0000185363	Non-Standardized Animal Hair Allergenic Extract
+N0000185373	Non-Standardized Feather Allergenic Extract
+N0000192563	Norepinephrine Releasing Agent
+N0000000233	Nucleic Acid Synthesis Inhibitors
+N0000175583	Omega-3 Fatty Acid
+N0000009773	Organic Ion Synthesis Alteration
+N0000185503	P-Glycoprotein Inhibitors
+N0000182143	P2Y12 Receptor Antagonists
+N0000009783	PIF Activity Alteration
+N0000009793	Pancreatic Secretion Alteration
+N0000193453	Parathyroid Hormone-Related Peptide Analog
+N0000177913	Parenteral Iron Replacement
+N0000190483	Phenylalanine Hydroxylase Activator
+N0000009803	Pineal Gland Activity Alteration
+N0000000093	Platelet-derived Growth Factor alpha Receptor Interactions
+N0000175413	Platinum-based Drug
+N0000191623	Poly(ADP-Ribose) Polymerase Inhibitor
+N0000193853	Polymerase Acidic Endonuclease Inhibitors
+N0000191263	Progesterone Agonist/Antagonist
+N0000175603	Prostacycline
+N0000009813	Prostatic Size Alteration
+N0000190993	Protease-activated Receptor Interactions
+N0000188373	Proton Pump Interactions
+N0000175873	Radioactive Diagnostic Antibody
+N0000187053	Radioactive alpha-Particle Emitting Therapeutic Agent
+N0000020063	Receptor Activity Modifying Protein Antagonists
+N0000000213	Receptor Protein Kinase Interactions
+N0000009823	Renal Afferent Arterial Vasoconstriction
+N0000009833	Reproductive System Activity Alteration
+N0000175403	Respiratory Arteriolar Vasoconstriction
+N0000175623	Respiratory Syncytial Virus Anti-F Protein Monoclonal Antibody
+N0000000103	Reverse Transcriptase Inhibitors
+N0000009843	Salivation Stimulation
+N0000175813	Secretin-class Hormone
+N0000175763	Serotonin 1b Receptor Agonists
+N0000193843	Skeletal Muscle Relaxants
+N0000009853	Sperm Motility Alteration
+N0000175393	Splanchnic Arteriolar Vasodilation
+N0000185003	Standardized Animal Hair Allergenic Extract
+N0000010223	Sterol Synthesis Alteration
+N0000009863	Stimulate Ovulation
+N0000009873	Stimulation Pancreatic Fluid/Electrolyte Secretion
+N0000009983	Sulfate Donors
+N0000175503	Sulfonamide Antibacterial
+N0000175423	Sympathomimetic Amine Anorectic
+N0000009953	Synaptic Fusion Complex Interactions
+N0000009883	Systemic Venous Vasodilation
+N0000182153	T Lymphocyte Activity Modulation
+N0000178293	Therapeutic Categories
+N0000009963	Thrombin Inhibitors
+N0000175973	Thrombopoietin Receptor Agonist
+N0000010263	Tissue Plasminogen Activator Inhibitors
+N0000009893	Transcription to RNA Alteration
+N0000193303	Tryptophan Hydroxylase Inhibitor
+N0000191273	UGT2B7 Inhibitors
+N0000020033	VEGFR3 Inhibitors
+N0000009903	Vaginal Muscle Tone Alteration
+N0000193543	Vascular Endothelial Growth Factor Inhibitor
+N0000020003	Vascular Growth Alteration
+N0000009913	Ventricular Depolarization
+N0000178333	Vesicular Monoamine Transporter Antagonists
+N0000175553	alpha-Adrenergic Blocker
+N0000175953	alpha-Adrenergic and beta-Adrenergic Blocker
+N0000183364	Actively Acquired Immunity
+N0000010334	Adenosine Diphosphate Receptor Inhibitors
+N0000009924	Adrenergic beta2-Antagonists
+N0000175874	Allylamine Antifungal
+N0000008294	Alveolar Surface Tension Reduction
+N0000010274	Amylase Inhibitors
+N0000020064	Amylin Agonists
+N0000175824	Androgen
+N0000175414	Anthracycline Topoisomerase Inhibitor
+N0000175794	Anti-IgE
+N0000175574	Anticholinergic
+N0000178314	Antidepressive Agent
+N0000178374	Antidiarrheal
+N0000178294	Antidotes, Deterrents, and Toxicologic Agents
+N0000175634	Antifibrinolytic Agent
+N0000193814	Antimigraine Agents
+N0000175484	Antiparasitic
+N0000188374	Antiporter Interactions
+N0000178304	Antiviral Agent
+N0000175754	Aromatic Amino Acid Decarboxylation Inhibitor
+N0000175564	Arteriolar Vasodilator
+N0000175694	Benzodiazepine
+N0000008304	Bile Secretion Alteration
+N0000020054	Bile Secretion Volume Alteration
+N0000008314	Bone Resorption Stimulation
+N0000182964	Bradykinin B2 Receptor Antagonists
+N0000193864	CD123 Interaction
+N0000193544	CD19 Receptor Interactions
+N0000008324	CRH Activity Alteration
+N0000182634	CTLA-4-directed Antibody Interactions
+N0000184144	Carbamoyl Phosphate Synthetase 1 Activator
+N0000008334	Cell Membrane Alteration
+N0000009954	Cell Membrane Fusion Complex Interactions
+N0000008344	Cellular Growth Phase Arrest
+N0000175724	Central Nervous System Activity Alteration
+N0000175554	Central alpha-2 Adrenergic Agonist
+N0000008354	Cervical Function Alteration
+N0000175444	Chemokine Co-receptor 5 Interactions
+N0000000224	Chloride Channel Antagonists
+N0000000104	Cholinergic Muscarinic Agonists
+N0000175884	Cholinergic Receptor Agonist
+N0000008364	Coagulation Factor Concentration Alteration
+N0000175974	Complement Inhibitors
+N0000175384	Conjunctival Arteriolar Vasodilation
+N0000175864	Contrast Agent for Ultrasound Imaging
+N0000008374	Coronary Arterial Vasoconstriction
+N0000191624	Cytochrome P450 1A Inducers
+N0000187064	Cytochrome P450 2B6 Inducers
+N0000185504	Cytochrome P450 2C9 Inhibitors
+N0000190114	Cytochrome P450 3A Inhibitors
+N0000180854	Cytoprotective Agent
+N0000175844	Decarboxylase Inhibitors
+N0000008384	Decreased Adhesion Factor Activity
+N0000175644	Decreased Autonomic Ganglionic Activity
+N0000008394	Decreased Autonomic Nervous System Acetylcholine Activity
+N0000008404	Decreased Autonomic Nervous System GABA Activity
+N0000008414	Decreased Autonomic Nervous System Serotonin Activity
+N0000008424	Decreased Bradykinin Production
+N0000008434	Decreased Brain Stem Enkephalin Activity
+N0000008444	Decreased Brain Stem Norepinephrine Activity
+N0000008454	Decreased Cardiac Muscle Aspartate Activity
+N0000008464	Decreased Cardiac Muscle Gastrin Activity
+N0000008474	Decreased Cardiac Muscle Substance P Activity
+N0000008484	Decreased Central Nervous System Brain Derived Neurotropic Activity
+N0000008494	Decreased Central Nervous System Glutamate Activity
+N0000008504	Decreased Central Nervous System VIP Activity
+N0000008514	Decreased Cerebellum Epinephrine Activity
+N0000008524	Decreased Cerebellum Organized Electrical Activity
+N0000008534	Decreased Cerebral Cortex Dynorphin Activity
+N0000008544	Decreased Cerebral Cortex Neurotensin Activity
+N0000008554	Decreased Cholesterol Elimination
+N0000008564	Decreased Collecting Duct Na+ Excretion
+N0000008574	Decreased Cytoskeleton Integrity
+N0000008584	Decreased Distal Tubule Mg++ Excretion
+N0000008594	Decreased Embryonic & Fetal Viability
+N0000008604	Decreased Enteric Nervous System Disorganized Electrical Activity
+N0000008614	Decreased Enteric Nervous System Histamine Activity
+N0000008624	Decreased Erythroid Cell Destruction
+N0000008634	Decreased GHRH Secretion
+N0000008644	Decreased Glucagon Secretion
+N0000008654	Decreased Granulocytic Cell Production
+N0000008664	Decreased Immunologically Active Molecule Degradation
+N0000009944	Decreased Intraocular Aqueous Secretion
+N0000008674	Decreased Kallidin Production
+N0000008684	Decreased Lipid Derived Immunologically Active Molecule Activity
+N0000008694	Decreased Loop of Henle Mg++ Excretion
+N0000008704	Decreased Meiosis
+N0000008714	Decreased Midbrain Dynorphin Activity
+N0000008724	Decreased Midbrain Neurotensin Activity
+N0000008734	Decreased Monocytic Cell Production
+N0000008744	Decreased Muscular System Epinephrine Activity
+N0000008754	Decreased Muscular System Organized Electrical Activity
+N0000008764	Decreased Norepinephrine Activity
+N0000008774	Decreased PIF Secretion
+N0000008784	Decreased Parasympathetic Dopamine Activity
+N0000008794	Decreased Parasympathetic Nerve Growth Factor Activity
+N0000008804	Decreased Peripheral Nervous System Brain Derived Neurotropic Activity
+N0000008814	Decreased Peripheral Nervous System Glutamate Activity
+N0000008824	Decreased Peripheral Nervous System VIP Activity
+N0000008834	Decreased Prostaglandin Activity
+N0000008844	Decreased Proximal Tubule H+ Excretion
+N0000008854	Decreased Renal Ca++ Excretion
+N0000008864	Decreased Renal Organic Ion Excretion
+N0000008874	Decreased Sensory-Somatic Nervous System Disorganized Electrical Activity
+N0000008884	Decreased Sensory-Somatic Nervous System Histamine Activity
+N0000008894	Decreased Serotonin Degradation
+N0000008904	Decreased Smooth Muscle Dopamine Activity
+N0000008914	Decreased Smooth Muscle Nerve Growth Factor Activity
+N0000008924	Decreased Sperm Motility
+N0000008934	Decreased Spinal Cord Enkephalin Activity
+N0000008944	Decreased Spinal Cord Norepinephrine Activity
+N0000010224	Decreased Sterol Synthesis
+N0000008954	Decreased Striated Muscle Disorganized Electrical Activity
+N0000008964	Decreased Striated Muscle Histamine Activity
+N0000008974	Decreased Sympathetic Acetylcholine Activity
+N0000008984	Decreased Sympathetic GABA Activity
+N0000008994	Decreased Sympathetic Serotonin Activity
+N0000009004	Decreased Thromboxane Activity
+N0000009014	Decreased Uterine Smooth Muscle Contraction or Tone
+N0000009934	Decreased Vitamin Uptake and Modification
+N0000175934	Dihydrofolate Reductase Inhibitor Antimalarial
+N0000175954	Dihydrofolate Reductase Inhibitor Antimicrobial
+N0000009024	Disorganized Electrical Activity Alteration
+N0000000114	Dopamine Uptake Inhibitors
+N0000009034	Emesis Suppression
+N0000175674	Endothelial Proliferation Alteration
+N0000175364	Endothelin Receptor Antagonists
+N0000193824	Enzyme Replacements/Modifiers
+N0000175664	Epidermal Growth Factor Receptor Antagonist
+N0000188984	Equine Botulinum Antitoxin, Serotype E
+N0000009044	Female Reproductive System Activity Alteration
+N0000175584	Folate Analog Metabolic Inhibitor
+N0000175684	Full Opioid Agonists
+N0000175614	Fusion Protein Interactions
+N0000000074	GABA A Antagonists
+N0000000204	GABA B Receptor Interactions
+N0000009054	Gastric Acid Alteration
+N0000193794	Gene Transcription Modulation
+N0000191724	Genetically-modified Oncolytic Viral Therapy
+N0000000244	Glycine Receptor Interactions
+N0000009064	Glycogen Metabolism Alteration
+N0000175654	Gonadotropin Releasing Hormone Receptor Agonists
+N0000175084	Gonadotropin Releasing Hormone Receptor Antagonists
+N0000182144	Growth Hormone Releasing Factor Analog
+N0000190484	Guanylate Cyclase Stimulators
+N0000175784	Histamine-2 Receptor Antagonist
+N0000193834	Hormonal Agents, Suppressant (Sex Hormones/Modifiers)
+N0000175464	Human Immunodeficiency Virus 1 Non-Nucleoside and Nucleoside Analog Reverse Transcriptase Inhibitor
+N0000184164	Human Immunoglobulin
+N0000184174	Human Serum Albumin
+N0000193414	Hydrolytic Lysosomal N-terminal Tripeptidyl Peptidase
+N0000191544	Hyperpolarization-activated Cyclic Nucleotide-gated Channel Blocker
+N0000019994	Hypothalamic Hormone Receptor Antagonists
+N0000000254	Immunologic and Biological Factor Interactions
+N0000009074	Immunologically Active Molecule Activity Alteration
+N0000183894	Inactivated Japanese Encephalitis Virus Vaccine
+N0000009084	Increased Adrenal Norepinephrine Secretion
+N0000009094	Increased Autonomic Nervous System Disorganized Electrical Activity
+N0000009104	Increased Autonomic Nervous System Histamine Activity
+N0000009114	Increased B Lymphocyte Production
+N0000175894	Increased Blood Viscosity
+N0000009124	Increased Brain Stem Brain Derived Neurotropic Activity
+N0000009134	Increased Brain Stem Glutamate Activity
+N0000009144	Increased Brain Stem VIP Activity
+N0000010254	Increased Capillary Permeability
+N0000009154	Increased Cardiac Muscle Dopamine Activity
+N0000009164	Increased Cardiac Muscle Nerve Growth Factor Activity
+N0000009174	Increased Cell Wall Integrity
+N0000009184	Increased Central Nervous System Dynorphin Activity
+N0000009194	Increased Central Nervous System Neurotensin Activity
+N0000009204	Increased Cerebellum CCK Activity
+N0000009214	Increased Cerebellum Glycine Activity
+N0000009224	Increased Cerebral Cortex Acetylcholine Activity
+N0000009234	Increased Cerebral Cortex GABA Activity
+N0000009244	Increased Cerebral Cortex Serotonin Activity
+N0000175914	Increased Coagulation Factor VIII Activity
+N0000184154	Increased Coagulation Factor X Activity
+N0000009254	Increased Collecting Duct Ca++ Excretion
+N0000009264	Increased Complement Activity
+N0000009274	Increased Distal Tubule Cl- Excretion
+N0000009284	Increased Eicosanoid Activity
+N0000009294	Increased Enteric Nervous System Acetylcholine Activity
+N0000009304	Increased Enteric Nervous System GABA Activity
+N0000009314	Increased Enteric Nervous System Serotonin Activity
+N0000009324	Increased Follicle Stimulating Hormone Secretion
+N0000009334	Increased Gastric Motility
+N0000009344	Increased Glycogenesis
+N0000178324	Increased Hematopoietic Stem Cell Mobilization
+N0000009354	Increased Immunologically Active Biogenic Amine Activity
+N0000009364	Increased Kallidin Activity
+N0000009374	Increased Leukotriene Degradation
+N0000009384	Increased Loop of Henle HCO3- Excretion
+N0000183884	Increased Macrophage Proliferation
+N0000009394	Increased Megakaryocte Cell Destruction
+N0000009404	Increased Midbrain Disorganized Electrical Activity
+N0000009414	Increased Midbrain Histamine Activity
+N0000009424	Increased Mitosis
+N0000009434	Increased Muscular System Endorphin Activity
+N0000009444	Increased Muscular System Nitric Oxide Activity
+N0000009454	Increased Neurotensin Activity
+N0000009464	Increased Oxytocin Secretion
+N0000009474	Increased Parasympathetic CCK Activity
+N0000009484	Increased Parasympathetic Glycine Activity
+N0000009494	Increased Peripheral Nervous System Acetylcholine Activity
+N0000009504	Increased Peripheral Nervous System GABA Activity
+N0000009514	Increased Peripheral Nervous System Serotonin Activity
+N0000009524	Increased Platelet Aggregation
+N0000009534	Increased Proximal Tubule Ca++ Excretion
+N0000009544	Increased RNA Integrity
+N0000009554	Increased Renal Organic Anion Excretion
+N0000009564	Increased Sensory-Somatic Nervous System Aspartate Activity
+N0000009574	Increased Sensory-Somatic Nervous System Gastrin Activity
+N0000009584	Increased Sensory-Somatic Nervous System VIP Activity
+N0000009974	Increased Skin Keratinization
+N0000009594	Increased Smooth Muscle CCK Activity
+N0000009604	Increased Smooth Muscle Glycine Activity
+N0000009614	Increased Somatostatin (SRIF) Activity
+N0000009624	Increased Spinal Cord Dynorphin Activity
+N0000009634	Increased Spinal Cord Neurotensin Activity
+N0000009644	Increased Striated Muscle CCK Activity
+N0000009654	Increased Striated Muscle Glutamate Activity
+N0000009664	Increased Striated Muscle VIP Activity
+N0000009674	Increased Sympathetic Enkephalin Activity
+N0000009684	Increased Sympathetic Norepinephrine Activity
+N0000009694	Increased Testosterone Secretion
+N0000009704	Increased UES Tone
+N0000009714	Inhibit Embryonic & Fetal Development
+N0000009724	Inhibition Gastric Acid Secretion
+N0000175944	Insulin
+N0000175774	Integrin Receptor Antagonists
+N0000191494	Interleukin-17A Antagonists
+N0000191004	Interleukin-6 Antagonists
+N0000009734	Iodine Uptake Alteration
+N0000020014	Ionotropic Glutamate Receptor Antagonists
+N0000000144	Iron Chelating Activity
+N0000175534	Irrigation
+N0000193614	Isocitrate Dehydrogenase 2 Inhibitors
+N0000190854	Leptin Analog
+N0000000124	Leukotriene Receptor Interactions
+N0000000134	Lipoxygenase Inhibitors
+N0000183904	Live Attenuated Bacillus Calmette-Guerin Vaccine
+N0000183914	Live Human Adenovirus Type 7 Vaccine
+N0000193804	Lysosomal beta Glucuronidase
+N0000175834	Magnesium Ion Exchange Activity
+N0000009744	Meiosis Alteration
+N0000175854	Melanin Synthesis Inhibitor
+N0000175804	Methylating Activity
+N0000000094	Mineralocorticoid Receptor Agonists
+N0000175924	Mineralocorticoid Synthesis Inhibitors
+N0000175744	Monoamine Oxidase Inhibitor
+N0000000184	Monoamine Oxidase Inhibitors
+N0000009754	Muscular Arterial Vasodilation
+N0000175404	Muscular Arteriolar Vasoconstriction
+N0000175524	Neuraminidase Inhibitor
+N0000175594	Nicotinic Acid
+N0000175494	Nitrofuran Antibacterial
+N0000009764	Nodal Repolarization
+N0000185364	Non-Standardized Animal Skin Allergenic Extract
+N0000185374	Non-Standardized House Dust Allergenic Extract
+N0000175704	Noncompetitive Cholinergic Nicotinic Antagonists
+N0000000234	Norepinephrine Transporter Interactions
+N0000175424	Norepinephrine, Serotonin, and Dopamine Reuptake Inhibitor Anorectic
+N0000175074	Nucleoside Synthesis Inhibitors
+N0000000174	Opioid Agonists
+N0000000154	Opioid Antagonists
+N0000009774	Organized Electrical Activity Alteration
+N0000191264	P-Glycoprotein Inducers
+N0000180184	Paramagnetic Contrast Agent
+N0000009794	Parathyroid Gland Activity Alteration
+N0000175374	Peroxisome Proliferator-activated Receptor Activity
+N0000020074	Phosphate Chelating Activity
+N0000175984	Photoactivated Radical Generator
+N0000009804	Pinocytosis Alteration
+N0000010264	Plasmin Inhibitors
+N0000175434	Pleuromutilin Antibacterial
+N0000009784	Prolactin Inhibiting Factor Alteration
+N0000175454	Prostaglandin Analog
+N0000190994	Protease-activated Receptor-1 Interactions
+N0000175604	Proteasome Inhibitor
+N0000009814	Protein Degradation Alteration
+N0000187054	RANK Ligand Blocking Activity
+N0000177914	Radioactive Diagnostic Agent
+N0000193854	Recombinant Human Nerve Growth Factor
+N0000009824	Renal Afferent Arterial Vasodilation
+N0000175514	Renal Dehydropeptidase Inhibitor
+N0000009834	Respiratory Arterial Vasoconstriction
+N0000009964	Respiratory Mucosal Edema Alteration
+N0000020024	Sclerosing Activity
+N0000175814	Sclerosing Agent
+N0000175764	Serotonin 1d Receptor Agonists
+N0000009844	Serotonin Activity Alteration
+N0000000214	Sex Hormone Receptor Agonists
+N0000000084	Sex Hormone Receptor Antagonists
+N0000010284	Shorten Conduction System Depolarization Time
+N0000181004	Sodium Channel Antagonists
+N0000175904	Somatostatin Analog
+N0000000194	Somatostatin Receptor Agonists
+N0000009854	Spermatogenesis Alteration
+N0000181814	Sphingosine 1-Phosphate Receptor Interactions
+N0000185004	Standardized Animal Skin Allergenic Extract
+N0000020034	Stem Cell Factor (KIT) Receptor Inhibitors
+N0000009864	Stimulate Penile Development
+N0000009874	Stimulation Small Intestine Fluid/Electrolyte Absorption
+N0000175734	Striated Muscle Tone Alteration
+N0000175504	Sulfonamide Antimicrobial
+N0000175394	Systemic Arteriolar Vasodilation
+N0000182154	T Lymphocyte Costimulation Activity Modulation
+N0000009884	TRH Activity Alteration
+N0000184014	Thalidomide Analog
+N0000193844	Therapeutic Nutrients/Minerals/Electrolytes
+N0000009894	Translation Alteration
+N0000191274	UGT2B15 Inhibitors
+N0000020084	Ubiquitin Ligase Inhibitors
+N0000175474	Unfractionated Heparin
+N0000009904	Vaginal Secretion Alteration
+N0000020004	Vascular Growth Increase
+N0000020044	Vasopressin Receptor Antagonists
+N0000009914	Ventricular Repolarization
+N0000175714	Vitamin B Complex Member
+N0000000164	Vitamin K Epoxide Reductase Inhibitors
+N0000175964	Vitamin K Inhibitors
+N0000175624	mTOR Inhibitors
+N0000020025	14-alpha Demethylase Inhibitors
+N0000175955	5-Lipoxygenase Inhibitors
+N0000000215	ATP-Binding Cassette (ABC) Transporter Interactions
+N0000177915	Acetaminophen
+N0000009955	Acetylcholine Transporter Interactions
+N0000178375	Adenosine Receptor Agonist
+N0000000245	Adrenergic beta-Agonists
+N0000180855	Aminoketone
+N0000175425	Amphetamine Anorectic
+N0000175925	Androgen Synthesis Inhibitors
+N0000008295	Antacid
+N0000178295	Anti-infective Agent
+N0000175985	Antibody-Antibody Interactions
+N0000178315	Antimanic Agent
+N0000193815	Antimyasthenic Agents
+N0000175485	Antiprotozoal
+N0000178305	Antiseptic Agent
+N0000175395	Arteriolar Vasoconstriction
+N0000192515	BCL-2 Inhibitor
+N0000175875	Benzylamine Antifungal
+N0000175565	Biguanide
+N0000193845	Bile Salt Export Pump Inhibitors
+N0000020055	Bile Secretion Composition Alteration
+N0000175365	Bile-acid Binding Activity
+N0000175355	Binding Activity
+N0000008305	Bladder Contractility Alteration
+N0000175895	Blood Viscosity Reducer
+N0000182965	Bradykinin B2 Receptor Antagonist
+N0000008315	Brain Derived Neurotropic Factor Activity Alteration
+N0000193865	CD123 Interactions
+N0000192335	CD38-directed Antibody Interactions
+N0000193805	CD4-directed Antibody Interactions
+N0000182635	CTLA-4-directed Blocking Antibody
+N0000175835	Calculi Dissolution Agent
+N0000000235	Carbonic Anhydrase Inhibitors
+N0000184015	Cell Death Inducer
+N0000008335	Cell Organelle Alteration
+N0000008345	Cellular Motion Alteration
+N0000010255	Cellular Structure Molecule Interactions
+N0000008355	Cervical Smooth Muscle Tone Alteration
+N0000175445	Chemokine Co-receptor 5 Antagonists
+N0000184145	Chloride Channel Activation Potentiators
+N0000000125	Cholinergic Muscarinic Antagonists
+N0000008365	Collagen Formation Alteration
+N0000175575	Complement Inhibitor
+N0000020075	Copper Chelating Activity
+N0000008375	Coronary Arterial Vasodilation
+N0000008325	Corticotropin Releasing Hormone Alteration
+N0000182135	Cytochrome P450 2D6 Inhibitor
+N0000190115	Cytochrome P450 3A5 Inhibitors
+N0000185505	Cytochrome P450 Inducers
+N0000000175	Cytokine Receptor Superfamily Interactions
+N0000019995	DNA Methyltransferase Inhibitors
+N0000175755	DOPA Decarboxylase Inhibitors
+N0000175845	Decarboxylase Inhibitor
+N0000008385	Decreased Adhesion Factor Degradation
+N0000010235	Decreased Amino Acid Synthesis
+N0000008395	Decreased Autonomic Nervous System Aspartate Activity
+N0000008405	Decreased Autonomic Nervous System Gastrin Activity
+N0000008415	Decreased Autonomic Nervous System Substance P Activity
+N0000008425	Decreased Brain Derived Neurotropic Activity
+N0000008435	Decreased Brain Stem Epinephrine Activity
+N0000008445	Decreased Brain Stem Organized Electrical Activity
+N0000008455	Decreased Cardiac Muscle Brain Derived Neurotropic Activity
+N0000008465	Decreased Cardiac Muscle Glutamate Activity
+N0000008475	Decreased Cardiac Muscle VIP Activity
+N0000008485	Decreased Central Nervous System CCK Activity
+N0000008495	Decreased Central Nervous System Glycine Activity
+N0000008505	Decreased Cerebellum Acetylcholine Activity
+N0000008515	Decreased Cerebellum GABA Activity
+N0000008525	Decreased Cerebellum Serotonin Activity
+N0000008535	Decreased Cerebral Cortex Endorphin Activity
+N0000008545	Decreased Cerebral Cortex Nitric Oxide Activity
+N0000008555	Decreased Cholesterol Synthesis
+N0000008565	Decreased Collecting Duct PO4-- Excretion
+N0000008575	Decreased Cytoskeleton Synthesis & Repair
+N0000008585	Decreased Distal Tubule Na+ Excretion
+N0000008595	Decreased Embryonic Implantation
+N0000008605	Decreased Enteric Nervous System Dopamine Activity
+N0000008615	Decreased Enteric Nervous System Nerve Growth Factor Activity
+N0000008625	Decreased Erythroid Cell Production
+N0000009935	Decreased Folic Acid Modification
+N0000008635	Decreased GI Motility
+N0000008645	Decreased Glucocorticoid Secretion
+N0000008655	Decreased Hematological Cell Destruction
+N0000178325	Decreased Hematopoietic Stem Cell Mobilization
+N0000008665	Decreased Immunologically Active Molecule Production
+N0000008675	Decreased Kinin Activity
+N0000008685	Decreased Lipid Derived Immunologically Active Molecule Degradation
+N0000008695	Decreased Loop of Henle Na+ Excretion
+N0000008705	Decreased Melatonin Activity
+N0000008715	Decreased Midbrain Endorphin Activity
+N0000008725	Decreased Midbrain Nitric Oxide Activity
+N0000008735	Decreased Muscular System Acetylcholine Activity
+N0000008745	Decreased Muscular System GABA Activity
+N0000008755	Decreased Muscular System Serotonin Activity
+N0000008765	Decreased Oncotic Pressure
+N0000008775	Decreased PRF Activity
+N0000008785	Decreased Parasympathetic Dynorphin Activity
+N0000008795	Decreased Parasympathetic Neurotensin Activity
+N0000008805	Decreased Peripheral Nervous System CCK Activity
+N0000008815	Decreased Peripheral Nervous System Glycine Activity
+N0000008825	Decreased Peripheral Respiratory Drive
+N0000008835	Decreased Prostaglandin Degradation
+N0000008845	Decreased Proximal Tubule HCO3- Excretion
+N0000008855	Decreased Renal Cl- Excretion
+N0000008865	Decreased Renal PO4-- Excretion
+N0000009965	Decreased Respiratory Mucosal Edema
+N0000008875	Decreased Sensory-Somatic Nervous System Dopamine Activity
+N0000008885	Decreased Sensory-Somatic Nervous System Nerve Growth Factor Activity
+N0000008895	Decreased Serotonin Production
+N0000009735	Decreased Skin Keratinization
+N0000008905	Decreased Smooth Muscle Dynorphin Activity
+N0000008915	Decreased Smooth Muscle Neurotensin Activity
+N0000008925	Decreased Sphincter of Odi Tone
+N0000008935	Decreased Spinal Cord Epinephrine Activity
+N0000008945	Decreased Spinal Cord Organized Electrical Activity
+N0000008955	Decreased Striated Muscle Dopamine Activity
+N0000008965	Decreased Striated Muscle Nerve Growth Factor Activity
+N0000175735	Decreased Striated Muscle Tone
+N0000008975	Decreased Sympathetic Aspartate Activity
+N0000008985	Decreased Sympathetic Gastrin Activity
+N0000008995	Decreased Sympathetic Substance P Activity
+N0000182155	Decreased T Lymphocyte Activation
+N0000009005	Decreased Thromboxane Degradation
+N0000009015	Decreased VIP Activity
+N0000175535	Demulcent
+N0000186775	Diarylquinoline Antimycobacterial
+N0000009025	Dopamine Activity Alteration
+N0000020085	E3 Ubiquitin Ligase Inhibitors
+N0000009035	Emollient Activity
+N0000000195	Enkephalinase Inhibitors
+N0000192345	Epoxide Hydrolase Inhibitors
+N0000188985	Equine Botulinum Antitoxin, Serotype F
+N0000175665	Erythropoiesis-stimulating Agent
+N0000000145	Estrogen Receptor Antagonists
+N0000175825	Estrogen
+N0000175635	Factor Xa Inhibitors
+N0000175615	Fusion Protein Inhibitors
+N0000009045	GHRH Activity Alteration
+N0000009055	Gastric Mucous Secretion Alteration
+N0000193795	Gene Transduction or Replacement
+N0000175975	General Anesthesia
+N0000193825	Genitourinary Agents
+N0000175385	Genitourinary Arteriolar Vasodilation
+N0000010275	Glucagon Receptor Interactions
+N0000175655	Gonadotropin Releasing Hormone Receptor Agonist
+N0000175585	Gonadotropin Releasing Hormone Secretion Inhibitor
+N0000193785	Growth Hormone Secretagogue Receptor Agonist
+N0000009065	Hematologic Activity Alteration
+N0000193835	Hormonal Agents, Suppressant (Thyroid)
+N0000000255	Hormone Receptor Modulators
+N0000184165	Human Immunoglobulin G
+N0000175885	Human Platelet-derived Growth Factor
+N0000191545	Hyperpolarization-activated Cyclic Nucleotide-gated Channel Interactions
+N0000000135	Immunologic Adjuvants
+N0000009075	Immunologically Active Molecule Degradation Alteration
+N0000183895	Inactivated Meningococcal Vaccine
+N0000009085	Increased Anal Sphincter Tone
+N0000175645	Increased Autonomic Ganglionic Activity
+N0000009095	Increased Autonomic Nervous System Dopamine Activity
+N0000009105	Increased Autonomic Nervous System Nerve Growth Factor Activity
+N0000009115	Increased Biliary Motility
+N0000009125	Increased Brain Stem CCK Activity
+N0000009135	Increased Brain Stem Glycine Activity
+N0000009145	Increased CCK Activity
+N0000009155	Increased Cardiac Muscle Dynorphin Activity
+N0000009165	Increased Cardiac Muscle Neurotensin Activity
+N0000009175	Increased Cell Wall Synthesis & Repair
+N0000009185	Increased Central Nervous System Endorphin Activity
+N0000009195	Increased Central Nervous System Nitric Oxide Activity
+N0000009205	Increased Cerebellum Disorganized Electrical Activity
+N0000009215	Increased Cerebellum Histamine Activity
+N0000009225	Increased Cerebral Cortex Aspartate Activity
+N0000009235	Increased Cerebral Cortex Gastrin Activity
+N0000009245	Increased Cerebral Cortex Substance P Activity
+N0000175915	Increased Coagulation Factor VIII Concentration
+N0000009255	Increased Collecting Duct Cl- Excretion
+N0000009265	Increased Complement Degradation
+N0000009275	Increased Distal Tubule H+ Excretion
+N0000009285	Increased Eicosanoid Degradation
+N0000009295	Increased Enteric Nervous System Aspartate Activity
+N0000009305	Increased Enteric Nervous System Gastrin Activity
+N0000009315	Increased Enteric Nervous System Substance P Activity
+N0000175675	Increased Epithelial Proliferation
+N0000184155	Increased Fibrin Polymerization Activity
+N0000009325	Increased GABA Activity
+N0000009335	Increased Gastric Muscle Tone
+N0000009345	Increased Glycogenolysis
+N0000009355	Increased Immunologically Active Biogenic Amine Degradation
+N0000009365	Increased Kallidin Degradation
+N0000009375	Increased Leukotriene Production
+N0000009385	Increased Loop of Henle K+ Excretion
+N0000009395	Increased Megakaryocte Cell Production
+N0000009405	Increased Midbrain Dopamine Activity
+N0000009415	Increased Midbrain Nerve Growth Factor Activity
+N0000009425	Increased Monocytic Cell Destruction
+N0000009435	Increased Muscular System Enkephalin Activity
+N0000009445	Increased Muscular System Norepinephrine Activity
+N0000009455	Increased Nitric Oxide Activity
+N0000009465	Increased PIF Activity
+N0000009475	Increased Parasympathetic Disorganized Electrical Activity
+N0000009485	Increased Parasympathetic Histamine Activity
+N0000009495	Increased Peripheral Nervous System Aspartate Activity
+N0000009505	Increased Peripheral Nervous System Gastrin Activity
+N0000009515	Increased Peripheral Nervous System Substance P Activity
+N0000009525	Increased Prolactin Secretion
+N0000175965	Increased Prothrombin Activity
+N0000009535	Increased Proximal Tubule Cl- Excretion
+N0000009545	Increased RNA Replication
+N0000009555	Increased Renal Organic Cation Excretion
+N0000009565	Increased Sensory-Somatic Nervous System Brain Derived Neurotropic Activity
+N0000009575	Increased Sensory-Somatic Nervous System Glutamate Activity
+N0000009585	Increased Serotonin Activity
+N0000009595	Increased Smooth Muscle Disorganized Electrical Activity
+N0000009605	Increased Smooth Muscle Histamine Activity
+N0000009615	Increased Somatostatin (SRIF) Secretion
+N0000009625	Increased Spinal Cord Endorphin Activity
+N0000009635	Increased Spinal Cord Nitric Oxide Activity
+N0000010225	Increased Sterol Synthesis
+N0000009645	Increased Striated Muscle Contraction
+N0000009655	Increased Striated Muscle Glycine Activity
+N0000009665	Increased Substance P Activity
+N0000009675	Increased Sympathetic Epinephrine Activity
+N0000009685	Increased Sympathetic Organized Electrical Activity
+N0000009695	Increased Thrombolysis
+N0000009705	Increased Uterine Smooth Muscle Contraction or Tone
+N0000009715	Inhibit Ovarian Follicular Phase
+N0000009725	Inhibition Gastric Mucous Secretion
+N0000000225	Insulin Receptor Agonists
+N0000175775	Integrin Receptor Antagonist
+N0000191625	Interferon beta
+N0000193855	Interferon gamma Antagonists
+N0000191495	Interleukin-17A Antagonist
+N0000193615	Isocitrate Dehydrogenase 2 Inhibitor
+N0000175605	Kinase Inhibitor
+N0000020065	L-Calcium Channel Receptor Antagonists
+N0000010285	Lengthen Conduction System Repolarization Time
+N0000183905	Live Attenuated Herpes Zoster Virus Vaccine
+N0000183915	Live Mumps Virus Vaccine
+N0000175455	Locally-acting Aminosalicylate
+N0000175935	Macrolide Antimicrobial
+N0000009745	Melatonin Activity Alteration
+N0000191725	Metalloprotease Inhibitors
+N0000175805	Methylating Agent
+N0000175085	Microtubule Inhibition
+N0000009755	Musculoskeletal Activity Alteration
+N0000175745	N-methyl-D-aspartate Receptor Antagonist
+N0000020015	NMDA Receptor Antagonists
+N0000175795	Narcotic Antitussive
+N0000000105	Neurotransmitter Transporter Interactions
+N0000175415	Nitrate Vasodilator
+N0000175435	Nitroimidazole Antimicrobial
+N0000185365	Non-Standardized Insect Allergenic Extract
+N0000185375	Non-Standardized Plant Allergenic Extract
+N0000009765	Norepinephrine Activity Alteration
+N0000175695	Norepinephrine Reuptake Inhibitor
+N0000175465	Nucleoside Analog
+N0000175595	Nucleoside Metabolic Inhibitor
+N0000191265	Organic Cation Transporter 1 Inhibitors
+N0000009775	Oropharyngeal Arterial Vasoconstriction
+N0000175495	Oxazolidinone Antibacterial
+N0000175545	Oxidation-Reduction Activity
+N0000009785	PIF Secretion Alteration
+N0000175705	Partial Cholinergic Nicotinic Agonist
+N0000175685	Partial Opioid Agonists
+N0000183365	Passively Acquired Immunity
+N0000009795	Penile Alteration
+N0000175725	Peripheral Nervous System Activity Alteration
+N0000175375	Peroxisome Proliferator-activated Receptor alpha Agonists
+N0000000065	Physiochemical Activity
+N0000009805	Pituitary Gland Activity Alteration
+N0000000165	Pituitary Hormone Receptor Agonists
+N0000184175	Plasma Volume Expander
+N0000192795	Potassium Channel Blocker
+N0000000185	Progestational Hormone Receptor Agonists
+N0000000115	Progestational Hormone Receptor Antagonists
+N0000175785	Prostaglandin E1 Analog
+N0000190995	Protease-activated Receptor-1 Antagonists
+N0000175075	Proteasome Inhibitors
+N0000175525	Proton Pump Inhibitor
+N0000009815	Pulmonary Arterial Vasoconstriction
+N0000175405	Pulmonary Arteriolar Vasoconstriction
+N0000187055	RANK Ligand Inhibitor
+N0000175515	RNA Synthetase Inhibitor Antibacterial
+N0000180185	Radiographic Contrast Agent
+N0000000205	Radiopharmaceutical Activity
+N0000000085	Receptor Interactions
+N0000009825	Renal Arterial Vasoconstriction
+N0000009835	Respiratory Arterial Vasodilation
+N0000000095	Serotonin 5HT-3 Receptor Interactions
+N0000175765	Serotonin-1b and Serotonin-1d Receptor Agonist
+N0000175815	Serotonin-4 Receptor Antagonist
+N0000182145	Sigma Receptor Interactions
+N0000175855	Skin Lightening Agent
+N0000009845	Small Intestine Fluid/Electrolyte Absorption Alteration
+N0000181005	Sodium Chloride Symporter Inhibitors
+N0000190485	Soluble Guanylate Cyclase Stimulator
+N0000181815	Sphingosine 1-Phosphate Receptor Modulators
+N0000009855	Splanchnic Arterial Vasoconstriction
+N0000010265	Squalene Monooxygenase Inhibitors
+N0000185005	Standardized Insect Allergenic Extract
+N0000009865	Stimulate Uterine Menstrual Phase
+N0000009875	Stimulation Small Intestine Fluid/Electrolyte Secretion
+N0000000075	Stool Bulking Activity
+N0000188375	Symporter Interactions
+N0000175505	Tetracycline-class Antimicrobial
+N0000009885	Thyrotropin Releasing Hormone Alteration
+N0000191865	Tissue-nonspecific Alkaline Phosphatase
+N0000010215	Transpeptidase Inhibitors
+N0000009895	Triglyceride Metabolism Alteration
+N0000184315	Tuberculosis Skin Test
+N0000191275	UGT1A3 Inhibitors
+N0000000155	Uncouplers
+N0000009915	Unknown Cellular or Molecular Interaction
+N0000009925	Unknown Physiological Effect
+N0000009975	Urethra Smooth Muscle Tone Alteration
+N0000191005	Vascular Endothelial Growth Factor Receptor 2-directed Antibody Interactions
+N0000020005	Vascular Growth Decrease
+N0000009905	Vascular Sclerosing Activity
+N0000175905	Vasopressin Analog
+N0000190855	Vesicular Monoamine Transporter 2 Inhibitors
+N0000186105	alpha-1 Adrenergic Agonist
+N0000175555	beta-Adrenergic Agonist
+N0000175945	l-Thyroxine
+N0000175625	mTOR Inhibitor Immunosuppressant
+N0000175956	5-Lipoxygenase Inhibitor
+N0000175836	5-alpha Reductase Inhibitor
+N0000000126	5-alpha Reductase Inhibitors
+N0000020016	AMPA Receptor Antagonists
+N0000000226	Acid-Base Activity
+N0000009986	Alkalinizing Activity
+N0000000236	Alkylating Activity
+N0000175806	Ammonium Ion Binding Activity
+N0000000146	Androgen Receptor Agonists
+N0000178306	Anti-inflammatory Agent
+N0000184166	Anti-inhibitor Coagulant Complex
+N0000175426	Antiarrhythmic
+N0000178296	Antibacterial Agent
+N0000010226	Antibody Interactions
+N0000193816	Antiparkinson Agents
+N0000008296	Antiperspirant Activity
+N0000178316	Antipsychotic Agent
+N0000191626	Antisense Oligonucleotide
+N0000175486	Antiseptic
+N0000175636	Antithrombin 3 Activators
+N0000182636	B Lymphocyte Stimulator-directed Antibody Interactions
+N0000193846	Bile Salt Export Pump Interactions
+N0000008306	Bladder Sphincter Tone Alteration
+N0000178476	Blood Pressure Alteration
+N0000008316	Breast Function Alteration
+N0000175856	CD11a-directed Antibody Interactions
+N0000193546	CD19-directed Chimeric Antigen Receptor
+N0000193616	CD22-directed Antibody Interactions
+N0000182966	CD30-directed Antibody Interactions
+N0000192336	CD38-directed Cytolytic Antibody
+N0000193806	CD4-directed Blocking Antibody
+N0000008326	CRH Secretion Alteration
+N0000175566	Calcium Channel Blocker
+N0000180856	Calcium Resorption Inhibitor
+N0000175756	Catechol O-Methyltransferase Inhibitors
+N0000008336	Cell Wall Alteration
+N0000184306	Cell-mediated Immunity
+N0000008346	Cellular Structure Alteration
+N0000175396	Cerebral Arteriolar Vasoconstriction
+N0000193866	Chemokine Receptor Type 4 Interaction
+N0000175456	Chloride Channel Activators
+N0000000156	Chloride Channel Interactions
+N0000008356	Cholagogue Activity
+N0000010236	Cholesterol Secretion Alteration
+N0000175706	Cholinergic Nicotinic Agonist
+N0000008366	Collagen Formation Inhibition
+N0000020036	Colony Stimulating Factor Receptor Type 1 (CSF-1R) Inhibitors
+N0000175686	Competitive Opioid Antagonists
+N0000000086	Complement 1 Inactivators
+N0000175576	Corticosteroid
+N0000008376	Cutaneous Arterial Vasoconstriction
+N0000184146	Cystic Fibrosis Transmembrane Conductance Regulator Potentiator
+N0000191266	Cytochrome P450 1A2 Inducers
+N0000185506	Cytochrome P450 3A4 Inducers
+N0000182136	Cytochrome P450 Inhibitors
+N0000019996	DNA Alteration
+N0000020086	DNA Gyrase Inhibitors
+N0000008386	Decreased Adhesion Factor Production
+N0000008396	Decreased Autonomic Nervous System Brain Derived Neurotropic Activity
+N0000008406	Decreased Autonomic Nervous System Glutamate Activity
+N0000008416	Decreased Autonomic Nervous System VIP Activity
+N0000182156	Decreased B Lymphocyte Activation
+N0000008426	Decreased Brain Stem Acetylcholine Activity
+N0000008436	Decreased Brain Stem GABA Activity
+N0000008446	Decreased Brain Stem Serotonin Activity
+N0000008456	Decreased Cardiac Muscle CCK Activity
+N0000008466	Decreased Cardiac Muscle Glycine Activity
+N0000008476	Decreased Cell Membrane Integrity
+N0000008486	Decreased Central Nervous System Disorganized Electrical Activity
+N0000008496	Decreased Central Nervous System Histamine Activity
+N0000008506	Decreased Cerebellum Aspartate Activity
+N0000008516	Decreased Cerebellum Gastrin Activity
+N0000008526	Decreased Cerebellum Substance P Activity
+N0000008536	Decreased Cerebral Cortex Enkephalin Activity
+N0000008546	Decreased Cerebral Cortex Norepinephrine Activity
+N0000008556	Decreased Coagulation Factor Activity
+N0000008566	Decreased Collecting Duct SO4-- Excretion
+N0000008576	Decreased DNA Integrity
+N0000009936	Decreased Dihydrotestosterone Secretion
+N0000008586	Decreased Distal Tubule PO4-- Excretion
+N0000008596	Decreased Endocytosis
+N0000008606	Decreased Enteric Nervous System Dynorphin Activity
+N0000008616	Decreased Enteric Nervous System Neurotensin Activity
+N0000175676	Decreased Epithelial Proliferation
+N0000008626	Decreased Erythropoetin Secretion
+N0000008636	Decreased GI Smooth Muscle Tone
+N0000008646	Decreased Gluconeogenesis
+N0000008656	Decreased Hematopoiesis
+N0000008666	Decreased Insulin Secretion
+N0000008676	Decreased Kinin Degradation
+N0000008686	Decreased Lipid Derived Immunologically Active Molecule Production
+N0000008696	Decreased Loop of Henle PO4-- Excretion
+N0000008706	Decreased Melatonin Secretion
+N0000008716	Decreased Midbrain Enkephalin Activity
+N0000008726	Decreased Midbrain Norepinephrine Activity
+N0000008736	Decreased Muscular System Aspartate Activity
+N0000008746	Decreased Muscular System Gastrin Activity
+N0000008756	Decreased Muscular System Substance P Activity
+N0000008896	Decreased Nasal and Sinus Secretions
+N0000008766	Decreased Organic Ion Degradation
+N0000008776	Decreased PRF Secretion
+N0000008786	Decreased Parasympathetic Endorphin Activity
+N0000008796	Decreased Parasympathetic Nitric Oxide Activity
+N0000008806	Decreased Peripheral Nervous System Disorganized Electrical Activity
+N0000008816	Decreased Peripheral Nervous System Histamine Activity
+N0000008826	Decreased Phagocytosis
+N0000010246	Decreased Polymorphonuclear Leukocyte Migration
+N0000008836	Decreased Prostaglandin Production
+N0000008846	Decreased Proximal Tubule K+ Excretion
+N0000008856	Decreased Renal H+ Excretion
+N0000008866	Decreased Renal SO4-- Excretion
+N0000008876	Decreased Sensory-Somatic Nervous System Dynorphin Activity
+N0000008886	Decreased Sensory-Somatic Nervous System Neurotensin Activity
+N0000008906	Decreased Smooth Muscle Endorphin Activity
+N0000008916	Decreased Smooth Muscle Nitric Oxide Activity
+N0000008926	Decreased Spinal Cord Acetylcholine Activity
+N0000008936	Decreased Spinal Cord GABA Activity
+N0000008946	Decreased Spinal Cord Serotonin Activity
+N0000008956	Decreased Striated Muscle Dynorphin Activity
+N0000008966	Decreased Striated Muscle Neurotensin Activity
+N0000008976	Decreased Sympathetic Brain Derived Neurotropic Activity
+N0000008986	Decreased Sympathetic Glutamate Activity
+N0000008996	Decreased Sympathetic VIP Activity
+N0000009006	Decreased Thromboxane Production
+N0000009976	Decreased Urethra Smooth Muscle Tone
+N0000009016	Decreased Vaginal Muscle Tone
+N0000175536	Diagnostic Dye
+N0000009026	Dynorphin Activity Alteration
+N0000009036	Endocrine Activity Alteration
+N0000190116	Enzyme Inducers
+N0000188986	Equine Botulinum Antitoxin, Serotype G
+N0000175766	Ergotamine Derivative
+N0000175826	Estrogen Agonist/Antagonist
+N0000000186	Estrogen Receptor Modulators
+N0000175926	Estrogen Synthesis Inhibitors
+N0000175916	Factor VIII Activator
+N0000000196	GABA A Agonists
+N0000000116	GABA B Agonists
+N0000009056	Gastrin Activity Alteration
+N0000193796	Gene Translation Modulation
+N0000010266	Growth Hormone Receptor Agonists
+N0000009046	Growth Hormone Releasing Hormone Alteration
+N0000193786	Growth Hormone Secretagogue Receptor Agonists
+N0000020006	HER Receptor Family Antagonists
+N0000000246	HIV Protease Inhibitors
+N0000175886	Helicobacter pylori Diagnostic
+N0000009066	Hematological Cell Destruction Alteration
+N0000175626	Hematological Cell Function Alteration
+N0000178326	Hematopoietic Stem Cell Mobilizer
+N0000175656	Hepatitis B Virus Nucleoside Analog Reverse Transcriptase Inhibitor
+N0000191256	Hepatitis C Virus NS5A Inhibitor
+N0000000216	Histamine Receptor Interactions
+N0000193826	Hormonal Agents, Stimulant
+N0000193836	Hormonal Agents, Suppressant
+N0000175616	Human Immunodeficiency Virus 1 Fusion Inhibitor
+N0000191546	Hyperpolarization-activated Cyclic Nucleotide-gated Channel Antagonists
+N0000009076	Immunologically Active Molecule Production Alteration
+N0000183896	Inactivated Bordetella Pertussis Vaccine
+N0000009086	Increased Antibody Activity
+N0000009096	Increased Autonomic Nervous System Dynorphin Activity
+N0000009106	Increased Autonomic Nervous System Neurotensin Activity
+N0000020056	Increased Bile Iron Secretion
+N0000009116	Increased Bladder Contractility
+N0000009126	Increased Brain Stem Disorganized Electrical Activity
+N0000009136	Increased Brain Stem Histamine Activity
+N0000009146	Increased CRH Activity
+N0000009156	Increased Cardiac Muscle Endorphin Activity
+N0000009166	Increased Cardiac Muscle Nitric Oxide Activity
+N0000009176	Increased Cellular Death
+N0000009186	Increased Central Nervous System Enkephalin Activity
+N0000009196	Increased Central Nervous System Norepinephrine Activity
+N0000009206	Increased Cerebellum Dopamine Activity
+N0000009216	Increased Cerebellum Nerve Growth Factor Activity
+N0000009226	Increased Cerebral Cortex Brain Derived Neurotropic Activity
+N0000009236	Increased Cerebral Cortex Glutamate Activity
+N0000009246	Increased Cerebral Cortex VIP Activity
+N0000184156	Increased Coagulation Factor VII Concentration
+N0000009256	Increased Collecting Duct H+ Excretion
+N0000009266	Increased Complement Production
+N0000009276	Increased Distal Tubule HCO3- Excretion
+N0000175366	Increased Diuresis at Loop of Henle
+N0000009286	Increased Eicosanoid Production
+N0000009296	Increased Enteric Nervous System Brain Derived Neurotropic Activity
+N0000009306	Increased Enteric Nervous System Glutamate Activity
+N0000009316	Increased Enteric Nervous System VIP Activity
+N0000009336	Increased Gastrin Activity
+N0000009346	Increased Glycolysis
+N0000009326	Increased Growth Hormone Secretion
+N0000009356	Increased Immunologically Active Biogenic Amine Production
+N0000009366	Increased Kallidin Production
+N0000009376	Increased Lipid Derived Immunologically Active Molecule Activity
+N0000009386	Increased Loop of Henle Mg++ Excretion
+N0000009396	Increased Meiosis
+N0000009406	Increased Midbrain Dynorphin Activity
+N0000009416	Increased Midbrain Neurotensin Activity
+N0000009426	Increased Monocytic Cell Production
+N0000009436	Increased Muscular System Epinephrine Activity
+N0000009446	Increased Muscular System Organized Electrical Activity
+N0000009456	Increased Norepinephrine Activity
+N0000009466	Increased PIF Secretion
+N0000009476	Increased Parasympathetic Dopamine Activity
+N0000009486	Increased Parasympathetic Nerve Growth Factor Activity
+N0000009496	Increased Peripheral Nervous System Brain Derived Neurotropic Activity
+N0000009506	Increased Peripheral Nervous System Glutamate Activity
+N0000009516	Increased Peripheral Nervous System VIP Activity
+N0000009526	Increased Prostaglandin Activity
+N0000009536	Increased Proximal Tubule H+ Excretion
+N0000009546	Increased Renal Ca++ Excretion
+N0000009556	Increased Renal Organic Ion Excretion
+N0000009966	Increased Respiratory Mucosal Edema
+N0000009566	Increased Sensory-Somatic Nervous System CCK Activity
+N0000009576	Increased Sensory-Somatic Nervous System Glycine Activity
+N0000009586	Increased Serotonin Degradation
+N0000009596	Increased Smooth Muscle Dopamine Activity
+N0000009606	Increased Smooth Muscle Nerve Growth Factor Activity
+N0000009616	Increased Sperm Motility
+N0000009626	Increased Spinal Cord Enkephalin Activity
+N0000009636	Increased Spinal Cord Norepinephrine Activity
+N0000009646	Increased Striated Muscle Disorganized Electrical Activity
+N0000009656	Increased Striated Muscle Histamine Activity
+N0000175736	Increased Striated Muscle Tone
+N0000009666	Increased Sympathetic Acetylcholine Activity
+N0000009676	Increased Sympathetic GABA Activity
+N0000009686	Increased Sympathetic Serotonin Activity
+N0000009696	Increased Thromboxane Activity
+N0000009706	Increased VIP Activity
+N0000175866	Inhalation Diagnostic Agent
+N0000009716	Inhibit Ovarian Luteal Phase
+N0000009726	Inhibition Large Intestine Fluid/Electrolyte Absorption
+N0000193856	Interferon gamma Blocker
+N0000192796	Interleukin-12 Antagonists
+N0000193276	Interleukin-17 Receptor A Antagonist
+N0000191496	Interleukin-17A-directed Antibody Interactions
+N0000191006	Interleukin-6 Antagonist
+N0000010276	Iodide Peroxidase Inhibitors
+N0000175356	Ion Exchange Activity
+N0000009736	Large Intestine Fluid/Electrolyte Absorption Alteration
+N0000175666	Leukocyte Growth Factor
+N0000175876	Lincosamide
+N0000009916	Lipase Inhibitors
+N0000183906	Live Attenuated Bacillus Calmette-Guerin Immunotherapy
+N0000183916	Live Rotavirus Vaccine
+N0000175976	Local Anesthesia
+N0000175586	Low Molecular Weight Heparin
+N0000009746	Melatonin Alteration
+N0000175896	Metabolic Alkalinizer
+N0000191726	Metalloendopeptidase Inhibitors
+N0000175776	Mucolytic
+N0000009756	Negative Chronotropy
+N0000175436	Neuraminidase Inhibitors
+N0000175726	Neuromuscular Activity Alteration
+N0000185366	Non-Standardized Insect Venom Allergenic Extract
+N0000185376	Non-Standardized Plant Fiber Allergenic Extract
+N0000175796	Non-narcotic Antitussive
+N0000186106	Noncompetitive AMPA Glutamate Receptor Antagonist
+N0000009766	Nucleic Acid Replication Alteration
+N0000175466	Nucleoside Analog Antiviral
+N0000191866	Opioid mu-Receptor Agonists
+N0000009776	Oropharyngeal Arterial Vasodilation
+N0000175386	Oropharyngeal Arteriolar Vasodilation
+N0000175546	Oxidation Activity
+N0000192516	Oxidation-Reduction Agent
+N0000009786	PRF Activity Alteration
+N0000009946	Para-Aminobenzoic Acid Inhibitors
+N0000175646	Parasympathetic Activity Alteration
+N0000000136	Parathormone Receptor Antagonists
+N0000175496	Penem Antibacterial
+N0000009796	Penile Development Alteration
+N0000175596	Peroxisome Proliferator Receptor alpha Agonist
+N0000180186	Peroxisome Proliferator Receptor gamma Agonist
+N0000175376	Peroxisome Proliferator-activated Receptor beta Agonists
+N0000175746	Phenothiazine
+N0000175086	Phosphodiesterase 3 Inhibitors
+N0000020026	Phosphodiesterase 5 Inhibitors
+N0000009806	Placental Endocrine Activity Alteration
+N0000020076	Plutonium Chelating Activity
+N0000175936	Polyene Antimicrobial
+N0000175846	Porphyrin Precursor
+N0000193336	Programmed Death Ligand-1-directed Antibody Interactions
+N0000175416	Prostacycline Vasodilator
+N0000000106	Prostaglandin Receptor Agonists
+N0000000076	Protease Inhibitors
+N0000190996	Protease-activated Receptor-1 Antagonist
+N0000175076	Protein Kinase Inhibitors
+N0000009816	Pulmonary Arterial Vasodilation
+N0000175516	RNA Synthetase Inhibitors
+N0000175606	Recombinant Human Growth Hormone
+N0000009826	Renal Arterial Vasodilation
+N0000175406	Renal Arteriolar Vasoconstriction
+N0000009836	Respiratory Secretion Alteration
+N0000175716	Respiratory Stimulant
+N0000175506	Rifamycin Antimicrobial
+N0000175816	Serotonin 4 Receptor Antagonists
+N0000000256	Serotonin Agonists
+N0000175696	Serotonin Reuptake Inhibitor
+N0000010286	Shorten Conduction System Repolarization Time
+N0000182146	Sigma-1 Receptor Interactions
+N0000184316	Skin Test Antigen
+N0000009846	Small Intestine Fluid/Electrolyte Alteration
+N0000188376	Sodium Chloride Symporter Interactions
+N0000181006	Sodium Potassium Chloride Symporter Inhibitors
+N0000187056	Sodium-Glucose Transporter Inhibitors
+N0000181816	Sphingosine 1-phosphate Receptor Modulator
+N0000009856	Splanchnic Arterial Vasodilation
+N0000185006	Standardized Pollen Allergenic Extract
+N0000009956	Sterol Synthesis Inhibitors
+N0000009866	Stimulate Uterine Proliferative Phase
+N0000009876	Striated Muscle Metabolic Alteration
+N0000175786	Substance P/Neurokinin-1 Receptor Antagonist
+N0000020066	T-Calcium Channel Receptor Antagonists
+N0000009886	TRH Secretion Alteration
+N0000175526	Thrombolytic Agent
+N0000000176	Topoisomerase Inhibitors
+N0000010256	Tubulin Interactions
+N0000175446	Tumor Necrosis Factor alpha Receptor Blocking Activity
+N0000191276	UGT1A4 Inhibitors
+N0000009896	Uricosuric Activity
+N0000009906	Vascular Tone Alteration
+N0000178376	Vasopressin Receptor Antagonist
+N0000190856	Vesicular Monoamine Transporter 2 Inhibitor
+N0000175906	Vitamin B12 Analog
+N0000175476	Vitamin K Antagonist
+N0000175966	Warfarin Reversal Agent
+N0000000206	Xanthine Oxidase Inhibitors
+N0000000166	alpha Glucosidase Inhibitors
+N0000175556	beta-Adrenergic Blocker
+N0000175946	l-Triiodothyronine
+N0000000187	Adenosine Deaminase Inhibitors
+N0000175787	Adenosine Receptor Interactions
+N0000009917	Adrenergic alpha1-Agonists
+N0000185007	Adrenergic beta3-Agonists
+N0000175557	Aldosterone Antagonist
+N0000175797	Amino Acid Hypertonic Solution
+N0000175477	Aminoglycoside Antibacterial
+N0000175427	Anti-anginal
+N0000178297	Antifungal Agent
+N0000178307	Antineoplastic Agent
+N0000008297	Antipruritic Activity
+N0000193817	Antispasticity Agents
+N0000000107	Antithrombins
+N0000191627	Apolipoprotein B-100 Synthesis Inhibitor
+N0000184997	Autologous Cellular Immunotherapy
+N0000184317	Autologous Cultured Cell
+N0000175487	Azole Antifungal
+N0000182637	B Lymphocyte Stimulator-specific Inhibitor
+N0000000247	Biological Response Modifiers
+N0000008307	Blood & Lymphatic Fluid Function Alteration
+N0000008317	Breast Glandular Development Alteration
+N0000175857	CD2-directed Antibody Interactions
+N0000175657	CD20-directed Cytolytic Antibody
+N0000193617	CD22-directed Immunoconjugate
+N0000175617	CD3-directed Antibody Interactions
+N0000182967	CD30-directed Immunoconjugate
+N0000175077	CD33-directed Antibody Interactions
+N0000175457	Calcineurin Inhibitor Immunosuppressant
+N0000175567	Calcium Binder
+N0000181007	Cannabinoid Receptor Interactions
+N0000008327	Carbohydrate Metabolism Alteration
+N0000175517	Carbonic Anhydrase Inhibitor
+N0000175757	Catechol-O-Methyltransferase Inhibitor
+N0000008337	Cellular Activity Alteration
+N0000008347	Cellular Synthetic Activity Alteration
+N0000000087	Chelating Activity
+N0000193867	Chemokine Receptor Type 4 Interactions
+N0000008357	Choleretic Activity
+N0000000097	Cholinergic Muscarinic Receptor Interactions
+N0000175717	Cholinergic Neuromuscular Nicotinic Agonists
+N0000000227	Cholinergic Nicotinic Antagonists
+N0000000177	Cholinesterase Inhibitors
+N0000175977	Coagulation Activity Alteration
+N0000008367	Collagen Formation Promotion
+N0000181817	Competitive NMDA Receptor Antagonists
+N0000175397	Coronary Arteriolar Vasoconstriction
+N0000008377	Cutaneous Arterial Vasodilation
+N0000185607	Cytochrome P450 2C19 Inducers
+N0000185507	Cytochrome P450 2C9 Inducers
+N0000191267	Cytochrome P450 2D6 Inducers
+N0000182137	Cytochrome P450 2D6 Inhibitors
+N0000019997	DNA Methylation
+N0000008387	Decreased Adrenal Epinephrine Secretion
+N0000008397	Decreased Autonomic Nervous System CCK Activity
+N0000008407	Decreased Autonomic Nervous System Glycine Activity
+N0000008417	Decreased B Lymphocyte Destruction
+N0000178477	Decreased Blood Pressure
+N0000008427	Decreased Brain Stem Aspartate Activity
+N0000008437	Decreased Brain Stem Gastrin Activity
+N0000008447	Decreased Brain Stem Substance P Activity
+N0000008457	Decreased Cardiac Muscle Disorganized Electrical Activity
+N0000008467	Decreased Cardiac Muscle Histamine Activity
+N0000008477	Decreased Cell Membrane Synthesis & Repair
+N0000008487	Decreased Central Nervous System Dopamine Activity
+N0000008497	Decreased Central Nervous System Nerve Growth Factor Activity
+N0000008507	Decreased Cerebellum Brain Derived Neurotropic Activity
+N0000008517	Decreased Cerebellum Glutamate Activity
+N0000008527	Decreased Cerebellum VIP Activity
+N0000008537	Decreased Cerebral Cortex Epinephrine Activity
+N0000008547	Decreased Cerebral Cortex Organized Electrical Activity
+N0000010237	Decreased Cholesterol Secretion
+N0000008557	Decreased Coagulation Factor Concentration
+N0000008567	Decreased Collecting Duct Water Permeability
+N0000008577	Decreased DNA Replication
+N0000008587	Decreased Distal Tubule SO4-- Excretion
+N0000175367	Decreased Diuresis at Loop of Henle
+N0000008597	Decreased Endorphin Activity
+N0000008607	Decreased Enteric Nervous System Endorphin Activity
+N0000008617	Decreased Enteric Nervous System Nitric Oxide Activity
+N0000008627	Decreased Esophageal Motility
+N0000008647	Decreased Glucose Transport into Cells
+N0000008637	Decreased GnRH Activity
+N0000008657	Decreased Histamine Activity
+N0000008667	Decreased Intercellular Communication
+N0000008677	Decreased Kinin Production
+N0000008687	Decreased Lipogenesis
+N0000008697	Decreased Loop of Henle SO4-- Excretion
+N0000008707	Decreased Metabolic Rate
+N0000008717	Decreased Midbrain Epinephrine Activity
+N0000008727	Decreased Midbrain Organized Electrical Activity
+N0000008737	Decreased Muscular System Brain Derived Neurotropic Activity
+N0000008747	Decreased Muscular System Glutamate Activity
+N0000008757	Decreased Muscular System VIP Activity
+N0000008767	Decreased Organic Ion Synthesis
+N0000008777	Decreased PTH Secretion
+N0000008787	Decreased Parasympathetic Enkephalin Activity
+N0000008797	Decreased Parasympathetic Norepinephrine Activity
+N0000008807	Decreased Peripheral Nervous System Dopamine Activity
+N0000008817	Decreased Peripheral Nervous System Nerve Growth Factor Activity
+N0000008827	Decreased Pinocytosis
+N0000008837	Decreased Prostatic Secretion
+N0000008847	Decreased Proximal Tubule Mg++ Excretion
+N0000008857	Decreased Renal HCO3- Excretion
+N0000008867	Decreased Respiratory Secretion Viscosity
+N0000008877	Decreased Sensory-Somatic Nervous System Endorphin Activity
+N0000008887	Decreased Sensory-Somatic Nervous System Nitric Oxide Activity
+N0000008897	Decreased Small Intestinal Motility
+N0000008907	Decreased Smooth Muscle Enkephalin Activity
+N0000008917	Decreased Smooth Muscle Norepinephrine Activity
+N0000008927	Decreased Spinal Cord Aspartate Activity
+N0000008937	Decreased Spinal Cord Gastrin Activity
+N0000008947	Decreased Spinal Cord Substance P Activity
+N0000008957	Decreased Striated Muscle Endorphin Activity
+N0000008967	Decreased Striated Muscle Nitric Oxide Activity
+N0000008977	Decreased Sympathetic CCK Activity
+N0000008987	Decreased Sympathetic Glycine Activity
+N0000008997	Decreased T Lymphocyte Destruction
+N0000009007	Decreased Thyroid Hormone Iodination
+N0000009017	Decreased Vaginal Secretion
+N0000010287	Delay Conduction System Repolarization
+N0000178317	Diagnostic Agent
+N0000000117	Dopamine Agonists
+N0000175507	Echinocandin Antifungal
+N0000009027	Electrical Activity Alteration
+N0000009037	Endocytosis Alteration
+N0000009957	Ergosterol Synthesis Inhibitors
+N0000175827	Ergot Derivative
+N0000175767	Ergot-derived Dopamine Receptor Agonist
+N0000175637	Factor Xa Inhibitor
+N0000009047	GHRH Secretion Alteration
+N0000009057	Generalized Systemic Effects
+N0000193797	Genetically-modified Virus Vector
+N0000020057	Glucagon-like Peptide-1 (GLP-1) Receptor Interactions
+N0000020027	Glucan Synthase Inhibitors
+N0000175837	Glycosaminoglycan
+N0000010267	Growth Hormone Receptor Antagonists
+N0000193787	Growth Hormone Secretagogue Receptor Interactions
+N0000000067	HER Receptor Family Interactions
+N0000193807	HIV 1 Post-attachment Fusion Inhibitors
+N0000000127	HIV Integrase Inhibitors
+N0000009067	Hematological Cell Quantity Alteration
+N0000191257	Hepatitis C Virus Non-Nucleoside NS5B Palm Polymerase Inhibitor
+N0000180187	Herpes Simplex Virus Nucleoside Analog DNA Polymerase Inhibitor
+N0000000207	Histamine Receptor Antagonists
+N0000175587	Histamine-1 Receptor Antagonist
+N0000193827	Hormonal Agents, Stimulant/Replacement/Modifying (Adrenal)
+N0000000257	Hormone Receptor Interactions
+N0000184167	Human Antihemophilic Factor
+N0000175887	Human Immunodeficiency Virus Integrase Strand Transfer Inhibitor
+N0000191547	Hyperpolarization-activated Cyclic Nucleotide-gated Channel Agonists
+N0000000137	IGF Type 1 Receptor Interactions
+N0000010257	Imaging Contrast Activity
+N0000193837	Immunological Agents
+N0000183887	Inactivated Corynebacterium Diphtheriae Vaccine
+N0000183897	Inactivated Pneumococcal Vaccine
+N0000009077	Increase Spermatogenesis
+N0000009087	Increased Antibody Degradation
+N0000009097	Increased Autonomic Nervous System Endorphin Activity
+N0000009107	Increased Autonomic Nervous System Nitric Oxide Activity
+N0000009117	Increased Bladder Sphincter Tone
+N0000009127	Increased Brain Stem Dopamine Activity
+N0000009137	Increased Brain Stem Nerve Growth Factor Activity
+N0000009147	Increased CRH Secretion
+N0000009157	Increased Cardiac Muscle Enkephalin Activity
+N0000009167	Increased Cardiac Muscle Norepinephrine Activity
+N0000009177	Increased Cellular Locomotion
+N0000009187	Increased Central Nervous System Epinephrine Activity
+N0000009197	Increased Central Nervous System Organized Electrical Activity
+N0000009207	Increased Cerebellum Dynorphin Activity
+N0000009217	Increased Cerebellum Neurotensin Activity
+N0000009227	Increased Cerebral Cortex CCK Activity
+N0000009237	Increased Cerebral Cortex Glycine Activity
+N0000009247	Increased Cervical Dilation
+N0000184157	Increased Coagulation Factor IX Concentration
+N0000009257	Increased Collecting Duct HCO3- Excretion
+N0000009267	Increased Cytokine Activity
+N0000009937	Increased Dihydrotestosterone Secretion
+N0000009277	Increased Distal Tubule K+ Excretion
+N0000009287	Increased Embryonic & Fetal Growth
+N0000175677	Increased Endothelial Proliferation
+N0000009297	Increased Enteric Nervous System CCK Activity
+N0000009307	Increased Enteric Nervous System Glycine Activity
+N0000009317	Increased Epinephrine Activity
+N0000009327	Increased GHRH Activity
+N0000009337	Increased Glomerular Filtration Pressure
+N0000009347	Increased Granulocytic Cell Destruction
+N0000186107	Increased Hemagglutinin Inhibition Antibody Production
+N0000009357	Increased Immunologically Active Molecule Activity
+N0000009367	Increased Kinin Activity
+N0000009377	Increased Lipid Derived Immunologically Active Molecule Degradation
+N0000009387	Increased Loop of Henle Na+ Excretion
+N0000009397	Increased Melatonin Activity
+N0000009407	Increased Midbrain Endorphin Activity
+N0000009417	Increased Midbrain Nitric Oxide Activity
+N0000009427	Increased Muscular System Acetylcholine Activity
+N0000009437	Increased Muscular System GABA Activity
+N0000009447	Increased Muscular System Serotonin Activity
+N0000009967	Increased Nasal and Sinus Mucosal Edema
+N0000009457	Increased Oncotic Pressure
+N0000009467	Increased PRF Activity
+N0000009477	Increased Parasympathetic Dynorphin Activity
+N0000009487	Increased Parasympathetic Neurotensin Activity
+N0000009497	Increased Peripheral Nervous System CCK Activity
+N0000009507	Increased Peripheral Nervous System Glycine Activity
+N0000009517	Increased Peripheral Respiratory Drive
+N0000010247	Increased Polymorphonuclear Leukocyte Migration
+N0000009527	Increased Prostaglandin Degradation
+N0000009537	Increased Proximal Tubule HCO3- Excretion
+N0000009547	Increased Renal Cl- Excretion
+N0000009557	Increased Renal PO4-- Excretion
+N0000009567	Increased Sensory-Somatic Nervous System Disorganized Electrical Activity
+N0000009577	Increased Sensory-Somatic Nervous System Histamine Activity
+N0000009587	Increased Serotonin Production
+N0000009597	Increased Smooth Muscle Dynorphin Activity
+N0000009607	Increased Smooth Muscle Neurotensin Activity
+N0000009617	Increased Sphincter of Odi Tone
+N0000009627	Increased Spinal Cord Epinephrine Activity
+N0000009637	Increased Spinal Cord Organized Electrical Activity
+N0000009647	Increased Striated Muscle Dopamine Activity
+N0000009657	Increased Striated Muscle Nerve Growth Factor Activity
+N0000009667	Increased Sympathetic Aspartate Activity
+N0000009677	Increased Sympathetic Gastrin Activity
+N0000009687	Increased Sympathetic Substance P Activity
+N0000182157	Increased T Lymphocyte Activation
+N0000009697	Increased Thromboxane Degradation
+N0000009977	Increased Urethra Smooth Muscle Tone
+N0000009707	Increased Vaginal Muscle Tone
+N0000175437	Influenza Neuraminidase Inhibitor
+N0000009717	Inhibit Ovulation
+N0000009727	Inhibition Large Intestine Fluid/Electrolyte Secretion
+N0000175527	Inorganic Ion Absorption Alteration
+N0000000157	Interferon Inducers
+N0000175707	Interleukin 1 Receptor Interactions
+N0000193277	Interleukin 17 Receptor Interactions
+N0000190477	Interleukin 6 Receptor Interactions
+N0000192797	Interleukin-12 Antagonist
+N0000191497	Interleukin-17A-directed Antibody
+N0000191007	Interleukin-6-directed Antibody
+N0000175537	Intraocular Irrigating Solution
+N0000175867	Iodinated Contrast Agent for Radiographic Imaging
+N0000190857	Janus Kinase Inhibitors
+N0000020017	Kainate Receptor Antagonists
+N0000009737	Large Intestine Fluid/Electrolyte Alteration
+N0000175777	Leukotriene Receptor Antagonist
+N0000175577	Leukotriene Synthesis Inhibitor
+N0000184007	Live Attenuated Influenza A Virus Vaccine
+N0000183907	Live Attenuated Measles Virus Vaccine
+N0000183917	Live Vaccinia Virus Vaccine
+N0000178327	Lymphocyte Function Alteration
+N0000175667	Lymphocyte Growth Factor
+N0000175877	Macrolide
+N0000175627	Mast Cell Function Alteration
+N0000009747	Melatonin Secretion Alteration
+N0000188367	Membrane Transporter Interactions
+N0000175737	Muscle Relaxant
+N0000175697	N-type Calcium Channel Antagonist
+N0000009757	Negative Inotropy
+N0000191727	Neprilysin Inhibitors
+N0000020037	Neurotrophic Factor Receptor (RET) Inhibitors
+N0000175807	Nitrogen Binding Agent
+N0000185367	Non-Standardized Pollen Allergenic Extract
+N0000175687	Noncompetitive Opioid Antagonists
+N0000175947	Norepinephrine Reuptake Inhibitor Anorectic
+N0000009767	Nucleic Acid Transcription Alteration
+N0000175467	Nucleoside Analog Antifungal
+N0000009947	Nucleoside Reverse Transcriptase Inhibitors
+N0000190997	Orexin Receptor Interactions
+N0000190107	Organic Anion Transporting Polypeptide 1B1 Inhibitors
+N0000193857	Orthopoxvirus VP37 Envelope Wrapping Protein Inhibitor
+N0000009777	Ovarian Endocrine Activity Alteration
+N0000175497	Penicillin-class Antibacterial
+N0000009797	Penile Erectile Alteration
+N0000175377	Peroxisome Proliferator-activated Receptor gamma Agonists
+N0000175597	Phosphate Binder
+N0000010217	Photoabsorption
+N0000009807	Platelet Aggregation Alteration
+N0000175417	Potassium Exchange Resin
+N0000178377	Potassium Ion Binding Activity
+N0000175357	Potassium Ion Exchange Activity
+N0000175927	Progestin Synthesis Inhibitors
+N0000193337	Programmed Death Ligand-1 Antagonists
+N0000009787	Prolactin Releasing Factor Alteration
+N0000000147	Proton Pump Inhibitors
+N0000009817	Pulmonary Venous Vasoconstriction
+N0000175847	Pyrethroid
+N0000175937	Quinolone Antimicrobial
+N0000175747	Recombinant Human Interferon beta
+N0000175547	Reduction Activity
+N0000175407	Renal Afferent Arteriolar Vasoconstriction
+N0000009827	Renal Efferent Arterial Vasoconstriction
+N0000175387	Respiratory Arteriolar Vasodilation
+N0000009837	Respiratory Secretion Viscosity Alteration
+N0000175607	Retinoid
+N0000192337	SLAMF7-directed Antibody Interactions
+N0000020077	Secretin Receptor Interactions
+N0000175727	Sensory System Activity Alteration
+N0000175817	Serotonin 3 Receptor Antagonists
+N0000000167	Serotonin Transporter Interactions
+N0000182147	Sigma-1 Receptor Agonists
+N0000009847	Small Intestine Fluid/Electrolyte Secretion Alteration
+N0000184147	Smoothened Receptor Interactions
+N0000182727	Sodium Channel Agonists
+N0000188377	Sodium Potassium Chloride Symporter Interactions
+N0000187057	Sodium-Glucose Transporter 1 Inhibitors
+N0000000217	Somatotropin Receptor Agonists
+N0000000077	Somatotropin Receptor Interactions
+N0000009857	Stimulate Breast Glandular Development
+N0000009867	Stimulate Uterine Secretory Phase
+N0000009877	Striated Muscle Anabolism Alteration
+N0000175647	Sympathetic Activity Alteration
+N0000009887	Testicular Endocrine Activity Alteration
+N0000175967	Thrombopoietin Receptor Interactions
+N0000000237	Thyroid Hormone Receptor Agonists
+N0000175917	Thyroid Hormone Synthesis Inhibitors
+N0000020087	Topoisomerase 4 Inhibitors
+N0000000197	Trypsin Inhibitors
+N0000175447	Tumor Necrosis Factor beta Receptor Blocking Activity
+N0000190117	UDP Glucuronosyltransferases Inducers
+N0000191277	UGT1A6 Inhibitors
+N0000175087	Urease Inhibitors
+N0000009897	Uterine Function Alteration
+N0000020007	Vascular Endothelial Growth Factor Receptor Inhibitors
+N0000009907	Vasoactive Intestinal Polypeptide (VIP) Activity Alteration
+N0000175907	Vitamin D2 Analog
+N0000020067	Voltage-gated Calcium Channel Receptor Antagonists
+N0000175957	alpha-Adrenergic Decongestant
+N0000191867	mu-Opioid Receptor Agonist
+N0000175788	Adenosine Receptor Agonists
+N0000175928	Adrenal Steroid Synthesis Inhibitor
+N0000009918	Adrenergic alpha2-Agonists
+N0000175558	Alkylating Drug
+N0000184318	Allogeneic Cord Blood Hematopoietic Progenitor Cell Therapy
+N0000175478	Aminoglycoside Antimicrobial
+N0000191498	Antibody-Surface Glycolipid Interactions
+N0000184008	Antigen Neutralization
+N0000178298	Antihelminthic Agent
+N0000178308	Antirheumatic Agent
+N0000193818	Anxiolytics
+N0000008298	Arterial Vasoconstriction
+N0000184168	Blood Coagulation Factor
+N0000008308	Bone Alteration
+N0000009958	Bone Surface Interactions
+N0000008318	Breast Milk Ejection
+N0000175858	CD11a-directed Humanized IgG1 Antibody
+N0000175078	CD20-directed Antibody Interactions
+N0000175658	CD20-directed Radiotherapeutic Antibody
+N0000175618	CD3 Receptor Agonists
+N0000175458	Calcineurin Inhibitors
+N0000181008	Cannabinoid Receptor Agonists
+N0000008328	Cardiac Contractility Alteration
+N0000175568	Cardiac Glycoside
+N0000008338	Cellular Communication Alteration
+N0000008348	Cellular Synthetic Phase Alteration
+N0000175758	Central Nervous System Depressant
+N0000175728	Central Nervous System Depression
+N0000175488	Cephalosporin Antibacterial
+N0000000078	Chloride Channel Agonists
+N0000175798	Cholecystokinin Analog
+N0000008358	Cholesterol Absorption Alteration
+N0000175368	Cholinergic Interactions
+N0000175718	Cholinergic Neuromuscular Nicotinic Antagonists
+N0000008368	Collecting Duct Water Permeability Alteration
+N0000175398	Cutaneous Arteriolar Vasoconstriction
+N0000008288	Cyclooxygenase 2 Inhibitors
+N0000182138	Cytochrome P450 1A2 Inhibitors
+N0000190118	Cytochrome P450 3A Inducers
+N0000191268	Cytochrome P450 3A5 Inducers
+N0000191548	Cytolytic Agent
+N0000008378	Cytoskeleton Alteration
+N0000019998	DNA Methylation Increase
+N0000008388	Decreased Adrenal Norepinephrine Secretion
+N0000008398	Decreased Autonomic Nervous System Disorganized Electrical Activity
+N0000008408	Decreased Autonomic Nervous System Histamine Activity
+N0000008418	Decreased B Lymphocyte Production
+N0000008428	Decreased Brain Stem Brain Derived Neurotropic Activity
+N0000008438	Decreased Brain Stem Glutamate Activity
+N0000008448	Decreased Brain Stem VIP Activity
+N0000008458	Decreased Cardiac Muscle Dopamine Activity
+N0000008468	Decreased Cardiac Muscle Nerve Growth Factor Activity
+N0000008478	Decreased Cell Wall Integrity
+N0000009928	Decreased Cellular Migration
+N0000008488	Decreased Central Nervous System Dynorphin Activity
+N0000008498	Decreased Central Nervous System Neurotensin Activity
+N0000008508	Decreased Cerebellum CCK Activity
+N0000008518	Decreased Cerebellum Glycine Activity
+N0000008528	Decreased Cerebral Cortex Acetylcholine Activity
+N0000008538	Decreased Cerebral Cortex GABA Activity
+N0000008548	Decreased Cerebral Cortex Serotonin Activity
+N0000175978	Decreased Coagulation Activity
+N0000008558	Decreased Collecting Duct Ca++ Excretion
+N0000008568	Decreased Complement Activity
+N0000008578	Decreased Disorganized Electrical Activity
+N0000008588	Decreased Dopamine Activity
+N0000008598	Decreased Endothelial Coagulation Activity
+N0000175678	Decreased Endothelial Proliferation
+N0000008608	Decreased Enteric Nervous System Enkephalin Activity
+N0000008618	Decreased Enteric Nervous System Norepinephrine Activity
+N0000008628	Decreased Esophageal Muscle Tone
+N0000010228	Decreased Extracellular Communication
+N0000010248	Decreased Fibroblast Migration
+N0000008648	Decreased Glutamate Activity
+N0000008638	Decreased GnRH Secretion
+N0000008658	Decreased Histamine Degradation
+N0000175628	Decreased Histamine Release
+N0000175528	Decreased Inorganic Ion Absorption
+N0000008678	Decreased LES Tone
+N0000008688	Decreased Lipolysis
+N0000008698	Decreased Lymphocyte Cell Destruction
+N0000008708	Decreased Midbrain Acetylcholine Activity
+N0000008718	Decreased Midbrain GABA Activity
+N0000008728	Decreased Midbrain Serotonin Activity
+N0000008738	Decreased Muscular System CCK Activity
+N0000008748	Decreased Muscular System Glycine Activity
+N0000008758	Decreased Myeloid Cell Destruction
+N0000008768	Decreased Organized Electrical Activity
+N0000008778	Decreased Pancreatic Somatostatin Secretion
+N0000175648	Decreased Parasympathetic Activity
+N0000008788	Decreased Parasympathetic Epinephrine Activity
+N0000008798	Decreased Parasympathetic Organized Electrical Activity
+N0000008808	Decreased Peripheral Nervous System Dynorphin Activity
+N0000008818	Decreased Peripheral Nervous System Neurotensin Activity
+N0000008828	Decreased Placental Human Chorionic Gonadotropin Secretion
+N0000008838	Decreased Prostatic Size
+N0000008848	Decreased Proximal Tubule Na+ Excretion
+N0000008858	Decreased Renal Ion Excretion
+N0000008868	Decreased Respiratory Secretions
+N0000008878	Decreased Sensory-Somatic Nervous System Enkephalin Activity
+N0000008888	Decreased Sensory-Somatic Nervous System Norepinephrine Activity
+N0000008898	Decreased Small Intestinal Muscle Tone
+N0000008908	Decreased Smooth Muscle Epinephrine Activity
+N0000008918	Decreased Smooth Muscle Organized Electrical Activity
+N0000008928	Decreased Spinal Cord Brain Derived Neurotropic Activity
+N0000008938	Decreased Spinal Cord Glutamate Activity
+N0000008948	Decreased Spinal Cord VIP Activity
+N0000008958	Decreased Striated Muscle Enkephalin Activity
+N0000008968	Decreased Striated Muscle Norepinephrine Activity
+N0000008978	Decreased Sympathetic Disorganized Electrical Activity
+N0000008988	Decreased Sympathetic Histamine Activity
+N0000008998	Decreased T Lymphocyte Production
+N0000009008	Decreased Thyroid Hormone Secretion
+N0000009018	Decreased Vasopressin Secretion
+N0000175518	Direct Thrombin Inhibitor
+N0000175548	Disulfide Reduction
+N0000175358	Diuresis Alteration
+N0000009028	Embryonic & Fetal Alteration
+N0000009038	Endorphin Activity Alteration
+N0000000178	Enzymatic Activity
+N0000000208	Enzyme Reactivators
+N0000188368	Fatty Acid Transporter Interactions
+N0000000118	GABA A Modulators
+N0000000138	GABA A Receptor Interactions
+N0000009048	GI Motility Alteration
+N0000009058	Genitourinary Arterial Vasoconstriction
+N0000175428	Glinide
+N0000020058	Glucagon-like Peptide-1 (GLP-1) Agonists
+N0000020018	Glucosyl Transferase Inhibitors
+N0000175838	Gonadotropin
+N0000182638	HCV NS3/4A Protease Inhibitors
+N0000020008	HER2/Neu/cerbB2 Antagonists
+N0000009068	Hematopoiesis Alteration
+N0000180188	Herpes Zoster Virus Nucleoside Analog DNA Polymerase Inhibitor
+N0000175468	Herpesvirus Nucleoside Analog DNA Polymerase Inhibitor
+N0000175588	Histone Deacetylase Inhibitor
+N0000193828	Hormonal Agents, Stimulant/Replacement/Modifying (Pituitary)
+N0000193808	Human Immunodeficiency Virus 1 Post-attachment Fusion Inhibitor
+N0000175808	Hydroxyphenylpyruvate Dioxygenase Inhibitors
+N0000183888	Inactivated Haemophilus Influenzae B Vaccine
+N0000183898	Inactivated Poliovirus Vaccine
+N0000009078	Increased Adrenocorticotropic Hormone Secretion
+N0000009088	Increased Antibody Production
+N0000009098	Increased Autonomic Nervous System Enkephalin Activity
+N0000009108	Increased Autonomic Nervous System Norepinephrine Activity
+N0000182158	Increased B Lymphocyte Activation
+N0000178478	Increased Blood Pressure
+N0000009118	Increased Bradykinin Activity
+N0000009128	Increased Brain Stem Dynorphin Activity
+N0000009138	Increased Brain Stem Neurotensin Activity
+N0000009148	Increased Calcitonin Secretion
+N0000009158	Increased Cardiac Muscle Epinephrine Activity
+N0000009168	Increased Cardiac Muscle Organized Electrical Activity
+N0000009178	Increased Central Nervous System Acetylcholine Activity
+N0000009188	Increased Central Nervous System GABA Activity
+N0000009198	Increased Central Nervous System Serotonin Activity
+N0000009208	Increased Cerebellum Endorphin Activity
+N0000009218	Increased Cerebellum Nitric Oxide Activity
+N0000009228	Increased Cerebral Cortex Disorganized Electrical Activity
+N0000009238	Increased Cerebral Cortex Histamine Activity
+N0000009248	Increased Cervical Smooth Muscle Tone
+N0000010238	Increased Cholesterol Secretion
+N0000184158	Increased Coagulation Factor X Concentration
+N0000009258	Increased Collecting Duct K+ Excretion
+N0000009268	Increased Cytokine Degradation
+N0000009278	Increased Distal Tubule Mg++ Excretion
+N0000009288	Increased Embryonic & Fetal Viability
+N0000009298	Increased Enteric Nervous System Disorganized Electrical Activity
+N0000009308	Increased Enteric Nervous System Histamine Activity
+N0000009318	Increased Erythroid Cell Destruction
+N0000009328	Increased GHRH Secretion
+N0000009338	Increased Glucagon Secretion
+N0000009938	Increased Glucocorticoid Clearance
+N0000009348	Increased Granulocytic Cell Production
+N0000009358	Increased Immunologically Active Molecule Degradation
+N0000008668	Increased Intracellular Communication
+N0000009368	Increased Kinin Degradation
+N0000009378	Increased Lipid Derived Immunologically Active Molecule Production
+N0000009388	Increased Loop of Henle PO4-- Excretion
+N0000178328	Increased Lymphocyte Activation
+N0000009398	Increased Melatonin Secretion
+N0000009408	Increased Midbrain Enkephalin Activity
+N0000009418	Increased Midbrain Norepinephrine Activity
+N0000009428	Increased Muscular System Aspartate Activity
+N0000009438	Increased Muscular System Gastrin Activity
+N0000009448	Increased Muscular System Substance P Activity
+N0000009588	Increased Nasal and Sinus Secretions
+N0000009458	Increased Organic Ion Degradation
+N0000009468	Increased PRF Secretion
+N0000009478	Increased Parasympathetic Endorphin Activity
+N0000009488	Increased Parasympathetic Nitric Oxide Activity
+N0000009498	Increased Peripheral Nervous System Disorganized Electrical Activity
+N0000009508	Increased Peripheral Nervous System Histamine Activity
+N0000009518	Increased Phagocytosis
+N0000009968	Increased Pharyngeal Mucosal Edema
+N0000009528	Increased Prostaglandin Production
+N0000009538	Increased Proximal Tubule K+ Excretion
+N0000009548	Increased Renal H+ Excretion
+N0000009558	Increased Renal SO4-- Excretion
+N0000193798	Increased Retinal Pigment Epithelium Function
+N0000009568	Increased Sensory-Somatic Nervous System Dopamine Activity
+N0000009578	Increased Sensory-Somatic Nervous System Nerve Growth Factor Activity
+N0000009598	Increased Smooth Muscle Endorphin Activity
+N0000009608	Increased Smooth Muscle Nitric Oxide Activity
+N0000009618	Increased Spinal Cord Acetylcholine Activity
+N0000009628	Increased Spinal Cord GABA Activity
+N0000009638	Increased Spinal Cord Serotonin Activity
+N0000009648	Increased Striated Muscle Dynorphin Activity
+N0000009658	Increased Striated Muscle Neurotensin Activity
+N0000009668	Increased Sympathetic Brain Derived Neurotropic Activity
+N0000009678	Increased Sympathetic Glutamate Activity
+N0000009688	Increased Sympathetic VIP Activity
+N0000009698	Increased Thromboxane Production
+N0000009708	Increased Vaginal Secretion
+N0000193838	Inflammatory Bowel Disease Agents
+N0000009718	Inhibit Penile Development
+N0000009728	Inhibition Pancreatic Enzymatic Secretion
+N0000000258	Integrase Inhibitors
+N0000175708	Interleukin 1 Receptor Agonists
+N0000193278	Interleukin 17 Receptor A Interactions
+N0000010278	Interleukin 2 Receptor Interactions
+N0000190478	Interleukin 6 Receptor Antagonists
+N0000192798	Interleukin-23 Antagonists
+N0000190858	Janus Kinase Inhibitor
+N0000009738	Large Intestine Fluid/Electrolyte Secretion Alteration
+N0000183918	Live Attenuated Mumps Virus Vaccine
+N0000183908	Live Attenuated Rotavirus Vaccine
+N0000185498	Lyase Activators
+N0000175668	Megakaryocyte Growth Factor
+N0000009748	Metabolic Activity Alteration
+N0000186778	Microsomal Triglyceride Transfer Protein Inhibitors
+N0000175388	Muscular Arteriolar Vasodilation
+N0000191728	Neprilysin Inhibitor
+N0000009758	Nerve Growth Factor Activity Alteration
+N0000175878	Nitroimidazole
+N0000009948	Non-Nucleoside Reverse Transcriptase Inhibitors
+N0000185368	Non-Standardized Animal Dander Allergenic Extract
+N0000181818	Noncompetitive NMDA Receptor Antagonists
+N0000175768	Nonergot Dopamine Agonist
+N0000175888	Nucleotide Metabolic Inhibitor
+N0000009768	Ocular Smooth Muscle Activity Alteration
+N0000190998	Orexin Receptor Antagonists
+N0000190108	Organic Anion Transporting Polypeptide 1B3 Inhibitors
+N0000010288	Osmotic Activity
+N0000009778	Ovarian Follicular Phase Alteration
+N0000175828	Oxytocic
+N0000009788	PRF Secretion Alteration
+N0000000158	Parathormone Receptor Agonists
+N0000000068	Parathormone Receptor Interactions
+N0000175688	Partial Opioid Agonist/Antagonist
+N0000009798	Penile Venous Vasodilation
+N0000175378	Peroxisome Proliferator-activated Receptor delta Agonists
+N0000193858	Phenylalanine Metabolizing Enzyme
+N0000175598	Phosphodiesterase 3 Inhibitor
+N0000000128	Phosphodiesterase Inhibitors
+N0000175578	Platelet Aggregation Inhibitor
+N0000020028	Platelet-derived Growth Factor alpha Receptor Inhibitors
+N0000175638	Platelet-reducing Agent
+N0000175498	Polyene Antifungal
+N0000009808	Positive Chronotropy
+N0000178378	Potassium Binder
+N0000175448	Potassium Channel Antagonists
+N0000182728	Potassium Channel Openers
+N0000175418	Potassium-sparing Diuretic
+N0000193338	Programmed Death Ligand-1 Blocker
+N0000020068	Prostacyclin Receptor Agonists
+N0000000108	Prostaglandin Receptor Antagonists
+N0000009818	Pulmonary Venous Vasodilation
+N0000191868	Pyrimidine Phosphorylase Inhibitors
+N0000191258	RNA Replicase Inhibitors
+N0000175958	Recombinant Human Deoxyribonuclease 1
+N0000175898	Reducing and Complexing Thiol
+N0000009828	Renal Efferent Arterial Vasodilation
+N0000175408	Renal Efferent Arteriolar Vasoconstriction
+N0000009838	Respiratory Smooth Muscle Tone Alteration
+N0000178318	Respiratory System Agent
+N0000193788	Rho Kinase Inhibitor
+N0000192338	SLAMF7-directed Immunostimulatory Antibody
+N0000009978	Sebaceous Gland Alteration
+N0000020078	Secretin Receptor Agonists
+N0000000168	Selective Estrogen Receptor Modulators
+N0000000188	Serotonin 5HT-3 Agonists
+N0000000198	Serotonin Receptor Interactions
+N0000175948	Serotonin Reuptake Inhibitor Anorectic
+N0000175818	Serotonin-3 Receptor Antagonist
+N0000182148	Sigma-1 Receptor Antagonists
+N0000175738	Skeletal Muscle Relaxant
+N0000193848	Small Interfering RNA
+N0000010268	Smooth Muscle Tone Alteration
+N0000184148	Smoothened Receptor Antagonists
+N0000187058	Sodium-Glucose Transporter 2 Inhibitors
+N0000188378	Sodium-Glucose Transporter Interactions
+N0000000238	Sodium-Potassium Exchanging ATPase Interactions
+N0000009848	Somatostatin Activity Alteration
+N0000000218	Somatostatin Receptor Interactions
+N0000185508	Standardized Chemical Allergen
+N0000009858	Stimulate Breast Milk Ejection
+N0000009868	Stimulation Gastric Acid Secretion
+N0000009878	Striated Muscle Catabolism Alteration
+N0000000228	Structural Macromolecules
+N0000175608	Sulfonylurea
+N0000175778	Surfactant
+N0000175938	Tetracycline-class Antibacterial
+N0000175748	Thioxanthene
+N0000178368	Thrombopoiesis Stimulating Agent
+N0000175968	Thrombopoietin Receptor Agonists
+N0000000098	Thymidylate Synthetase Inhibitors
+N0000175918	Thyroid Hormone Synthesis Inhibitor
+N0000020088	Topoisomerase 2 Inhibitors
+N0000175848	Tubulin Inhibiting Agent
+N0000191278	UGT1A9 Inhibitors
+N0000010218	Ultraviolet A Radiation Absorption
+N0000009898	Uterine Menstrual Phase
+N0000191008	Vascular Endothelial Growth Factor Receptor 2-directed Antibody
+N0000009908	Vasoconstriction
+N0000193178	Vasopressin V2 Receptor Antagonists
+N0000193618	Vitamin C
+N0000175908	Vitamin D3 Analog
+N0000010258	X-Ray Contrast Activity
+N0000175698	Xanthine Oxidase Inhibitor
+N0000185008	beta3-Adrenergic Agonist
+N0000175868	gamma-Ray Emitting Activity
+N0000175809	4-Hydroxyphenyl-Pyruvate Dioxygenase Inhibitor
+N0000175789	Adenosine Receptor Antagonists
+N0000000209	Adrenergic alpha-Agonists
+N0000000099	Adrenergic alpha-Antagonists
+N0000009919	Adrenergic alpha1-Antagonists
+N0000000179	Alcohol Dehydrogenase Inhibitors
+N0000175679	Aldehyde Dehydrogenase Inhibitor
+N0000184319	Allogeneic Cultured Cell Scaffold
+N0000175929	Aminoglycoside
+N0000175439	Analgesia
+N0000193809	Analgesics
+N0000180999	Angiotensin 2 Type 1 Receptor Antagonists
+N0000009949	Antibody-Receptor Interactions
+N0000175429	Antidote
+N0000178299	Antimalarial Agent
+N0000178319	Antitussive Agent
+N0000008299	Arterial Vasodilation
+N0000175379	Arteriolar Vasodilation
+N0000175669	Asparagine-specific Enzyme
+N0000020009	Bcr-Abl Tyrosine Kinase Inhibitors
+N0000193819	Bipolar Agents
+N0000175579	Bisphosphonate
+N0000008309	Bone Formation Alteration
+N0000008319	Breast Milk Secretion
+N0000175859	CD2-directed LFA-3/Fc Fusion Protein
+N0000175619	CD3 Receptor Antagonists
+N0000175079	CD52-directed Antibody Interactions
+N0000175659	CD52-directed Cytolytic Antibody
+N0000000259	Calcium Channel Agonists
+N0000000069	Calcium Channel Antagonists
+N0000175089	Calcium Chelating Activity
+N0000181009	Cannabinoid Receptor Antagonists
+N0000008329	Cardiac Rate Alteration
+N0000178309	Cardiovascular Agent
+N0000175569	Catecholamine Synthesis Inhibitor
+N0000008339	Cellular Cycle Alteration
+N0000008349	Cellular Synthetic Phase Arrest
+N0000175739	Central Nervous System Stimulant
+N0000175729	Central Nervous System Stimulation
+N0000008359	Cholesterol Elimination Alteration
+N0000175919	Cholesterol Synthesis Inhibitors
+N0000175369	Cholinergic Agonists
+N0000000199	Cholinergic Nicotinic Receptor Interactions
+N0000008369	Conduction System Depolarization
+N0000175939	Cyclooxygenase Inhibitor
+N0000175549	Cystine Disulfide Reduction
+N0000182139	Cytochrome P450 2B6 Inhibitors
+N0000008379	DNA Integrity Alteration
+N0000019999	DNA Methylation Decrease
+N0000008389	Decreased Anal Sphincter Tone
+N0000008399	Decreased Autonomic Nervous System Dopamine Activity
+N0000008409	Decreased Autonomic Nervous System Nerve Growth Factor Activity
+N0000008419	Decreased Biliary Motility
+N0000008429	Decreased Brain Stem CCK Activity
+N0000008439	Decreased Brain Stem Glycine Activity
+N0000008449	Decreased CCK Activity
+N0000008459	Decreased Cardiac Muscle Dynorphin Activity
+N0000008469	Decreased Cardiac Muscle Neurotensin Activity
+N0000008479	Decreased Cell Wall Synthesis & Repair
+N0000008489	Decreased Central Nervous System Endorphin Activity
+N0000008499	Decreased Central Nervous System Nitric Oxide Activity
+N0000008509	Decreased Cerebellum Disorganized Electrical Activity
+N0000008519	Decreased Cerebellum Histamine Activity
+N0000008529	Decreased Cerebral Cortex Aspartate Activity
+N0000008539	Decreased Cerebral Cortex Gastrin Activity
+N0000008549	Decreased Cerebral Cortex Substance P Activity
+N0000008559	Decreased Collecting Duct Cl- Excretion
+N0000008569	Decreased Complement Degradation
+N0000175529	Decreased Copper Ion Absorption
+N0000008579	Decreased Distal Tubule Ca++ Excretion
+N0000008589	Decreased Dynorphin Activity
+N0000008599	Decreased Enkephalin Activity
+N0000008609	Decreased Enteric Nervous System Epinephrine Activity
+N0000008619	Decreased Enteric Nervous System Organized Electrical Activity
+N0000008629	Decreased Exocytosis
+N0000008639	Decreased Gallbladder Tone
+N0000009939	Decreased Glucocorticoid Clearance
+N0000008649	Decreased Glycine Activity
+N0000008659	Decreased Histamine Production
+N0000008669	Decreased Intravascular Volume
+N0000008679	Decreased Large Intestinal Motility
+N0000008689	Decreased Loop of Henle Ca++ Excretion
+N0000178329	Decreased Lymphocyte Activation
+N0000008699	Decreased Lymphocyte Cell Production
+N0000008709	Decreased Midbrain Aspartate Activity
+N0000008719	Decreased Midbrain Gastrin Activity
+N0000008729	Decreased Midbrain Substance P Activity
+N0000008739	Decreased Muscular System Disorganized Electrical Activity
+N0000008749	Decreased Muscular System Histamine Activity
+N0000008759	Decreased Myeloid Cell Production
+N0000008769	Decreased Ovarian Estrogen Secretion
+N0000008779	Decreased Parasympathetic Acetylcholine Activity
+N0000008789	Decreased Parasympathetic GABA Activity
+N0000008799	Decreased Parasympathetic Serotonin Activity
+N0000008809	Decreased Peripheral Nervous System Endorphin Activity
+N0000008819	Decreased Peripheral Nervous System Nitric Oxide Activity
+N0000008829	Decreased Platelet Activating Factor Activity
+N0000008839	Decreased Protein Breakdown
+N0000008849	Decreased Proximal Tubule PO4-- Excretion
+N0000008859	Decreased Renal K+ Excretion
+N0000010239	Decreased Renal Urea Excretion
+N0000008869	Decreased Reverse Transcription to DNA
+N0000009979	Decreased Sebaceous Gland Quantity
+N0000008879	Decreased Sensory-Somatic Nervous System Epinephrine Activity
+N0000008889	Decreased Sensory-Somatic Nervous System Organized Electrical Activity
+N0000008899	Decreased Smooth Muscle Acetylcholine Activity
+N0000008909	Decreased Smooth Muscle GABA Activity
+N0000008919	Decreased Smooth Muscle Serotonin Activity
+N0000008929	Decreased Spinal Cord CCK Activity
+N0000008939	Decreased Spinal Cord Glycine Activity
+N0000008949	Decreased Striated Muscle Acetylcholine Activity
+N0000008959	Decreased Striated Muscle Epinephrine Activity
+N0000008969	Decreased Striated Muscle Organized Electrical Activity
+N0000008979	Decreased Sympathetic Dopamine Activity
+N0000008989	Decreased Sympathetic Nerve Growth Factor Activity
+N0000008999	Decreased TRH Activity
+N0000009009	Decreased Tracheo-Bronchial Secretions
+N0000009019	Decreased Ventilatory Gas Flow
+N0000009959	Dephosphorylation Inhibitors
+N0000175719	Depolarizing Neuromuscular Blocker
+N0000175489	Dihydrofolate Reductase Inhibitor Antibacterial
+N0000175799	Dopamine D2 Antagonists
+N0000000219	Dopamine Transporter Interactions
+N0000009029	Embryonic & Fetal Development Alteration
+N0000009039	Endothelial Coagulation Activity Alteration
+N0000011319	Estradiol Antagonists
+N0000178369	Folate Analog
+N0000000229	GABA B Antagonists
+N0000009049	GI Smooth Muscle Tone Alteration
+N0000193549	Genetically-modified Autologous T Cells
+N0000009059	Genitourinary Arterial Vasodilation
+N0000020059	Glucagon-like Peptide-1 (GLP-1) Antagonists
+N0000190989	Glucagon-like Peptide-2 (GLP-2) Receptor Interactions
+N0000000159	Glucocorticoid Receptor Agonists
+N0000020019	Glucosylceramide Synthase Inhibitors
+N0000000119	Glycine Antagonists
+N0000191499	Glycolipid Disialoganglioside-directed Antibody Interactions
+N0000175839	Gonadotropin Releasing Hormone Antagonist
+N0000190119	Growth Hormone Receptor Antagonist
+N0000185499	Guanylate Cyclase Activators
+N0000175589	HMG-CoA Reductase Inhibitor
+N0000184149	Hedgehog Pathway Inhibitor
+N0000009069	Hemic/Lymphatic Activity Alteration
+N0000182639	Hepatitis C Virus NS3/4A Protease Inhibitor
+N0000175519	Histamine-1 Receptor Inhibitor
+N0000193829	Hormonal Agents, Stimulant/Replacement/Modifying (Prostaglandins)
+N0000000149	Hormone Receptor Agonists
+N0000188979	Human Anticoagulant Protein
+N0000184169	Human Blood Coagulation Factor
+N0000183889	Inactivated Hepatitis A Virus Vaccine
+N0000183899	Inactivated Rabies Virus Vaccine
+N0000009079	Increased Acetylcholine Activity
+N0000009089	Increased Aspartate Activity
+N0000009099	Increased Autonomic Nervous System Epinephrine Activity
+N0000009109	Increased Autonomic Nervous System Organized Electrical Activity
+N0000009119	Increased Bradykinin Degradation
+N0000009129	Increased Brain Stem Endorphin Activity
+N0000009139	Increased Brain Stem Nitric Oxide Activity
+N0000009149	Increased Cardiac Muscle Acetylcholine Activity
+N0000009159	Increased Cardiac Muscle GABA Activity
+N0000009169	Increased Cardiac Muscle Serotonin Activity
+N0000009929	Increased Cellular Migration
+N0000009179	Increased Central Nervous System Aspartate Activity
+N0000009189	Increased Central Nervous System Gastrin Activity
+N0000009199	Increased Central Nervous System Substance P Activity
+N0000009209	Increased Cerebellum Enkephalin Activity
+N0000009219	Increased Cerebellum Norepinephrine Activity
+N0000009229	Increased Cerebral Cortex Dopamine Activity
+N0000009239	Increased Cerebral Cortex Nerve Growth Factor Activity
+N0000009249	Increased Cholesterol Absorption
+N0000175979	Increased Coagulation Activity
+N0000009259	Increased Collecting Duct Mg++ Excretion
+N0000009269	Increased Cytokine Production
+N0000009279	Increased Distal Tubule Na+ Excretion
+N0000175359	Increased Diuresis
+N0000009289	Increased Embryonic Implantation
+N0000009299	Increased Enteric Nervous System Dopamine Activity
+N0000009309	Increased Enteric Nervous System Nerve Growth Factor Activity
+N0000009319	Increased Erythroid Cell Production
+N0000010229	Increased Extracellular Communication
+N0000184159	Increased Fibrinogen Concentration
+N0000010249	Increased Fibroblast Migration
+N0000009329	Increased GI Motility
+N0000009339	Increased Glucocorticoid Secretion
+N0000009349	Increased Hematological Cell Destruction
+N0000175629	Increased Histamine Release
+N0000009359	Increased Immunologically Active Molecule Production
+N0000009369	Increased Kinin Production
+N0000009379	Increased Lipogenesis
+N0000009389	Increased Loop of Henle SO4-- Excretion
+N0000175969	Increased Megakaryocyte Maturation
+N0000009399	Increased Metabolic Rate
+N0000009409	Increased Midbrain Epinephrine Activity
+N0000009419	Increased Midbrain Organized Electrical Activity
+N0000009429	Increased Muscular System Brain Derived Neurotropic Activity
+N0000009439	Increased Muscular System Glutamate Activity
+N0000009449	Increased Muscular System VIP Activity
+N0000009459	Increased Organic Ion Synthesis
+N0000009469	Increased PTH Secretion
+N0000175649	Increased Parasympathetic Activity
+N0000009479	Increased Parasympathetic Enkephalin Activity
+N0000009489	Increased Parasympathetic Norepinephrine Activity
+N0000009499	Increased Peripheral Nervous System Dopamine Activity
+N0000009509	Increased Peripheral Nervous System Nerve Growth Factor Activity
+N0000009519	Increased Pinocytosis
+N0000009529	Increased Prostatic Secretion
+N0000009539	Increased Proximal Tubule Mg++ Excretion
+N0000009549	Increased Renal HCO3- Excretion
+N0000009559	Increased Respiratory Secretion Viscosity
+N0000009569	Increased Sensory-Somatic Nervous System Dynorphin Activity
+N0000009579	Increased Sensory-Somatic Nervous System Nitric Oxide Activity
+N0000009589	Increased Small Intestinal Motility
+N0000009599	Increased Smooth Muscle Enkephalin Activity
+N0000009609	Increased Smooth Muscle Norepinephrine Activity
+N0000009619	Increased Spinal Cord Aspartate Activity
+N0000009629	Increased Spinal Cord Gastrin Activity
+N0000009639	Increased Spinal Cord Substance P Activity
+N0000009649	Increased Striated Muscle Endorphin Activity
+N0000009659	Increased Striated Muscle Nitric Oxide Activity
+N0000009669	Increased Sympathetic CCK Activity
+N0000009679	Increased Sympathetic Glycine Activity
+N0000009689	Increased T Lymphocyte Destruction
+N0000009699	Increased Thyroid Hormone Iodination
+N0000009969	Increased Tracheo-Bronchial Mucosal Edema
+N0000009709	Increased Vasopressin Secretion
+N0000009719	Inhibit Uterine Menstrual Phase
+N0000009729	Inhibition Pancreatic Fluid/Electrolyte Secretion
+N0000175709	Interleukin 1 Receptor Antagonists
+N0000193279	Interleukin 17 Receptor A Antagonists
+N0000010279	Interleukin 2 Receptor Antagonists
+N0000193339	Interleukin 4 Receptor alpha-directed Antibody Interactions
+N0000190479	Interleukin 6 Receptor Agonists
+N0000192799	Interleukin-23 Antagonist
+N0000009739	Lipid Metabolism Alteration
+N0000175509	Lipopeptide Antibacterial
+N0000183909	Live Attenuated Rubella Virus Vaccine
+N0000175539	Local Anesthetic
+N0000193839	Metabolic Bone Disease Agents
+N0000009749	Metabolic Rate Alteration
+N0000186779	Microsomal Triglyceride Transfer Protein Inhibitor
+N0000188369	Microsomal Triglyceride Transfer Protein Interactions
+N0000000139	Mineralocorticoid Receptor Antagonists
+N0000188379	Monosaccharide Transporter Interactions
+N0000175399	Mucosal Arteriolar Vasoconstriction
+N0000020069	N-Calcium Channel Receptor Antagonists
+N0000009759	Nervous System Activity Alteration
+N0000185369	Non-Standardized Bacterial Allergenic Extract
+N0000009769	Oncotic Pressure Alteration
+N0000190999	Orexin Receptor Agonists
+N0000190109	Organic Anion Transporting Polypeptide 2B1 Inhibitors
+N0000009779	Ovarian Function Alteration
+N0000175829	Ovum Fertilization Alteration
+N0000191279	Oxaborole Antifungal
+N0000000239	P-Glycoprotein Interactions
+N0000009789	Pancreatic Enzymatic Replacement
+N0000175689	Partial Opioid Agonist
+N0000175959	Peptide Metabolism Alteration
+N0000009799	Peripheral Carotid Chemoreceptor Alteration
+N0000175599	Phosphodiesterase 5 Inhibitor
+N0000000249	Pituitary Hormone Receptor Antagonists
+N0000000089	Plasminogen Activators
+N0000020029	Platelet-derived Growth Factor beta Receptor Inhibitors
+N0000000189	Platelet-derived Growth Factor beta Receptor Interactions
+N0000175499	Polymyxin-class Antibacterial
+N0000009809	Positive Inotropy
+N0000175869	Positron Emitting Activity
+N0000175449	Potassium Channel Agonists
+N0000182729	Potassium Channel Opener
+N0000191259	Programmed Death Receptor-1-directed Antibody Interactions
+N0000191729	Proprotein Convertase Inhibitors
+N0000192339	Prostacyclin Receptor Agonist
+N0000180189	Prostaglandin E1 Agonist
+N0000175889	Protease Inhibitor
+N0000175909	Provitamin D2 Compound
+N0000175879	Psoralen
+N0000175389	Pulmonary Arteriolar Vasodilation
+N0000009819	Pupillary Constriction
+N0000191809	Pyrimidine Analog
+N0000175639	Recombinant Activated Protein C
+N0000009829	Renal Endocrine Activity Alteration
+N0000175899	Renin Inhibitors
+N0000009839	Respiratory/Pulmonary Activity Alteration
+N0000193799	Retinal Pigment Epithelium Alteration
+N0000193789	Rho Kinase Inhibitors
+N0000020079	Secretin Receptor Antagonists
+N0000182159	Selective T Cell Costimulation Modulator
+N0000000169	Serine Proteinase Inhibitors
+N0000185009	Serotonin 2c Receptor Agonists
+N0000000109	Serotonin Uptake Inhibitors
+N0000175749	Serotonin and Norepinephrine Reuptake Inhibitor
+N0000182149	Sigma-1 Agonist
+N0000187059	Sodium-Glucose Cotransporter 2 Inhibitor
+N0000009849	Somatostatin Alteration
+N0000009989	Sperm Death Alteration
+N0000175409	Splanchnic Arteriolar Vasoconstriction
+N0000009859	Stimulate Breast Milk Secretion
+N0000009869	Stimulation Gastric Mucous Secretion
+N0000009879	Striated Muscle Contraction Alteration
+N0000175819	Sucrose-specific Enzyme
+N0000000079	Surfactant Activity
+N0000175769	Sympathomimetic-like Agent
+N0000182829	T Lymphocyte Costimulation Activity Blockade
+N0000175419	Thiazide Diuretic
+N0000191869	Thymidine Phosphorylase Inhibitors
+N0000009889	Thyroid Gland Activity Alteration
+N0000175949	Thyroid Stimulating Hormone
+N0000175609	Topoisomerase Inhibitor
+N0000193849	Transthyretin-directed RNA Interaction
+N0000193859	Tropomyosin Receptor Kinases Inhibitors
+N0000191269	UDP Glucuronosyltransferases Inhibitors
+N0000010259	Ultrasound Contrast Activity
+N0000010219	Ultraviolet B Radiation Absorption
+N0000181819	Uncompetitive NMDA Receptor Antagonists
+N0000009899	Uterine Proliferative Phase Alteration
+N0000191009	Vascular Endothelial Growth Factor Receptor 2 Antagonist
+N0000010269	Vascular Smooth Muscle Tone Alteration
+N0000009909	Vasodilation
+N0000193179	Vasopressin V1 Receptor Antagonists
+N0000020089	Viral Envelope Interactions
+N0000184009	Virus Neutralization
+N0000175849	Vitamin D Analog
+N0000175699	alpha-Adrenergic and beta-Adrenergic Agonist
+N0000175559	alpha-Glucosidase Inhibitor
+N0000175779	beta2-Adrenergic Agonist
+N0000175759	gamma-Aminobutyric Acid-ergic Agonist

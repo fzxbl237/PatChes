@@ -1,0 +1,37 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: variable_name
+      operator: longer_than
+      value: 8
+Citations:
+  - Cited Guidance: In some cases, the standard variable name will be shortened
+      to meet the 8-character variable name requirement...
+    Document: IG v3.4
+    Section: 4.2.8.3
+Core:
+  Id: CDISC.SDTMIG.CG0310
+  Version: '1'
+Description: Raise an error when variable name length is greater than 8.
+Outcome:
+  Message: Variable name length is greater than 8.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0310
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Metadata Check
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Variable
+Severity: Error

@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: ACTARMCD
+      operator: longer_than
+      value: 20
+Citations:
+  - Cited Guidance: Code of actual Arm. ACTARMCD is limited to 20 characters. It is
+      not subject to the character restrictions that apply to TESTCD.
+    Document: IG v3.4
+    Item: Specification
+    Section: '5.2'
+Core:
+  Id: CDISC.SDTMIG.CG0123
+  Version: '1'
+Description: Trigger error if length of ACTARMCD is greater than 20 characters
+Outcome:
+  Message: Length of ACTARMCD is greater than 20 characters
+  Output Variables:
+    - ACTARMCD
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0123
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Length
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - DM
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

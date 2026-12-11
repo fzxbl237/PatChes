@@ -1,0 +1,38 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --BODSYS
+      operator: non_empty
+    - name: --BDSYCD
+      operator: empty
+Citations:
+  - Cited Guidance: Variable Qualifier of --BODSYS
+    Document: SDTM v2.0
+    Item: --BODSYS
+    Section: Events
+Core:
+  Id: CDISC.SDTMIG.CG0082
+  Version: '1'
+Description: Raise an error if --BODSYS is not empty, --BDSYCD is empty
+Outcome:
+  Message: --BODSYS is not empty and --BDSYCD is empty
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0082
+      Version: '2'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Events
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Warning

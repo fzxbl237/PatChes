@@ -1,0 +1,37 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: DOMAIN
+      operator: longer_than
+      value: 2
+Citations:
+  - Cited Guidance: Each domain dataset is distinguished by a unique, two-character
+      code
+    Document: IG v3.4
+    Section: '2.2'
+Core:
+  Id: CDISC.SDTMIG.CG0308
+  Version: '1'
+Description: Raise an error when DOMAIN value length is not equal 2.
+Outcome:
+  Message: Domain value length is not equal 2.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0308
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Length
+Scopes:
+  Classes:
+    Exclude:
+      - Relationship
+  Domains:
+    Exclude:
+      - AP--
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Domain
+Severity: Error

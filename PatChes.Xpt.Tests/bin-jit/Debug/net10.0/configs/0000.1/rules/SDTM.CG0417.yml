@@ -1,0 +1,45 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: QNAM
+      operator: not_matches_regex
+      value: ^[A-Z_][A-Z0-9_]{0,7}$
+Citations:
+  - Cited Guidance: The value in QNAM cannot be longer than 8 characters; nor can
+      it start with a  number (e.g., '1TEST'). QNAM cannot contain characters other
+      than letters; numbers; or underscores.
+    Document: Model v2.0
+    Item: QNAM
+    Section: Supplemental Qualifiers
+Core:
+  Id: CDISC.SDTMIG.CG0417
+  Version: '1'
+Description: Raise an error when QNAM > 8 chars or contains more than only letters
+  in uppercase, numbers and underscores, or starts with a number.
+Outcome:
+  Message: QNAM > 8 chars or contains letters that are in not in uppercase, more than
+    only letters, numbers, underscores, or starts with a number.
+  Output Variables:
+    - IDVAR
+    - IDVARVAL
+    - QNAM
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0417
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Relationship
+  Domains:
+    Include:
+      - SUPP--
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

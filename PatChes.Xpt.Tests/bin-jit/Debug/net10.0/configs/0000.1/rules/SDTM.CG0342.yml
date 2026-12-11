@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --TRT
+      operator: equal_to
+      value: OTHER
+Citations:
+  - Cited Guidance: 'Interventions: If a list of specific treatments is provided along
+      with "Other, Specify", --TRT should be populated with the name of the treatment
+      found in the specified text.'
+    Document: IG v3.4
+    Section: 4.2.7.3
+Core:
+  Id: CDISC.SDTMIG.CG0342
+  Version: '1'
+Description: Raise an error when --TRT = 'OTHER'
+Outcome:
+  Message: --TRT is equal to 'OTHER'
+  Output Variables:
+    - --TRT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0342
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Interventions
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

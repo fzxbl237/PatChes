@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using AtomUI.Controls.Utils;
 using AtomUI.Desktop.Controls;
 using Avalonia.Collections;
-using PatChes.Controls.DataGrid;
 using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.SelectOption;
@@ -17,8 +16,6 @@ using PatChes.Services;
 using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using LiteDB;
-using MapsterMapper;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using SqlSugar;
@@ -32,17 +29,12 @@ public partial class CodeListDialogViewModel: DialogViewModelBase
     private readonly ICommentService _commentService;
     private readonly IVariableService _variableService;
     private readonly ICodeListService _codeListService;
-    private readonly IMessageService _messageService;
-    private readonly INotificationService _notificationService;
-    private readonly ILiteDatabase _liteDatabase;
-    private readonly IMapper _mapper;
-        
-    //public AvaloniaList<Comment> Comments { get; set; } = [];
+    private string? _originalIdToValidateOnRename;
     
     public AvaloniaList<string> Types { get; set; } = ["text", "integer", "float","datetime","date","time",
         "partialDate","partialTime","partialDateTime","incompleteDatetime","durationDatetime","intervalDatetime"];
 
-    public AvaloniaList<string> Terminologies { get; set; } = [string.Empty, "SDTM 2026-03-27"];
+    [ObservableProperty] private IReadOnlyList<string> _terminologies = [string.Empty];
 
     [ObservableProperty]
     private AvaloniaList<CodeListOption> _codeLists = [];
@@ -58,40 +50,39 @@ public partial class CodeListDialogViewModel: DialogViewModelBase
     public AvaloniaList<VariableOption> Variables { get; } = [];
 
     [ObservableProperty] private VariableOption? _selectedVariable;
-    [ObservableProperty] private string _selectedVariableDisplay = string.Empty;
     [ObservableProperty] private bool _isVariableSelectionVisible;
 
     [ObservableProperty] private CodeListDto _codeListDto = new();
 
     [ObservableProperty] private bool _isInEditMode;
     
-    [ObservableProperty] private string? _display;
-    [ObservableProperty] private string _dialogTitle = "Add CodeList";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSubmissionError))]
+    private string? _submissionError;
+
+    [ObservableProperty] private bool _isSubmitting;
+
+    public bool HasSubmissionError => !string.IsNullOrEmpty(SubmissionError);
     
     public CodeListDialogViewModel(
         ISqlSugarClient sqlSugar,
         ICurrentProjectService currentProjectService,
         ICommentService commentService,
         IVariableService variableService,
-        ICodeListService codeListService,
-        IMessageService messageService,
-        INotificationService notificationService,
-        ILiteDatabase liteDatabase,
-        IMapper mapper)
+        ICodeListService codeListService)
     {
         _sqlSugar = sqlSugar;
         _currentProjectService = currentProjectService;
         _commentService = commentService;
         _variableService = variableService;
         _codeListService = codeListService;
-        _messageService = messageService;
-        _notificationService = notificationService;
-        _liteDatabase = liteDatabase;
-        _mapper = mapper;
     }
 
     private void CodeListDtoOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(CodeListDto.UniqueId) or nameof(CodeListDto.Name))
+            SubmissionError = null;
+
         if (e.PropertyName == nameof(CodeListDto.Terminology) && string.IsNullOrWhiteSpace(CodeListDto.Terminology))
         {
             CodeLists.Clear();
@@ -104,23 +95,37 @@ public partial class CodeListDialogViewModel: DialogViewModelBase
         parameters ??= new DialogParameters();
         CodeListDto.PropertyChanged -= CodeListDtoOnPropertyChanged;
         SelectedVariable = null;
-        Display = "Select CodeList";
+        SubmissionError = null;
         IsInEditMode = parameters.TryGetValue<CodeListDto>("Model", out var model);
-        DialogTitle = IsInEditMode ? "Edit CodeList" : "Add CodeList";
-        EnsureTitle(parameters, DialogTitle);
+        _originalIdToValidateOnRename = IsInEditMode && parameters.TryGetValue<bool>("ValidateRenamedId", out var validateRenamedId) && validateRenamedId
+            ? model?.UniqueId ?? string.Empty
+            : null;
+        EnsureTitle(parameters, IsInEditMode ? UiText.Get(UiTextKey.ModifyCodeListTitle) : UiText.Get(UiTextKey.AddCodeList));
         IsVariableSelectionVisible = !IsInEditMode &&
                                      (parameters.ContainsKey("Variable") ||
                                       (parameters.TryGetValue<bool>("SelectVariable", out var selectVariable) && selectVariable));
 
+        // Populate the items before binding the edit model's selection.
+        var versions = await _codeListService.GetSdtmCtVersionsAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+        List<string> terminologies = [string.Empty, .. versions.Select(version => $"SDTM {version}")];
+        var savedTerminology = model is null ? CodeListDto.Terminology : model.Terminology;
+        if (!string.IsNullOrWhiteSpace(savedTerminology) && !terminologies.Contains(savedTerminology))
+            terminologies.Add(savedTerminology);
+        Terminologies = terminologies;
+
         if (IsInEditMode && model != null)
         {
             CodeListDto = model;
-            Display = $"Edit codelist: {model.UniqueId}";
         }
         else if (IsVariableSelectionVisible)
         {
             parameters.TryGetValue<VariableDto>("Variable", out var defaultVariable);
             await LoadVariablesAsync(defaultVariable);
+        }
+        else
+        {
+            await LoadAllCodeListsAsync();
         }
         await LoadComments();
         if (IsInEditMode && CodeListDto.CommentId > 0)
@@ -129,9 +134,6 @@ public partial class CodeListDialogViewModel: DialogViewModelBase
         }
 
         CodeListDto.PropertyChanged += CodeListDtoOnPropertyChanged;
-        // 已存在但不在候选项里的 Terminology 要保留，否则 ComboBox 匹配不到会把值清成空。
-        if (!string.IsNullOrWhiteSpace(CodeListDto.Terminology) && !Terminologies.Contains(CodeListDto.Terminology))
-            Terminologies.Add(CodeListDto.Terminology);
         if (string.IsNullOrWhiteSpace(CodeListDto.Type))
             CodeListDto.Type = Types[0];
     }
@@ -162,19 +164,16 @@ public partial class CodeListDialogViewModel: DialogViewModelBase
     partial void OnSelectedVariableChanged(VariableOption? value)
     {
         var variable = value?.Variable;
+        SubmissionError = null;
         SelectedCodeList = null;
         CodeLists.Clear();
 
         if (variable == null)
         {
-            SelectedVariableDisplay = string.Empty;
-            Display = "Select CodeList";
             LoadAllCodeListsAsync().AwaitWithOpt();
             return;
         }
 
-        SelectedVariableDisplay = $"{variable.DatasetName}.{variable.VariableName}";
-        Display = $"Create codelist for variable: {SelectedVariableDisplay}";
         CodeListDto.Type = variable.DataType ?? Types[0];
         LoadCodeListsForVariableAsync(variable).AwaitWithOpt();
     }
@@ -264,42 +263,111 @@ public partial class CodeListDialogViewModel: DialogViewModelBase
     [RelayCommand]
     private async Task Save()
     {
-        var projectId = _currentProjectService.CurrentProject?.Id ?? 0;
-        if (!IsInEditMode && !string.IsNullOrWhiteSpace(CodeListDto.UniqueId))
+        if (IsSubmitting)
+            return;
+
+        SubmissionError = null;
+        var project = _currentProjectService.CurrentProject;
+        if (project is null)
         {
-            var exists = await _sqlSugar.Queryable<CodeList>()
-                .Where(o => o.ProjectId == projectId
-                            && o.CdiscDataType == _currentProjectService.CdiscDataType
-                            && o.UniqueId == CodeListDto.UniqueId)
-                .AnyAsync();
-            if (exists)
-            {
-                _notificationService.Error($"CodeList {CodeListDto.UniqueId} already exists in the current project.");
-                return;
-            }
+            SubmissionError = UiText.Get(UiTextKey.CodeListSelectProjectError);
+            return;
         }
 
-        CodeListDto.PropertyChanged -= CodeListDtoOnPropertyChanged;
-        var codeList = _mapper.Map<CodeList>(CodeListDto);
-        codeList.ProjectId = projectId;
-        codeList.CdiscDataType = _currentProjectService.CdiscDataType;
-        var dialogResult = new DialogHostResult
+        var variable = SelectedVariable?.Variable;
+        if (IsVariableSelectionVisible && variable is null)
         {
-            Result = DialogButtonResult.Yes,
-            Parameters = new DialogParameters
+            SubmissionError = UiText.Get(UiTextKey.CodeListSelectVariableError);
+            return;
+        }
+
+        var codeList = CodeListDto.ToEntity();
+        if (string.IsNullOrWhiteSpace(codeList.UniqueId))
+        {
+            SubmissionError = UiText.Get(UiTextKey.CodeListEnterIdError);
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(codeList.Name))
+        {
+            SubmissionError = UiText.Get(UiTextKey.CodeListEnterNameError);
+            return;
+        }
+
+        codeList.ProjectId = project.Id;
+        codeList.CdiscDataType = _currentProjectService.CdiscDataType;
+        IsSubmitting = true;
+        try
+        {
+            var validateRename = _originalIdToValidateOnRename != null && codeList.UniqueId != _originalIdToValidateOnRename;
+            if (!IsInEditMode ? await CodeListIdExistsAsync(codeList) : validateRename && await RenamedCodeListIdExistsAsync(codeList))
             {
-                { "CodeList", codeList },
-                { "Model", IsInEditMode ? CodeListDto : null },
-                { "Variable", SelectedVariable?.Variable }
+                SubmissionError = string.Format(UiText.Get(UiTextKey.CodeListIdExistsError), codeList.UniqueId);
+                return;
             }
-        };
-        Close(dialogResult );
+
+            CodeListDto.PropertyChanged -= CodeListDtoOnPropertyChanged;
+            Close(new DialogHostResult
+            {
+                Result = DialogButtonResult.Yes,
+                Parameters = new DialogParameters
+                {
+                    { "CodeList", codeList },
+                    { "Model", IsInEditMode ? CodeListDto : null },
+                    { "Variable", variable }
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            SubmissionError = string.Format(UiText.Get(UiTextKey.CodeListSubmitFailedError), ex.Message);
+        }
+        finally
+        {
+            IsSubmitting = false;
+        }
+    }
+
+    private async Task<bool> CodeListIdExistsAsync(CodeList codeList)
+    {
+        // Do not let SqlSugar dynamically compile captured member expressions under Native AOT.
+        const string sql = """
+            SELECT 1 FROM [CodeList]
+            WHERE ProjectId = @projectId AND CdiscDataType = @dataType AND UniqueId = @uniqueId
+            LIMIT 1
+            """;
+        using var reader = await _sqlSugar.AsTenant().GetConnectionScope("project").Ado.GetDataReaderAsync(sql,
+            new SugarParameter("@projectId", codeList.ProjectId),
+            new SugarParameter("@dataType", (int)codeList.CdiscDataType),
+            new SugarParameter("@uniqueId", codeList.UniqueId));
+        return reader.Read();
     }
     
+    private async Task<bool> RenamedCodeListIdExistsAsync(CodeList codeList)
+    {
+        const string sql = """
+            SELECT UniqueId FROM [CodeList]
+            WHERE ProjectId = @projectId AND CdiscDataType = @dataType AND Id <> @id AND UniqueId IS NOT NULL
+            """;
+        using var reader = await _sqlSugar.AsTenant().GetConnectionScope("project").Ado.GetDataReaderAsync(sql,
+            new SugarParameter("@projectId", codeList.ProjectId),
+            new SugarParameter("@dataType", (int)codeList.CdiscDataType),
+            new SugarParameter("@id", codeList.Id));
+        var id = codeList.UniqueId?.Trim();
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(0).Trim(), id, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
     [RelayCommand]
     private void Cancel()
     {
+        if (IsSubmitting)
+            return;
+
         CodeListDto.PropertyChanged -= CodeListDtoOnPropertyChanged;
-        Close(new DialogHostResult{Result = DialogButtonResult.Cancel} );
+        Close(new DialogHostResult { Result = DialogButtonResult.Cancel });
     }
 }

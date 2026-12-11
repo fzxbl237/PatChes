@@ -66,14 +66,14 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
     private int _codeListId;
     
     private readonly SourceCache<TermDto,int> _sourceCache = new(o=>o.Id);
+    private readonly Dictionary<TermDto, Task> _pendingTermUpdates = [];
+    private bool _updatingCodeListId;
     
     private readonly ReadOnlyObservableCollection<TermDto> _terms;
     private IDisposable? _activeProjectRefresh;
     public ReadOnlyObservableCollection<TermDto> Terms => _terms;
     
     
-    [ObservableProperty] private TermOptionsAsyncLoader _termOptionsLoader;
-
     public TermsViewModel(ITermService termService,
         ISqlSugarClient sqlSugar,
         ICodeListService codeListService,
@@ -94,7 +94,6 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         _currentProjectService = currentProjectService;
         _validator = validator;
         _lookupStore = lookupStore;
-        TermOptionsLoader = new TermOptionsAsyncLoader(codeListService);
         CodeListOptionsLoader = CodeListOptionsAsyncLoader.ForTerm(codeListService);
 
         var filter = this.WhenValueChanged(t => t.SearchText)
@@ -138,13 +137,34 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
     private void UnregisterTermDtoPropertyChanged(TermDto termDto)
     {
         termDto.PropertyChanged -= TermDtoOnPropertyChanged;
+        _pendingTermUpdates.Remove(termDto);
     }
 
     private void TermDtoOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is not TermDto termDto || e.PropertyName == nameof(TermDto.IsSelected))
+        if (sender is not TermDto termDto || string.IsNullOrWhiteSpace(e.PropertyName))
             return;
 
+        if (_updatingCodeListId && e.PropertyName == nameof(TermDto.CodeListUniqueId))
+            return;
+
+        if (e.PropertyName == nameof(TermDto.DecodedValueConsistent))
+        {
+            HandleDecodedValueConsistentChanged(termDto);
+            return;
+        }
+
+        if (e.PropertyName is not (
+                nameof(TermDto.CodeListUniqueId) or
+                nameof(TermDto.Name) or
+                nameof(TermDto.DecodedValue) or
+                nameof(TermDto.Order) or
+                nameof(TermDto.Code)))
+        {
+            return;
+        }
+
+        termDto.HasChanged = true;
         if (!HasChanges)
             HasChanges = true;
 
@@ -153,20 +173,16 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
             case nameof(TermDto.CodeListUniqueId):
                 HandleCodeListUniqueIdChanged(termDto);
                 break;
-            case nameof(TermDto.IsNameDuplicate):
-                HandleIsNameDuplicateChanged(termDto);
-                break;
             case nameof(TermDto.Name):
-                HandleNameChanged(termDto);
+                var update = HandleNameChangedAsync(termDto);
+                _pendingTermUpdates[termDto] = update;
+                update.AwaitWithOpt();
                 break;
             case nameof(TermDto.DecodedValue):
                 UpdateDecodedValueConsistent(_sourceCache.Items);
                 break;
             case nameof(TermDto.Order):
                 _sourceCache.AddOrUpdate(termDto);
-                break;
-            case nameof(TermDto.DecodedValueConsistent):
-                HandleDecodedValueConsistentChanged(termDto);
                 break;
         }
     }
@@ -182,61 +198,43 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
     private void HandleCodeListUniqueIdChanged(TermDto termDto)
     {
         var codeListUniqueId = termDto.CodeListUniqueId;
-        if (!string.IsNullOrWhiteSpace(codeListUniqueId))
-        {
-            _lookupStore.CodeListsByUniqueId.TryGetValue(codeListUniqueId, out CodeList? codeList);
-            if (codeList != null)
-            {
-                termDto.CodeList = codeList;
-                termDto.CodeListId = codeList.Id;
-            }
-            else
-            {
-                termDto.CodeList = null;
-                termDto.CodeListId = 0;
-            }
-        }
+        var codeList = !string.IsNullOrWhiteSpace(codeListUniqueId)
+            ? _lookupStore.CodeListsByUniqueId.GetValueOrDefault(codeListUniqueId)
+            : null;
+        termDto.CodeList = codeList;
+        termDto.CodeListId = codeList?.Id ?? 0;
 
         if(!string.IsNullOrWhiteSpace(termDto.Name))
             termDto.Name = string.Empty;
         Observable.StartAsync(async () =>
         {
-            await _validator.ValidateDtoAsync(termDto, "CodeListUniqueId");
-            _sourceCache.AddOrUpdate(termDto);
-        });
-        MarkDuplicates();
-    }
-
-    private void HandleIsNameDuplicateChanged(TermDto termDto)
-    {
-        Observable.StartAsync(async () =>
-        {
-            await _validator.ValidateDtoAsync(termDto, "Name");
+            var changed = MarkDuplicates(_sourceCache.Items);
+            await _validator.ValidateDtoAsync(termDto, nameof(TermDto.CodeListUniqueId), nameof(TermDto.Name));
+            await RevalidateDuplicateChangesAsync(changed, termDto);
             _sourceCache.AddOrUpdate(termDto);
         });
     }
 
-    private void HandleNameChanged(TermDto termDto)
+    private async Task HandleNameChangedAsync(TermDto termDto)
     {
-        Observable.StartAsync(async () =>
-        {
-            var codeListTerm = await _codeListService.GetCodeListTermByCodeAsync(
-                termDto.CodeList?.Code,
-                termDto.Name);
-            if (codeListTerm != null)
-            {
-                termDto.Code = codeListTerm.Code;
-                termDto.DecodedValue = codeListTerm.DecodedValue;
-            }
-            else
-            {
-                termDto.Code = string.Empty;
-                termDto.DecodedValue = string.Empty;
-            }
-            MarkDuplicates();
-            await _validator.ValidateDtoAsync(termDto,"Name");
-            _sourceCache.AddOrUpdate(termDto);
-        });
+        var name = termDto.Name;
+        var codeList = termDto.CodeList;
+        var previousDecode = termDto.DecodedValue;
+        var loader = TermOptionsAsyncLoader.ForCodeList(_codeListService, codeList);
+        var termDefault = string.IsNullOrWhiteSpace(name) ? null :
+            (await loader.LoadTermDefaultsAsync(CancellationToken.None)).FirstOrDefault(term => term.CodeValue == name);
+        var current = _sourceCache.Lookup(termDto.Id);
+        if (termDto.Name != name || !ReferenceEquals(termDto.CodeList, codeList) ||
+            !current.HasValue || !ReferenceEquals(current.Value, termDto))
+            return;
+
+        termDto.Code = termDefault == null ? string.Empty : termDefault.Code;
+        if (termDto.DecodedValue == previousDecode)
+            termDto.DecodedValue = termDefault == null ? string.Empty : termDefault.DecodedValue;
+        var changed = MarkDuplicates(_sourceCache.Items);
+        await _validator.ValidateDtoAsync(termDto, nameof(TermDto.Name));
+        await RevalidateDuplicateChangesAsync(changed, termDto);
+        _sourceCache.AddOrUpdate(termDto);
     }
 
     private void UnregisterAllTermDtoPropertyChanged()
@@ -296,6 +294,7 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
             var terms = await _termService.GetAllTermDtosAsync();
             cancellationToken.ThrowIfCancellationRequested();
             UpdateDecodedValueConsistent(terms);
+            MarkDuplicates(terms);
             foreach (var termDto in terms)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -331,8 +330,8 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
     {
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Term" },
-            { "Message", $"Are you sure you want to delete term {termDto.Name}?" }
+            { "Title", UiText.Get(UiTextKey.DeleteTermTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteTermMessage), termDto.Name) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;
@@ -343,7 +342,7 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         {
             o.Remove(termDto);
         });
-        MarkDuplicates();
+        await RefreshDuplicatesValidationAsync();
         UpdateDecodedValueConsistent(_sourceCache.Items);
         _messageService.Success("Term deleted successfully.");
     }
@@ -360,8 +359,8 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
 
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Selected Terms" },
-            { "Message", $"Are you sure you want to delete {selectedTerms.Count} selected term(s)?" }
+            { "Title", UiText.Get(UiTextKey.DeleteSelectedTermsTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteSelectedTermsMessage), selectedTerms.Count) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;
@@ -373,7 +372,7 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         }
 
         _sourceCache.Remove(selectedTerms);
-        MarkDuplicates();
+        await RefreshDuplicatesValidationAsync();
         UpdateDecodedValueConsistent(_sourceCache.Items);
         _notificationService.Success($"{selectedTerms.Count} term(s) deleted successfully.");
     }
@@ -402,6 +401,7 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         if (changedTerms.Count == 0)
             return;
 
+        await Task.WhenAll(changedTerms.Select(term => _pendingTermUpdates.GetValueOrDefault(term, Task.CompletedTask)));
         await _termService.SaveTermsAsync(changedTerms);
         _messageService.Success("Terms saved successfully.");
         await LoadTermsAsync();
@@ -419,13 +419,63 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
     [RelayCommand]
     private void PreparingCellForEdit(DataGridPreparingCellForEditEventArgs e)
     {
-        if (!string.Equals(e.Column.Header?.ToString(), "Term", StringComparison.Ordinal))
-            return;
-        if (e.Row.DataContext is not TermDto termDto)
+        if (e.Column is not DataGridAutoCompleteColumn { BindingPath: nameof(TermDto.Name) } ||
+            e.Row.DataContext is not TermDto termDto || e.EditingElement is not AutoComplete editor)
             return;
 
-        TermOptionsLoader.CodeListCode = termDto.CodeList?.Code;
-        TermOptionsLoader.CodeListReference = null;
+        editor.OptionsAsyncLoader = TermOptionsAsyncLoader.ForCodeList(_codeListService, termDto.CodeList);
+        editor.IsAllowClear = true;
+    }
+
+    [RelayCommand]
+    private async Task EditCodeListAsync(TermDto? term)
+    {
+        if (term?.CodeList is not { Id: > 0 } codeList || !IsCurrentProject())
+            return;
+
+        var result = await _dialogHostService.ShowDialogAsync("CodeListDialog", new DialogParameters
+        {
+            { "Model", codeList.ToDto() },
+            { "ValidateRenamedId", true }
+        });
+        if (result.Result != DialogButtonResult.Yes ||
+            result.Parameters?.TryGetValue<CodeListDto>("Model", out var updatedCodeList) != true ||
+            !IsCurrentProject())
+            return;
+
+        // Finish any pending defaults that were requested against the original parent.
+        await Task.WhenAll(_sourceCache.Items.Where(item => item.CodeListId == codeList.Id)
+            .Select(item => _pendingTermUpdates.GetValueOrDefault(item, Task.CompletedTask)).ToArray());
+        var renamed = updatedCodeList.UniqueId != codeList.UniqueId;
+        if (!IsCurrentProject() ||
+            await _codeListService.UpdateCodeListAsync(updatedCodeList, updateReferenceIds: renamed) == 0 || !IsCurrentProject())
+            return;
+
+        var updatedParent = updatedCodeList.ToEntity();
+        var affected = _sourceCache.Items.Where(item => item.CodeListId == codeList.Id).ToList();
+        _updatingCodeListId = true;
+        try
+        {
+            foreach (var item in affected)
+            {
+                item.CodeList = updatedParent;
+                if (renamed)
+                    item.CodeListUniqueId = updatedParent.UniqueId;
+            }
+        }
+        finally
+        {
+            _updatingCodeListId = false;
+        }
+        if (renamed)
+        {
+            _sourceCache.AddOrUpdate(affected);
+            await RefreshDuplicatesValidationAsync();
+        }
+        _messageService.Success("Code list updated successfully.");
+
+        bool IsCurrentProject() => _currentProjectService.CurrentProject?.Id == codeList.ProjectId &&
+                                   _currentProjectService.CdiscDataType == codeList.CdiscDataType;
     }
 
     [RelayCommand]
@@ -435,40 +485,44 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         if (codeList == null)
             return;
 
-        var codeListDto = new CodeListDto
-        {
-            Id = codeList.Id,
-            UniqueId = codeList.UniqueId,
-            Name = codeList.Name,
-            Code = codeList.Code,
-            Type = codeList.Type,
-            Terminology = codeList.Terminology,
-            CommentId = codeList.CommentId,
-            Comment = codeList.Comment,
-            CommentUniqueId = codeList.CommentUniqueId,
-            DeveloperNotes = codeList.DeveloperNotes,
-            ProjectId = codeList.ProjectId,
-            CdiscDataType = codeList.CdiscDataType
-        };
-
         var result = await _dialogHostService.ShowDialogAsync("EditTermsDialog", new DialogParameters
         {
-            { "Model", codeListDto }
+            { "Model", codeList.ToDto() }
         });
-        if (result.Result == DialogButtonResult.Yes)
-        {
-            await LoadTermsAsync();
-            _messageService.Success("Terms updated successfully.");
-        }
+        if (result.Result != DialogButtonResult.Yes ||
+            result.Parameters?.TryGetValue<CodeListDto>("Model", out var updatedCodeList) != true)
+            return;
+
+        await _codeListService.UpdateCodeListWithTermsAsync(updatedCodeList);
+        await LoadTermsAsync();
+        _messageService.Success("Terms updated successfully.");
     }
 
-    private void MarkDuplicates()
+    private static List<TermDto> MarkDuplicates(IEnumerable<TermDto> items)
     {
-        _sourceCache.Items.MarkDuplicates(
-            o => new {Name=o.Name,
-                CodeListId=o.CodeListUniqueId},
+        return items.SyncDuplicates(
+            o => (
+                CodeListId: o.CodeListUniqueId?.Trim().ToUpperInvariant() ?? string.Empty,
+                Name: o.Name?.Trim().ToUpperInvariant() ?? string.Empty),
+            term => term.IsNameDuplicate,
             (term, isDuplicate) => term.IsNameDuplicate = isDuplicate,
-            key => !string.IsNullOrWhiteSpace(key.Name) && !string.IsNullOrWhiteSpace(key.CodeListId));
+            key => key.CodeListId.Length > 0 && key.Name.Length > 0);
+    }
+
+    private async Task RefreshDuplicatesValidationAsync()
+    {
+        var changed = MarkDuplicates(_sourceCache.Items);
+        await RevalidateDuplicateChangesAsync(changed);
+    }
+
+    private async Task RevalidateDuplicateChangesAsync(List<TermDto> changed, TermDto? exclude = null)
+    {
+        foreach (var affected in changed)
+        {
+            if (ReferenceEquals(affected, exclude))
+                continue;
+            await _validator.ValidateDtoAsync(affected, nameof(TermDto.Name));
+        }
     }
     
     

@@ -9,12 +9,12 @@ using PatChes.Models.Enums;
 using PatChes.Services.Interface;
 using FluentValidation;
 using FluentValidation.Results;
-using MapsterMapper;
 using SqlSugar;
+using static PatChes.Services.VariableService;
 
 namespace PatChes.Services;
 
-public class IssueService(ISqlSugarClient sqlSugar, IMapper mapper) : IIssueService
+public class IssueService(ISqlSugarClient sqlSugar) : IIssueService
 {
     public async Task SyncIssuesAsync<TDto>(TDto dto, string entityType, int entityId,int projectId,CdiscDataType cdiscDataType, IEnumerable<ValidationFailure> failures)
         where TDto : BaseDto
@@ -82,34 +82,28 @@ public class IssueService(ISqlSugarClient sqlSugar, IMapper mapper) : IIssueServ
         if (dtos.Count == 0)
             return;
 
-        var contexts = dtos
-            .Select(dto => new
-            {
-                Dto = dto,
-                EntityId = entityIdSelector(dto)
-            })
+        var dataTypes = dtos
+            .Select(dto => (Dto: dto, EntityId: entityIdSelector(dto)))
             .Where(item => item.EntityId > 0)
-            .GroupBy(item => (item.Dto.ProjectId, item.Dto.CdiscDataType))
-            .ToList();
+            .GroupBy(item => item.Dto.CdiscDataType);
 
-        foreach (var context in contexts)
+        foreach (var dataType in dataTypes)
         {
-            var entityIds = context.Select(item => item.EntityId).Distinct().ToList();
-            var issues = await sqlSugar.Queryable<Issue>()
-                .Where(x => x.EntityType == entityType &&
-                            x.ProjectId == context.Key.ProjectId &&
-                            x.CdiscDataType == context.Key.CdiscDataType &&
-                            entityIds.Contains(x.EntityId))
-                .ToListAsync();
-            var issuesByEntity = issues
-                .GroupBy(issue => issue.EntityId)
-                .ToDictionary(group => group.Key, group => BuildErrorDictionary(group));
-
-            foreach (var item in context)
+            var cdiscDataType = dataType.Key;
+            // Bound the IN clause without issuing a separate query for every project.
+            foreach (var projects in dataType.GroupBy(item => item.Dto.ProjectId).Chunk(500))
             {
-                item.Dto.SetErrorDictionary(issuesByEntity.TryGetValue(item.EntityId, out var errors)
-                    ? errors
-                    : new Dictionary<string, List<DataGridValidationResult>>());
+                var projectIds = projects.Select(project => project.Key).ToArray();
+                var issues = await sqlSugar.Queryable<Issue>()
+                    .Where(x => x.EntityType == entityType &&
+                                projectIds.Contains(x.ProjectId) &&
+                                x.CdiscDataType == cdiscDataType)
+                    .ToListAsync();
+                var issuesByEntity = issues.ToLookup(issue => (issue.ProjectId, issue.EntityId));
+
+                foreach (var project in projects)
+                foreach (var item in project)
+                    item.Dto.SetErrorDictionary(BuildErrorDictionary(issuesByEntity[(project.Key, item.EntityId)]));
             }
         }
     }
@@ -144,22 +138,39 @@ public class IssueService(ISqlSugarClient sqlSugar, IMapper mapper) : IIssueServ
                 })))
                 .ToList();
 
-            await sqlSugar.Ado.BeginTranAsync();
+            var projectDb = sqlSugar.AsTenant().GetConnectionScope("project");
+            var ado = projectDb.Ado;
+            await ado.BeginTranAsync();
             try
             {
-                await sqlSugar.Deleteable<Issue>()
-                    .Where(x => x.EntityType == entityType &&
-                                x.ProjectId == context.Key.ProjectId &&
-                                x.CdiscDataType == context.Key.CdiscDataType &&
-                                entityIds.Contains(x.EntityId))
-                    .ExecuteCommandAsync();
+                // SqlSugar dynamically evaluates captured tuple members in expression predicates under Native AOT.
+                foreach (var batch in entityIds.Chunk(500))
+                {
+                    var parameters = new List<SugarParameter>(batch.Length + 3)
+                    {
+                        new("@entityType", entityType),
+                        new("@projectId", context.Key.ProjectId),
+                        new("@dataType", (int)context.Key.CdiscDataType)
+                    };
+                    var placeholders = new string[batch.Length];
+                    for (var i = 0; i < batch.Length; i++)
+                    {
+                        placeholders[i] = $"@id{i}";
+                        parameters.Add(new SugarParameter(placeholders[i], batch[i]));
+                    }
+                    await ado.ExecuteCommandAsync($"""
+                        DELETE FROM [Issue]
+                        WHERE EntityType = @entityType AND ProjectId = @projectId AND CdiscDataType = @dataType
+                          AND EntityId IN ({string.Join(", ", placeholders)})
+                        """, parameters.ToArray());
+                }
                 if (issues.Count > 0)
-                    await sqlSugar.Insertable(issues).ExecuteCommandAsync();
-                await sqlSugar.Ado.CommitTranAsync();
+                    await projectDb.Insertable(issues).ExecuteCommandAsync();
+                await ado.CommitTranAsync();
             }
             catch
             {
-                await sqlSugar.Ado.RollbackTranAsync();
+                await ado.RollbackTranAsync();
                 throw;
             }
         }
@@ -188,12 +199,33 @@ public class IssueService(ISqlSugarClient sqlSugar, IMapper mapper) : IIssueServ
 
     public async Task<List<IssueDto>> GetProjectIssuesAsync(int projectId, CdiscDataType cdiscDataType)
     {
-        return await sqlSugar.Queryable<Issue>()
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType == cdiscDataType)
-            .OrderBy(x => x.Severity == "Error" ? 0 : 1)
-            .OrderByDescending(x => x.UpdatedAt)
-            .Select<IssueDto>()
-            .ToListAsync();
+        const string sql = """
+            SELECT Id, ProjectId, CdiscDataType, EntityType, EntityId, PropertyName, ErrorMessage,
+                   Severity, IssueCode, CreatedAt, UpdatedAt
+            FROM [Issue]
+            WHERE ProjectId = @projectId AND CdiscDataType = @dataType
+            ORDER BY CASE WHEN Severity = 'Error' THEN 0 ELSE 1 END, UpdatedAt DESC
+            """;
+        using var reader = await OpenProjectMetadataReaderAsync(sqlSugar, sql, projectId, cdiscDataType);
+        var issues = new List<IssueDto>();
+        while (reader.Read())
+        {
+            issues.Add(new IssueDto
+            {
+                Id = reader.GetInt32(0),
+                ProjectId = reader.GetInt32(1),
+                CdiscDataType = (CdiscDataType)reader.GetInt32(2),
+                EntityType = reader.GetString(3),
+                EntityId = reader.GetInt32(4),
+                PropertyName = reader.GetString(5),
+                ErrorMessage = reader.GetString(6),
+                Severity = GetStringOrNull(reader, 7),
+                IssueCode = GetStringOrNull(reader, 8),
+                CreatedAt = reader.GetDateTime(9),
+                UpdatedAt = reader.GetDateTime(10)
+            });
+        }
+        return issues;
     }
 
     public async Task<int> DeleteIssuesAsync(int projectId, CdiscDataType cdiscDataType, IReadOnlyList<int> issueIds)

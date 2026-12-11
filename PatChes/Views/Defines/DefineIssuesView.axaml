@@ -13,6 +13,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="clr-namespace:PatChes.ViewModels.Defines"
+    xmlns:loc="using:PatChes"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <atom:Skeleton
         HorizontalAlignment="Stretch"
@@ -22,9 +23,9 @@
         VerticalAlignment="Stretch">
         <customGrid:DataGrid
             x:Name="DefineIssuesGrid"
-            Background="White"
-            BorderBrush="#D0D0D0"
-            BorderThickness="0.5"
+            Background="{DynamicResource PatChesSurfaceBrush}"
+            BorderBrush="{DynamicResource PatChesBorderBrush}"
+            BorderThickness="{DynamicResource PatChesHairlineThickness}"
             ColumnHeaderHeight="34"
             IsReadOnly="False"
             ItemsSource="{Binding Issues}"
@@ -48,15 +49,15 @@
             <customGrid:DataGrid.SearchBarRightContent>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <atom:Button
-                        Color="Primary"
+                        Color="Default"
                         Command="{Binding ValidateDefineXmlCommand}"
-                        Content="Validate Define XML"
+                        Content="{loc:UiText ValidateDefineXml}"
                         Icon="{antd-icons:AntDesignIconProvider Kind=SafetyCertificateOutlined}"
                         Variant="Solid" />
                     <atom:Button
                         Color="Default"
                         Command="{Binding LoadDataCommand}"
-                        Content="Refresh"
+                        Content="{loc:UiText Refresh}"
                         Icon="{antd-icons:AntDesignIconProvider Kind=ReloadOutlined}"
                         Variant="Solid" />
                 </StackPanel>

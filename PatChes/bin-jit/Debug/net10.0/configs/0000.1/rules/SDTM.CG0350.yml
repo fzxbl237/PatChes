@@ -1,0 +1,39 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --SCAT
+      operator: equal_to
+      value: DOMAIN
+Citations:
+  - Cited Guidance: Values for --CAT and --SCAT should not be redundant with the domain name
+      or dictionary classification provided by --DECOD and --BODSYS.
+    Document: IG v3.4
+    Section: 4.2.6
+Core:
+  Id: CDISC.SDTMIG.CG0350
+  Version: '1'
+Description: Raise an error when --SCAT = DOMAIN.
+Outcome:
+  Message: --SCAT is equal to DOMAIN.
+  Output Variables:
+    - --SCAT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0350
+      Version: '1'
+    Version: '2.0'
+Rule Type: Uniqueness
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

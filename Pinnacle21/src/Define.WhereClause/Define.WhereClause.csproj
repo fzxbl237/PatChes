@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Pinnacle21.Define</RootNamespace>
+    <AssemblyName>Define.WhereClause</AssemblyName>
+    <Version>4.0.0</Version>
+  </PropertyGroup>
+</Project>

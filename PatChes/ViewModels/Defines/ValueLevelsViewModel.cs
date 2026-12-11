@@ -25,8 +25,7 @@ using DynamicData;
 using DynamicData.Binding;
 using FluentValidation;
 using LiteDB;
-using MapsterMapper;
-using Net.Pinnacle21.Define.Parser;
+using Pinnacle21.Define.Parser;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using PatChes.ViewModels.Dialogs;
@@ -53,7 +52,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     private readonly PatChes.Services.IDialogService _dialogService;
     private readonly ICurrentProjectService _currentProjectService;
     private readonly ISdtmXptImportService _sdtmXptImportService;
-    private readonly IMapper _mapper;
     private readonly IValidator<ValueLevelDto> _validator;
     private readonly ILookupStore _lookupStore;
     private CancellationTokenSource? _valueLevelImportCancellationTokenSource;
@@ -115,7 +113,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         PatChes.Services.IDialogService dialogService,
         ICurrentProjectService currentProjectService,
         ISdtmXptImportService sdtmXptImportService,
-        IMapper mapper,
         IValidator<ValueLevelDto> validator,
         ILookupStore lookupStore)
     {
@@ -135,7 +132,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         _dialogService = dialogService;
         _currentProjectService = currentProjectService;
         _sdtmXptImportService = sdtmXptImportService;
-        _mapper = mapper;
         _validator = validator;
         _lookupStore = lookupStore;
         DatasetOptionsLoader = new DatasetOptionsAsyncLoader(datasetService);
@@ -164,7 +160,11 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (sender is not ValueLevelDto valueLevelDto || string.IsNullOrWhiteSpace(e.PropertyName))
             return;
 
-        if (e.PropertyName is nameof(ValueLevelDto.HasChanged) or nameof(ValueLevelDto.IsSelected))
+        if (e.PropertyName is nameof(ValueLevelDto.HasChanged) or
+            nameof(ValueLevelDto.IsSelected) or
+            nameof(ValueLevelDto.IsWhereClauseDuplicate) or
+            nameof(ValueLevelDto.IsWhereClauseEffective) or
+            nameof(ValueLevelDto.HasErrors))
             return;
 
         Observable.StartAsync(async () =>
@@ -176,9 +176,9 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                     valueLevelDto = await UpdateWhereClausesAsync(valueLevelDto);
                     valueLevelDto.IsWhereClauseEffective = valueLevelDto.WhereClauses?
                         .All(whereClauseDto => whereClauseDto.VariableEntity != null) ?? true;
+                    var changed = MarkDuplicates(_sourceCache.Items);
                     await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.WhereClause));
-                    MarkDuplicates();
-                    await ValidateWhereClauseDuplicatesAsync();
+                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto);
                     break;
                 }
                 case nameof(ValueLevelDto.Type):
@@ -192,9 +192,9 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                     var datasetEntity = await _datasetService.GetDatasetByName(valueLevelDto.Dataset);
                     valueLevelDto.DatasetEntity = datasetEntity;
                     valueLevelDto.DatasetId = datasetEntity?.Id ?? 0;
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Dataset));
-                    MarkDuplicates();
-                    await ValidateWhereClauseDuplicatesAsync();
+                    var changed = MarkDuplicates(_sourceCache.Items);
+                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Dataset), nameof(ValueLevelDto.WhereClause));
+                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto);
                     break;
                 }
                 case nameof(ValueLevelDto.Variable):
@@ -203,18 +203,18 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                         valueLevelDto.DatasetId, valueLevelDto.Variable);
                     valueLevelDto.VariableEntity = variableEntity;
                     valueLevelDto.VariableId = variableEntity?.Id ?? 0;
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Variable));
-                    MarkDuplicates();
-                    await ValidateWhereClauseDuplicatesAsync();
+                    var changed = MarkDuplicates(_sourceCache.Items);
+                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Variable), nameof(ValueLevelDto.WhereClause));
+                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto);
                     break;
                 }
                 case nameof(ValueLevelDto.WhereClauses):
-                    MarkDuplicates();
-                    await ValidateWhereClauseDuplicatesAsync();
-                    break;
-                case nameof(ValueLevelDto.IsWhereClauseDuplicate):
+                {
+                    var changed = MarkDuplicates(_sourceCache.Items);
                     await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.WhereClause));
+                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto);
                     break;
+                }
                 case nameof(ValueLevelDto.Label):
                     await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Label));
                     break;
@@ -343,35 +343,37 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         valueLevelDto.PropertyChanged -= ValueLevelDtoOnPropertyChanged;
     }
 
-    private void MarkDuplicates()
+    private static List<ValueLevelDto> MarkDuplicates(IEnumerable<ValueLevelDto> items)
     {
-        foreach (var valueLevel in _sourceCache.Items)
-        {
-            valueLevel.IsWhereClauseDuplicate = false;
-            foreach (var whereClause in valueLevel.WhereClauses ?? [])
-                whereClause.IsDuplicate = false;
-        }
-
-        _sourceCache.Items.MarkDuplicates(
+        return items.SyncDuplicates(
             valueLevel => (
-                valueLevel.Dataset ?? string.Empty,
-                valueLevel.Variable ?? string.Empty,
-                valueLevel.WhereClause ?? string.Empty),
+                Dataset: valueLevel.Dataset?.Trim().ToUpperInvariant() ?? string.Empty,
+                Variable: valueLevel.Variable?.Trim().ToUpperInvariant() ?? string.Empty,
+                WhereClause: valueLevel.WhereClause?.Trim().ToUpperInvariant() ?? string.Empty),
+            valueLevel => valueLevel.IsWhereClauseDuplicate,
             (valueLevel, isDuplicate) =>
             {
                 valueLevel.IsWhereClauseDuplicate = isDuplicate;
                 foreach (var whereClause in valueLevel.WhereClauses ?? [])
                     whereClause.IsDuplicate = isDuplicate;
             },
-            key => !string.IsNullOrWhiteSpace(key.Item1)
-                   && !string.IsNullOrWhiteSpace(key.Item2)
-                   && !string.IsNullOrWhiteSpace(key.Item3));
+            key => key.Dataset.Length > 0 && key.Variable.Length > 0 && key.WhereClause.Length > 0);
     }
 
-    private async Task ValidateWhereClauseDuplicatesAsync()
+    private async Task RefreshDuplicatesValidationAsync()
     {
-        foreach (var valueLevel in _sourceCache.Items)
+        var changed = MarkDuplicates(_sourceCache.Items);
+        await RevalidateWhereClauseDuplicatesAsync(changed);
+    }
+
+    private async Task RevalidateWhereClauseDuplicatesAsync(List<ValueLevelDto> changed, ValueLevelDto? exclude = null)
+    {
+        foreach (var valueLevel in changed)
+        {
+            if (ReferenceEquals(valueLevel, exclude))
+                continue;
             await _validator.ValidateDtoAsync(valueLevel, nameof(ValueLevelDto.WhereClause));
+        }
     }
     
     private async Task<ValueLevelDto> UpdateWhereClausesAsync(ValueLevelDto dto)
@@ -590,7 +592,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             }
 
             _sourceCache.AddOrUpdate(entities);
-            MarkDuplicates();
+            await RefreshDuplicatesValidationAsync();
             HasChanges = false;
             ValueLevelImportProgress = 100;
             ValueLevelImportProgressText = "Value level import completed";
@@ -772,8 +774,8 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             "BatchUpdateVariableDimensionsDialog",
             new DialogParameters
             {
-                { "DatasetName", "All Value Levels" },
-                { "Message", "Select value levels to update using Length and decimal places from the matching XPT rows:" },
+                { "DatasetName", UiText.Get(UiTextKey.AllValueLevels) },
+                { "Message", UiText.Get(UiTextKey.BatchUpdateValueLevelsHint) },
                 { "ShowWhereClause", true },
                 { "Differences", differences }
             });
@@ -865,8 +867,8 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     {
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Value Level" },
-            { "Message", $"Are you sure you want to delete value level {valueLevelDto.Dataset}/{valueLevelDto.Variable}?" }
+            { "Title", UiText.Get(UiTextKey.DeleteValueLevelTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteValueLevelMessage), valueLevelDto.Dataset, valueLevelDto.Variable) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;
@@ -874,7 +876,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         await _valueLevelService.DeleteValueLevelAsync(valueLevelDto);
         UnregisterValueLevelDtoPropertyChanged(valueLevelDto);
         _sourceCache.Remove(valueLevelDto);
-        MarkDuplicates();
+        await RefreshDuplicatesValidationAsync();
         HasChanges = true;
         _messageService.Success("Value level deleted successfully.");
     }
@@ -891,8 +893,8 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Selected Value Levels" },
-            { "Message", $"Are you sure you want to delete {selectedValueLevels.Count} selected value level(s)?" }
+            { "Title", UiText.Get(UiTextKey.DeleteSelectedValueLevelsTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteSelectedValueLevelsMessage), selectedValueLevels.Count) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;
@@ -904,7 +906,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         }
 
         _sourceCache.Remove(selectedValueLevels);
-        MarkDuplicates();
+        await RefreshDuplicatesValidationAsync();
         HasChanges = true;
         _notificationService.Success($"{selectedValueLevels.Count} value level(s) deleted successfully.");
     }
@@ -960,7 +962,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
         var dialogParameters = new DialogParameters
         {
-            { "Title", "WhereClause Editor" },
+            { "Title", UiText.Get(UiTextKey.WhereClauseEditorTitle) },
             { "ValueLevel", dto },
             { "ValueLevelId", dto.Id },
             { "WhereClauses", dto.WhereClauses?.ToList() ?? [new WhereClauseDto()] }
@@ -982,8 +984,9 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
         valueLevel.WhereClauseExist = !string.IsNullOrWhiteSpace(valueLevel.WhereClause);
         _sourceCache.AddOrUpdate(valueLevel);
-        MarkDuplicates();
-        await ValidateWhereClauseDuplicatesAsync();
+        var editChanged = MarkDuplicates(_sourceCache.Items);
+        await _validator.ValidateDtoAsync(valueLevel, nameof(ValueLevelDto.WhereClause));
+        await RevalidateWhereClauseDuplicatesAsync(editChanged, valueLevel);
         HasChanges = true;
     }
 
@@ -993,8 +996,9 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         valueLevel.WhereClause = string.Empty;
         valueLevel.WhereClauseExist = false;
         valueLevel.WhereClauses = null;
-        MarkDuplicates();
-        await ValidateWhereClauseDuplicatesAsync();
+        var deleteChanged = MarkDuplicates(_sourceCache.Items);
+        await _validator.ValidateDtoAsync(valueLevel, nameof(ValueLevelDto.WhereClause));
+        await RevalidateWhereClauseDuplicatesAsync(deleteChanged, valueLevel);
         HasChanges = true;
     }
     
@@ -1025,7 +1029,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             return;
 
         var entity = await _codeListService.InsertCodeListAsync(codeList);
-        valueLevel.CodeList = _mapper.Map<CodeList>(entity);
+        valueLevel.CodeList = entity.ToEntity();
         valueLevel.CodeListId = entity.Id;
         valueLevel.CodeListUniqueId = entity.UniqueId;
         await _valueLevelService.UpdateValueLevelAsync(valueLevel);
@@ -1053,9 +1057,9 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             codeList == null)
             return;
 
-        codeListDto = _mapper.Map<CodeListDto>(codeList);
+        codeListDto = codeList.ToDto();
         await _codeListService.UpdateCodeListWithTermsAsync(codeListDto);
-        var updatedCodeList = _mapper.Map<CodeList>(codeListDto);
+        var updatedCodeList = codeListDto.ToEntity();
         foreach (var item in _sourceCache.Items.Where(o => o.CodeListId == codeListDto.Id).ToList())
         {
             item.CodeList = updatedCodeList;
@@ -1073,7 +1077,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (valueLevel.CodeList == null)
             return;
 
-        var codeListDto = _mapper.Map<CodeListDto>(valueLevel.CodeList);
+        var codeListDto = valueLevel.CodeList.ToDto();
         var result = await _dialogHostService.ShowDialogAsync("EditTermsDialog", new DialogParameters
         {
             { "Model", codeListDto }
@@ -1083,7 +1087,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             return;
 
         await _codeListService.UpdateCodeListWithTermsAsync(updatedCodeList);
-        var updatedCodeListEntity = _mapper.Map<CodeList>(updatedCodeList);
+        var updatedCodeListEntity = updatedCodeList.ToEntity();
         foreach (var item in _sourceCache.Items.Where(o => o.CodeListId == updatedCodeList.Id).ToList())
         {
             item.CodeList = updatedCodeListEntity;
@@ -1133,7 +1137,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (valueLevel.Dictionary == null)
             return;
 
-        var result = await _dialogService.ShowEditDictionaryModelAsync(_mapper.Map<DictionaryDto>(valueLevel.Dictionary));
+        var result = await _dialogService.ShowEditDictionaryModelAsync(valueLevel.Dictionary.ToDto());
         if (result.Result != DialogButtonResult.Yes ||
             !result.Parameters.TryGetValue<DictionaryDto>("Model", out var dictionary))
             return;
@@ -1194,7 +1198,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             return;
 
         var entity = await _commentService.InsertCommentAsync(comment);
-        valueLevel.Comment = _mapper.Map<Comment>(entity);
+        valueLevel.Comment = entity.ToEntity();
         valueLevel.CommentId = entity.Id;
         valueLevel.CommentUniqueId = entity.UniqueId;
         _sourceCache.AddOrUpdate(valueLevel);
@@ -1208,7 +1212,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (valueLevel.Comment is null)
             return;
 
-        var result = await _dialogService.ShowEditCommentModelAsync(_mapper.Map<CommentDto>(valueLevel.Comment));
+        var result = await _dialogService.ShowEditCommentModelAsync(valueLevel.Comment.ToDto());
         if (result.Result != DialogButtonResult.Yes ||
             !result.Parameters.TryGetValue<CommentDto>("Model", out var comment))
             return;
@@ -1304,8 +1308,8 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             method == null)
             return;
 
-        var methodDto = await _methodService.InsertMethodAsync(_mapper.Map<Method>(method));
-        valueLevel.Method = _mapper.Map<Method>(methodDto);
+        var methodDto = await _methodService.InsertMethodAsync(method.ToEntity());
+        valueLevel.Method = methodDto.ToEntity();
         valueLevel.MethodId = methodDto.Id;
         valueLevel.MethodUniqueId = methodDto.UniqueId;
         _sourceCache.AddOrUpdate(valueLevel);
@@ -1319,14 +1323,14 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (valueLevel.Method == null)
             return;
 
-        var result = await _dialogService.ShowEditMethodModelAsync(_mapper.Map<MethodDto>(valueLevel.Method));
+        var result = await _dialogService.ShowEditMethodModelAsync(valueLevel.Method.ToDto());
         if (result.Result != DialogButtonResult.Yes ||
             !result.Parameters.TryGetValue<MethodDto>("Model", out var method) ||
             method == null)
             return;
 
         await _methodService.UpdateMethodAsync(method);
-        valueLevel.Method = _mapper.Map<Method>(method);
+        valueLevel.Method = method.ToEntity();
         valueLevel.MethodId = method.Id;
         valueLevel.MethodUniqueId = method.UniqueId;
         _sourceCache.AddOrUpdate(valueLevel);
@@ -1392,8 +1396,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     [RelayCommand]
     private async Task SaveAsync()
     {
-        MarkDuplicates();
-        await ValidateWhereClauseDuplicatesAsync();
+        await RefreshDuplicatesValidationAsync();
 
         var changedValueLevels = ValueLevels.Where(valueLevel => valueLevel.HasChanged).ToList();
         if (changedValueLevels.Count == 0)
@@ -1482,6 +1485,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         {
             var valueLevels = await _valueLevelService.GetAllValueLevelDtosAsync();
             cancellationToken.ThrowIfCancellationRequested();
+            MarkDuplicates(valueLevels);
             foreach (var dto in valueLevels)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -1505,7 +1509,6 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             cache.AddOrUpdate(dtoList);
         });
 
-        MarkDuplicates();
         HasChanges = false;
     }
 

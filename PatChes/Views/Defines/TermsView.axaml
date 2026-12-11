@@ -7,6 +7,7 @@
     x:Name="Root"
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:arc="using:PatChes.Controls.Arc"
     xmlns:atom="https://atomui.net"
     xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
     xmlns:controls="using:PatChes.Controls"
@@ -17,6 +18,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="using:PatChes.Models"
     xmlns:vm="clr-namespace:PatChes.ViewModels.Defines"
+    xmlns:loc="using:PatChes"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.KeyBindings>
         <KeyBinding Command="{Binding SaveCommand}" Gesture="Ctrl+S" />
@@ -45,7 +47,7 @@
                     <atom:Button
                         ButtonType="Primary"
                         Command="{Binding AddTermCommand}"
-                        Content="Add New"
+                        Content="{loc:UiText AddNew}"
                         Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />
                     <atom:Button
                         ButtonType="Default"
@@ -151,7 +153,6 @@
                         Binding="{Binding Name}"
                         Header="Term"
                         IsReadOnly="False"
-                        OptionsAsyncLoader="{Binding TermOptionsLoader}"
                         Width="250">
                         <controls:DataGridAtomAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:TermCompleteOption">
@@ -211,9 +212,9 @@
             </DataGrid>
             -->
             <customGrid:DataGrid
-                Background="White"
-                BorderBrush="#D0D0D0"
-                BorderThickness="0.5"
+                Background="{DynamicResource PatChesSurfaceBrush}"
+                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                BorderThickness="{DynamicResource PatChesHairlineThickness}"
                 ColumnHeaderHeight="34"
                 Grid.Row="0"
                 Grid.RowSpan="2"
@@ -225,16 +226,18 @@
                 SelectScrollIntoViewItem="True"
                 SelectionMode="Extended"
                 SelectionUnit="Cell"
+                PreparingCellForEdit="OnPreparingCellForEdit"
                 x:Name="TermsGrid">
-                <Interaction.Behaviors>
-                    <EventTriggerBehavior EventName="PreparingCellForEdit">
-                        <InvokeCommandAction Command="{Binding PreparingCellForEditCommand}" PassEventArgsToCommand="True" />
-                    </EventTriggerBehavior>
-                </Interaction.Behaviors>
                 <customGrid:DataGrid.Styles>
                     <Style Selector="customGrid|DataGridRow">
                         <Setter Property="ContextMenu">
                             <atom:ContextMenu x:DataType="dto:TermDto">
+                                <atom:MenuItem
+                                    Command="{Binding #Root.((vm:TermsViewModel)DataContext).EditCodeListCommand}"
+                                    CommandParameter="{Binding}"
+                                    Header="Edit CodeList"
+                                    Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}"
+                                    IsEnabled="{Binding HasCodeList}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:TermsViewModel)DataContext).EditTermsCommand}"
                                     CommandParameter="{Binding}"
@@ -262,11 +265,11 @@
                             Classes="status-filter"
                             IsChecked="{Binding IsErrorOnly}"
                             VerticalAlignment="Center"
-                            atom:ToolTip.Tip="Toggle error-only filter" />
+                            arc:Tooltip.Tip="Toggle error-only filter" />
                         <atom:Button
                             Color="Default"
                             Command="{Binding AddTermCommand}"
-                            Content="Add New"
+                            Content="{loc:UiText AddNew}"
                             Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
                             Variant="Solid" />
                     </StackPanel>
@@ -286,6 +289,23 @@
                         IsReadOnly="False"
                         OptionsAsyncLoader="{Binding CodeListOptionsLoader}"
                         Width="200">
+                        <customGrid:DataGridAutoCompleteColumn.CellTemplate>
+                            <DataTemplate x:DataType="dto:TermDto">
+                                <StackPanel HorizontalAlignment="Left" Margin="4,0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock
+                                        Foreground="{DynamicResource PatChesTextBrush}"
+                                        Text="{Binding CodeListUniqueId}"
+                                        VerticalAlignment="Center" />
+                                    <atom:Tag
+                                        FontSize="9"
+                                        IsVisible="{Binding HasCodeListTerminology}"
+                                        Padding="4,0"
+                                        TagColor="blue"
+                                        Text="{Binding CodeList?.Terminology}"
+                                        VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </customGrid:DataGridAutoCompleteColumn.CellTemplate>
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:CodeListAutoCompleteOption">
                                 <StackPanel Margin="0,5">
@@ -295,7 +315,7 @@
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
-                                        Foreground="#1677ff"
+                                        Foreground="{DynamicResource PatChesLinkBrush}"
                                         HorizontalAlignment="Left"
                                         Text="{Binding Header}"
                                         TextWrapping="Wrap" />
@@ -307,21 +327,26 @@
                         Binding="{Binding Name}"
                         Header="Term"
                         IsReadOnly="False"
-                        OptionsAsyncLoader="{Binding TermOptionsLoader}"
                         Width="250">
                         <customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                             <DataTemplate x:DataType="autoOption:TermCompleteOption">
                                 <StackPanel Margin="0,5">
                                     <atom:TextBlock
                                         HorizontalAlignment="Left"
+                                        IsVisible="{Binding IsEnabled}"
                                         Text="{Binding Content}"
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
+                                        HorizontalAlignment="Left"
+                                        IsVisible="{Binding !IsEnabled}"
+                                        Text="{Binding Header}"
+                                        TextWrapping="Wrap" />
+                                    <atom:TextBlock
                                         FontSize="12"
-                                        Foreground="#1677ff"
+                                        Foreground="{DynamicResource PatChesLinkBrush}"
                                         HorizontalAlignment="Left"
                                         IsVisible="{Binding !SynonymsIsEmpty}"
-                                        Text="{Binding Header}"
+                                        Text="{Binding Synonyms}"
                                         TextWrapping="Wrap" />
                                 </StackPanel>
                             </DataTemplate>
@@ -347,21 +372,22 @@
                 Spacing="15"
                 VerticalAlignment="Center">
                 <atom:Button
-                    ButtonType="Primary"
+                    Color="Default"
                     Command="{Binding SaveCommand}"
-                    Content="Save"
+                    Content="{loc:UiText Save}"
                     IsEnabled="{Binding HasChanges}"
                     SizeType="Middle"
-                    atom:ToolTip.Tip="Save(Ctrl+S)" />
+                    Variant="Solid"
+                    arc:Tooltip.Tip="{loc:UiText SaveShortcutTip}" />
 
                 <atom:Button
                     ButtonType="Primary"
                     Command="{Binding DiscardCommand}"
-                    Content="Discard"
+                    Content="{loc:UiText Discard}"
                     IsDanger="True"
                     IsEnabled="{Binding HasChanges}"
                     SizeType="Middle"
-                    atom:ToolTip.Tip="Discard(Esc)" />
+                    arc:Tooltip.Tip="{loc:UiText DiscardShortcutTip}" />
             </StackPanel>
         </Grid>
     </atom:Skeleton>

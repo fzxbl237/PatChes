@@ -1,0 +1,35 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --IMPLBL
+      operator: exists
+Citations:
+  - Cited Guidance: --IMPLBL is not be used in human clinical trials.
+    Document: SDTM v2.0
+    Section: Findings
+Core:
+  Id: CDISC.SDTMIG.CG0625
+  Version: '1'
+Description: Raise an error when --IMPLBL is present.
+Outcome:
+  Message: --IMPLBL is present.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0625
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

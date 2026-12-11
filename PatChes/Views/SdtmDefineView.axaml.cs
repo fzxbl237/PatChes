@@ -1,8 +1,6 @@
 ﻿using AsyncNavigation.Abstractions;
-using AtomUI.Desktop.Controls;
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
+using Avalonia.Interactivity;
 using PatChes.ViewModels;
 
 namespace PatChes.Views;
@@ -13,5 +11,10 @@ public partial class SdtmDefineView : UserControl, IView
     {
         InitializeComponent();
     }
-    
+
+    private void OnLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SdtmDefineViewModel viewModel && viewModel.LoadCommand.CanExecute(null))
+            viewModel.LoadCommand.Execute(null);
+    }
 }

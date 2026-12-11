@@ -1,0 +1,39 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --STDTC
+      operator: exists
+Citations:
+  - Cited Guidance: Note that --STDTC should not be used in the Findings general observation
+      class and is therefore blank in the following table.
+    Document: IG v3.4
+    Section: 4.4.8
+Core:
+  Id: CDISC.SDTMIG.CG0467
+  Version: '1'
+Description: Trigger error when --STDTC is present in a Findings general observation
+  class
+Outcome:
+  Message: --STDTC is present in a Findings general observation class
+  Output Variables:
+    - --STDTC
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0467
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Warning

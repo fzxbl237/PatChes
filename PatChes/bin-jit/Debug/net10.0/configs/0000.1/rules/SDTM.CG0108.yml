@@ -1,0 +1,41 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --TRTV
+      operator: empty
+    - name: --VAMTU
+      operator: non_empty
+Citations:
+  - Cited Guidance: Variable Qualifier of --VAMT.
+    Document: Model v2.0
+    Item: --VAMTU
+    Section: Interventions
+Core:
+  Id: CDISC.SDTMIG.CG0108
+  Version: '1'
+Description: Raise an error when --TRTV is null, --VAMTU is not null
+Outcome:
+  Message: Value for --VAMTU is populated, when --TRTV is NULL.
+  Output Variables:
+    - --TRTV
+    - --VAMTU
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0108
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Interventions
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

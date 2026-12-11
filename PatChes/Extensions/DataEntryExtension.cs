@@ -1,68 +1,69 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using P21.Validator.Api.Options;
-using P21.Validator.Data;
+using Pinnacle21.Validator.Data;
 
 namespace PatChes.Extensions;
 
 public static class DataEntryExtension
 {
-    public static int? GetDecimalPlaces(this List<DataRecord> allRecords, string variableName)
+    public static int? GetDecimalPlaces(this List<IDataRecord> allRecords, string variableName)
     {
-        // 获取所有记录的 DataEntry
         var entries = allRecords
-            .Select(o => o.GetValue(variableName))
+            .Select(record => record.GetValue(variableName))
             .ToList();
 
         if (entries.Count == 0)
-        {
             return null;
-        }
 
-        // 找出 Type 的最小值
-        return entries.Max(e =>
+        return entries.Max(entry =>
         {
-            var s = e.ToString();
-            if (string.IsNullOrWhiteSpace(s)) return null;
-            var trim = s.Trim();
-            int dotIndex = trim.IndexOf('.');
-            if (dotIndex == -1)
-                return null; // 没有小数点
+            var value = entry.ToString();
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
 
-            // 获取小数点后的部分
-            string decimalPart = trim.Substring(dotIndex + 1);
+            var trimmedValue = value.Trim();
+            var decimalPoint = trimmedValue.IndexOf('.');
+            if (decimalPoint < 0)
+                return null;
 
-            // 统计有效数字（去掉末尾的0）
-            return decimalPart.TrimEnd('0').Length;
+            return trimmedValue[(decimalPoint + 1)..].TrimEnd('0').Length;
         });
-        
     }
 
-    public static string? InferDataType(this List<DataRecord> allRecords, string variableName)
+    public static string? InferDataType(this List<IDataRecord> allRecords, string variableName)
     {
-        // 如果变量名以 DTC 结尾，返回 datetime
-        if (variableName.EndsWith("DTC", StringComparison.OrdinalIgnoreCase))
-        {
-            return "datetime";
-        }
-
-        // 获取所有记录的 DataEntry
         var entries = allRecords
-            .Select(o => o.GetValue(variableName))
+            .Select(record => record.GetValue(variableName))
             .ToList();
 
         if (entries.Count == 0)
-        {
             return null;
+
+        if (variableName.EndsWith("DTC", StringComparison.OrdinalIgnoreCase))
+        {
+            var sawPartial = false;
+            foreach (var entry in entries)
+            {
+                if (!entry.HasValue || entry.TemporalValue is not { } temporalValue)
+                    continue;
+
+                if (temporalValue.IsIncomplete)
+                    return "incompleteDatetime";
+
+                if (temporalValue.DayOfMonth is null ||
+                    (temporalValue.Hour is not null && temporalValue.Minute is null))
+                {
+                    sawPartial = true;
+                }
+            }
+
+            return sawPartial ? "partialDatetime" : "datetime";
         }
 
-        var dataEntryFactory = new DataEntryFactory(ValidationOptions.CreateBuilder().Build());
-        // 找出 Type 的最小值
-        var minType = entries.Min(o=>dataEntryFactory.Create(o.ToString()).Type);
-
-        // 转换为字符串返回
-        return minType.ToString().ToLowerInvariant();
+        var factory = new DataEntryFactory();
+        var minimumType = entries.Min(entry => factory.Create(entry.ToString()).DataType);
+        return minimumType.ToString().ToLowerInvariant();
     }
 
     public static string? InferOrigin(this string variableName)

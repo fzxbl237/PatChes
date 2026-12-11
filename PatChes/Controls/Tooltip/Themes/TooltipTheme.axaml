@@ -1,0 +1,37 @@
+<!-- Adapted from TKCode.Arc's Overlays/Tooltip/Themes/TooltipTheme.axaml (MIT). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:arc="using:PatChes.Controls.Arc">
+    <ControlTheme x:Key="{x:Type arc:Tooltip}" TargetType="arc:Tooltip">
+        <Setter Property="Template">
+            <ControlTemplate TargetType="arc:Tooltip">
+                <Border Name="PART_Frame"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <arc:SpringSizeDecorator Axis="Both" Spring="Morph" IsExpanded="True" ClipOverflow="8">
+                        <arc:ArcContentSwap Name="PART_Content"
+                                            Mode="BlurSwap"
+                                            HorizontalContentAlignment="Left"
+                                            Content="{TemplateBinding Content}"
+                                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </arc:SpringSizeDecorator>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="ContentTemplate">
+            <arc:TooltipTextTemplate />
+        </Setter>
+        <Setter Property="MaxWidth" Value="240" />
+        <Setter Property="Background" Value="{DynamicResource PatChesTooltipBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PatChesTooltipForegroundBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PatChesTooltipBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="Padding" Value="16,12" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Normal" />
+    </ControlTheme>
+</ResourceDictionary>

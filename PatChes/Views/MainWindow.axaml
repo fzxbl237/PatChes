@@ -1,4 +1,5 @@
 ﻿<atom:Window
+    Icon="avares://PatChes/Assets/patches_icon_petal_star.ico"
     IsPinCaptionButtonVisible="True"
     IsTitleBarVisible="False"
     Title="PaChes"
@@ -13,107 +14,184 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:an="https://github.com/NeverMorewd/AsyncNavigation"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:arc="using:PatChes.Controls.Arc"
     xmlns:atom="https://atomui.net"
     xmlns:controls="using:PatChes.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:toggles="using:PatChes.Controls.Toggles"
     xmlns:vm="using:PatChes.ViewModels"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <atom:Window.Resources>
+        <ControlTheme TargetType="Button" x:Key="InterfacePreferencesButtonTheme">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Padding" Value="4,2,9,2" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        Content="{TemplateBinding Content}"
+                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                        CornerRadius="16"
+                        Name="PART_ContentPresenter"
+                        Padding="{TemplateBinding Padding}"
+                        VerticalContentAlignment="Center" />
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover, ^:flyout-open">
+                <Setter Property="Background" Value="{DynamicResource PatChesSubtleBrush}" />
+            </Style>
+            <Style Selector="^:pressed">
+                <Setter Property="Background" Value="{DynamicResource PatChesPressedBrush}" />
+            </Style>
+            <Style Selector="^:focus-visible">
+                <Setter Property="BorderBrush" Value="{DynamicResource PatChesTextBrush}" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme TargetType="FlyoutPresenter" x:Key="InterfacePreferencesFlyoutTheme">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="KeyboardNavigation.TabNavigation" Value="Cycle" />
+            <Setter Property="Template">
+                <ControlTemplate TargetType="FlyoutPresenter">
+                    <ContentPresenter
+                        Background="{DynamicResource PatChesSurfaceBrush}"
+                        BorderBrush="{DynamicResource PatChesBorderBrush}"
+                        BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                        BoxShadow="0 2 8 0 #26000000"
+                        Content="{TemplateBinding Content}"
+                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                        CornerRadius="12"
+                        Margin="10"
+                        Name="PART_ContentPresenter"
+                        Padding="10,8" />
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+    </atom:Window.Resources>
+    <atom:Window.Styles>
+        <Style Selector="Button#InterfacePreferencesButton:flyout-open atom|IconPresenter#InterfacePreferencesChevron">
+            <Setter Property="RenderTransform" Value="rotate(180deg)" />
+        </Style>
+    </atom:Window.Styles>
 
     <!-- <controls:Window.RightAddOn> -->
     <!--     <StackPanel HorizontalAlignment="Right"> -->
     <!--         <atom:Button ButtonType="Primary" Content="aaa" /> -->
     <!--     </StackPanel> -->
     <!-- </controls:Window.RightAddOn> -->
-    <DockPanel LastChildFill="True" Margin="0">
+    <Grid>
+        <DockPanel LastChildFill="True" Margin="0">
+
+
+
+            <arc:Sidebar
+                DockPanel.Dock="Left"
+                ExpandedWidth="240"
+                IsAccordionMode="True"
+                IsCollapseButtonVisible="False"
+                IsCollapsed="{Binding IsNavigationCollapsed, Mode=TwoWay}"
+                ItemsSource="{Binding SidebarItems}"
+                ResizeMode="Push"
+                SelectedKey="{Binding SelectedNavigationKey, Mode=TwoWay}"
+                VerticalAlignment="Stretch"
+                x:Name="AppSidebar">
+                <arc:Sidebar.Header>
+                    <StackPanel
+                        Margin="2,6,0,6"
+                        Orientation="Horizontal"
+                        Spacing="10">
+                        <Image
+                            Height="36"
+                            RenderOptions.BitmapInterpolationMode="HighQuality"
+                            Source="avares://PatChes/Assets/patches_logo_petal_star.png"
+                            Stretch="Uniform"
+                            Width="36" />
+
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                            <atom:TextBlock
+                                FontSize="17"
+                                FontWeight="Bold"
+                                Foreground="{DynamicResource PatChesTextBrush}"
+                                Text="PaChes" />
+                            <atom:TextBlock
+                                FontSize="12"
+                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                Text="{loc:UiText AppSubtitle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </arc:Sidebar.Header>
+                <arc:Sidebar.Footer>
+                    <Grid ColumnDefinitions="40,*,Auto">
+                        <atom:HyperLinkButton
+                            Height="32"
+                            HorizontalAlignment="Left"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=GithubOutlined}"
+                            IconHeight="18"
+                            IconWidth="18"
+                            NavigateUri="https://github.com/fzxbl237/PatChes/issues"
+                            Width="40" />
+                        <Button
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Command="{Binding CheckForUpdatesCommand}"
+                            Cursor="Hand"
+                            Grid.Column="1"
+                            HorizontalAlignment="Left"
+                            Margin="4,0,0,0"
+                            Padding="0"
+                            VerticalAlignment="Center"
+                            arc:Tooltip.Tip="{loc:UiText CheckForUpdates}">
+                            <atom:Tag
+                                HorizontalAlignment="Left"
+                                TagColor="{Binding VersionTagColor}"
+                                Text="{Binding DisplayVersion}"
+                                VerticalAlignment="Center" />
+                        </Button>
+                        <atom:Button
+                            ButtonType="Text"
+                            Command="{Binding CheckForUpdatesCommand}"
+                            Grid.Column="2"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=SyncOutlined}"
+                            IsVisible="{Binding !IsDownloadingUpdate}"
+                            SizeType="Small"
+                            VerticalAlignment="Center"
+                            arc:Tooltip.Tip="{loc:UiText CheckForUpdates}" />
+                        <atom:CircleProgress
+                            AutomationProperties.Name="{Binding UpdateStatusText}"
+                            FontSize="10"
+                            Grid.Column="2"
+                            Height="36"
+                            IndicatorThickness="2.5"
+                            IsVisible="{Binding IsDownloadingUpdate}"
+                            Maximum="100"
+                            Value="{Binding DownloadProgressPercentage, Mode=OneWay}"
+                            VerticalAlignment="Center"
+                            Width="36"
+                            arc:Tooltip.Tip="{Binding UpdateStatusText}" />
+                    </Grid>
+                </arc:Sidebar.Footer>
+            </arc:Sidebar>
 
 
 
             <Border
-                Background="#1C1E22"
-                BorderBrush="LightGray"
-                BorderThickness="0,0,0.5,0"
-                DockPanel.Dock="Left">
-
-                <atom:ThemeConfigProvider Config="{Binding NavMenuConfig}" Grid.Row="1">
-                    <atom:NavMenu
-                        DefaultSelectedPath="{Binding DefaultSelectedPath}"
-                        HorizontalAlignment="Stretch"
-                        IsDarkStyle="False"
-                        IsInlineCollapsed="{Binding IsNavigationCollapsed}"
-                        ItemsSource="{Binding NavMenuItems}"
-                        Mode="Inline"
-                        Name="ShowCaseNavMenu"
-                        SelectedItem="{Binding SelectedNavMenuItem}"
-                        VerticalAlignment="Stretch"
-                        Width="{Binding NavigationWidth}">
-                        <atom:NavMenu.Header>
-                            <StackPanel
-                                HorizontalAlignment="Center"
-                                Margin="0,18,0,16"
-                                Orientation="Horizontal"
-                                Spacing="10">
-                                <Border
-                                    ClipToBounds="True"
-                                    CornerRadius="10"
-                                    Height="42"
-                                    Width="42">
-                                    <Image
-                                        RenderOptions.BitmapInterpolationMode="HighQuality"
-                                        Source="avares://PatChes/Assets/patches_logo_alp.png"
-                                        Stretch="Uniform" />
-                                </Border>
-
-                                <StackPanel
-                                    IsVisible="{Binding !IsNavigationCollapsed}"
-                                    Spacing="1"
-                                    VerticalAlignment="Center">
-                                    <atom:TextBlock
-                                        FontSize="18"
-                                        FontWeight="Bold"
-                                        Foreground="#1C1E22"
-                                        Text="PaChes" />
-                                    <atom:TextBlock
-                                        FontSize="13"
-                                        Foreground="#A7ADB7"
-                                        Text="CDISC Define Tool" />
-                                </StackPanel>
-                            </StackPanel>
-                        </atom:NavMenu.Header>
-                        <atom:NavMenu.Footer>
-                            <Border BorderBrush="LightGray" BorderThickness="0,0.5,0,0">
-                                <Grid ColumnDefinitions="50,*" Margin="8,0">
-                                    <atom:HyperLinkButton
-                                        Height="40"
-                                        Icon="{antd-icons:AntDesignIconProvider Kind=GithubOutlined}"
-                                        IconHeight="22"
-                                        IconWidth="22"
-                                        NavigateUri="https://github.com/fzxbl237/PatChes/issues"
-                                        Width="40" />
-                                    <atom:Tag
-                                        Grid.Column="1"
-                                        HorizontalAlignment="Left"
-                                        IsVisible="{Binding !IsNavigationCollapsed}"
-                                        TagColor="green"
-                                        Text="{Binding DisplayVersion}"
-                                        VerticalAlignment="Center" />
-                                </Grid>
-                            </Border>
-
-                        </atom:NavMenu.Footer>
-                    </atom:NavMenu>
-                </atom:ThemeConfigProvider>
-            </Border>
-
-
-
-            <Border
-                BorderBrush="LightGray"
-                BorderThickness="0,0,0,0.5"
+                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                BorderThickness="{DynamicResource PatChesHairlineBottomThickness}"
                 DockPanel.Dock="Top"
                 Padding="0,0,0,10">
 
-                <atom:WindowTitleBar DockPanel.Dock="Right" HorizontalAlignment="Stretch">
+                <atom:WindowTitleBar
+                    DockPanel.Dock="Right"
+                    HorizontalAlignment="Stretch"
+                    LogoVisibility="Never">
                     <atom:WindowTitleBar.RightAddOn>
                         <StackPanel
                             Margin="0,5,8,0"
@@ -123,7 +201,7 @@
                             <atom:TextBlock
                                 FontWeight="Normal"
                                 HorizontalAlignment="Right"
-                                Text="Project: "
+                                Text="{loc:UiText ProjectSelector}"
                                 VerticalAlignment="Center" />
                             <atom:ComboBox
                                 DisplayMemberBinding="{Binding ProjectCode}"
@@ -131,6 +209,156 @@
                                 MinWidth="220"
                                 SelectedItem="{Binding CurrentProject}"
                                 VerticalAlignment="Center" />
+                            <Button
+                                AutomationProperties.AutomationId="InterfacePreferencesButton"
+                                AutomationProperties.Name="{loc:UiText InterfacePreferences}"
+                                Cursor="Hand"
+                                Height="32"
+                                KeyDown="OnInterfacePreferencesButtonKeyDown"
+                                Theme="{StaticResource InterfacePreferencesButtonTheme}"
+                                VerticalAlignment="Center"
+                                x:Name="InterfacePreferencesButton">
+                                <Button.Flyout>
+                                    <Flyout
+                                        FlyoutPresenterTheme="{StaticResource InterfacePreferencesFlyoutTheme}"
+                                        HorizontalOffset="10"
+                                        Placement="BottomEdgeAlignedRight"
+                                        VerticalOffset="-4">
+                                        <Grid
+                                            ColumnDefinitions="16,*,Auto"
+                                            ColumnSpacing="8"
+                                            KeyDown="OnInterfacePreferencesMenuKeyDown"
+                                            MinWidth="310"
+                                            RowDefinitions="Auto,Auto,Auto"
+                                            RowSpacing="5">
+                                            <Grid.Styles>
+                                                <Style Selector="toggles|SegmentedControl">
+                                                    <Setter Property="BorderThickness" Value="0" />
+                                                    <Setter Property="CornerRadius" Value="9" />
+                                                    <Setter Property="FontSize" Value="13" />
+                                                    <Setter Property="HorizontalAlignment" Value="Right" />
+                                                </Style>
+                                                <Style Selector="toggles|SegmentedControl /template/ Panel#PART_Track">
+                                                    <Setter Property="Margin" Value="2" />
+                                                </Style>
+                                                <Style Selector="toggles|SegmentedControl /template/ Border#PART_Selection">
+                                                    <Setter Property="CornerRadius" Value="6" />
+                                                </Style>
+                                                <Style Selector="toggles|SegmentedControl.preferences /template/ Border#PART_Selection">
+                                                    <Setter Property="BorderThickness" Value="{DynamicResource PatChesHairlineThickness}" />
+                                                </Style>
+                                                <Style Selector="toggles|SegmentedControlItem">
+                                                    <Setter Property="Padding" Value="9,0" />
+                                                </Style>
+                                                <Style Selector="toggles|SegmentedControlItem /template/ Border#PART_Segment">
+                                                    <Setter Property="MinHeight" Value="26" />
+                                                    <Setter Property="CornerRadius" Value="6" />
+                                                </Style>
+                                                <Style Selector="toggles|SegmentedControlItem /template/ Border#PART_Focus">
+                                                    <Setter Property="Margin" Value="1" />
+                                                    <Setter Property="CornerRadius" Value="5" />
+                                                </Style>
+                                                <Style Selector="toggles|SegmentedControlItem:focus-visible /template/ Border#PART_Focus">
+                                                    <Setter Property="BorderThickness" Value="{DynamicResource PatChesHairlineThickness}" />
+                                                </Style>
+                                            </Grid.Styles>
+                                            <atom:IconPresenter
+                                                Height="16"
+                                                Icon="{antd-icons:AntDesignIconProvider Kind=BgColorsOutlined}"
+                                                IconBrush="{DynamicResource PatChesMutedTextBrush}"
+                                                Width="16" />
+                                            <TextBlock
+                                                FontSize="13"
+                                                Foreground="{DynamicResource PatChesTextBrush}"
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                x:Name="InterfaceThemeLabel" />
+                                            <toggles:SegmentedControl
+                                                AutomationProperties.AutomationId="InterfaceThemePicker"
+                                                Classes="preferences"
+                                                Grid.Column="2"
+                                                IsHitTestVisible="{Binding !IsApplyingTheme}"
+                                                ItemsSource="{Binding ThemeOptions}"
+                                                SelectedItem="{Binding SelectedThemeOption, Mode=TwoWay}"
+                                                x:Name="InterfaceThemePicker" />
+                                            <atom:IconPresenter
+                                                Grid.Row="1"
+                                                Height="16"
+                                                Icon="{antd-icons:AntDesignIconProvider Kind=TranslationOutlined}"
+                                                IconBrush="{DynamicResource PatChesMutedTextBrush}"
+                                                Width="16" />
+                                            <TextBlock
+                                                FontSize="13"
+                                                Foreground="{DynamicResource PatChesTextBrush}"
+                                                Grid.Column="1"
+                                                Grid.Row="1"
+                                                VerticalAlignment="Center"
+                                                x:Name="InterfaceLanguageLabel" />
+                                            <toggles:SegmentedControl
+                                                AutomationProperties.AutomationId="InterfaceLanguagePicker"
+                                                Classes="preferences"
+                                                Grid.Column="2"
+                                                Grid.Row="1"
+                                                ItemsSource="{Binding LanguageOptions}"
+                                                SelectedItem="{Binding SelectedLanguageOption, Mode=TwoWay}"
+                                                x:Name="InterfaceLanguagePicker" />
+                                            <atom:IconPresenter
+                                                Grid.Row="2"
+                                                Height="16"
+                                                Icon="{antd-icons:AntDesignIconProvider Kind=ThunderboltOutlined}"
+                                                IconBrush="{DynamicResource PatChesMutedTextBrush}"
+                                                Width="16" />
+                                            <TextBlock
+                                                FontSize="13"
+                                                Foreground="{DynamicResource PatChesTextBrush}"
+                                                Grid.Column="1"
+                                                Grid.Row="2"
+                                                VerticalAlignment="Center"
+                                                x:Name="InterfaceMotionLabel" />
+                                            <toggles:SegmentedControl
+                                                AutomationProperties.AutomationId="InterfaceMotionPicker"
+                                                Classes="preferences"
+                                                Grid.Column="2"
+                                                Grid.Row="2"
+                                                ItemsSource="{Binding MotionOptions}"
+                                                SelectedItem="{Binding SelectedMotionOption, Mode=TwoWay}"
+                                                x:Name="InterfaceMotionPicker" />
+                                        </Grid>
+                                    </Flyout>
+                                </Button.Flyout>
+                                <StackPanel
+                                    Orientation="Horizontal"
+                                    Spacing="7"
+                                    VerticalAlignment="Center">
+                                    <Border
+                                        Background="{DynamicResource PatChesSubtleBrush}"
+                                        CornerRadius="12"
+                                        Height="24"
+                                        Width="24">
+                                        <atom:IconPresenter
+                                            Height="14"
+                                            HorizontalAlignment="Center"
+                                            Icon="{antd-icons:AntDesignIconProvider Kind=SettingOutlined}"
+                                            IconBrush="{DynamicResource PatChesTextBrush}"
+                                            VerticalAlignment="Center"
+                                            Width="14" />
+                                    </Border>
+                                    <TextBlock
+                                        FontSize="13"
+                                        FontWeight="Medium"
+                                        Foreground="{DynamicResource PatChesTextBrush}"
+                                        Text="{loc:UiText InterfacePreferences}"
+                                        VerticalAlignment="Center" />
+                                    <atom:IconPresenter
+                                        Height="10"
+                                        Icon="{antd-icons:AntDesignIconProvider Kind=DownOutlined}"
+                                        IconBrush="{DynamicResource PatChesMutedTextBrush}"
+                                        Name="InterfacePreferencesChevron"
+                                        VerticalAlignment="Center"
+                                        Width="10" />
+                                </StackPanel>
+                            </Button>
+
                         </StackPanel>
                     </atom:WindowTitleBar.RightAddOn>
                     <atom:WindowTitleBar.LeftAddOn>
@@ -140,15 +368,16 @@
                             Icon="{antd-icons:AntDesignIconProvider Kind=MenuOutlined}"
                             Margin="0,5,0,0"
                             SizeType="Middle"
-                            atom:ToolTip.Tip="展开或折叠导航栏" />
+                            arc:Tooltip.Tip="{loc:UiText ToggleNavigation}" />
                     </atom:WindowTitleBar.LeftAddOn>
                 </atom:WindowTitleBar>
             </Border>
 
             <ContentControl
-                Background="#f5f5f5"
+                Background="{DynamicResource PatChesWorkspaceBrush}"
                 DockPanel.Dock="Right"
                 Padding="12,20,12,12"
                 an:RegionManager.RegionName="ContentRegion" />
-    </DockPanel>
+        </DockPanel>
+    </Grid>
 </atom:Window>

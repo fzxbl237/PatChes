@@ -1,18 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
-using CancellationToken = System.Threading.CancellationToken;
 using LiteDB;
 using PatChes.Models;
 using PatChes.Models.Settings;
 using PatChes.Services.Interface;
-using P21.Validator.Api.Models;
-using P21.Validator.Api.Options;
-using P21.Validator.Data;
+using Pinnacle21.Validator.Api.Model;
+using Pinnacle21.Validator.Data;
+using Pinnacle21.Validator.Temporal;
 using SqlSugar;
 
 namespace PatChes.Services;
@@ -22,6 +23,9 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
 {
     private const int BatchSize = 256;
     private static readonly string[] ValueLevelSuffixes = ["ORRES", "ORRESU", "STRESN", "STRESC", "STRESU"];
+    private static readonly HashSet<string> EmptyCodeListVariables = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<string>? _cachedCodeListVariables;
+    private readonly object _codeListVariablesLock = new();
 
     public async Task<SdtmXptImportResult?> ImportAsync(
         ProjectFile file,
@@ -29,19 +33,44 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         IProgress<SdtmXptImportProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        var codeListVariables = options.IncludeCodeListVariables
-            ? (await sqlSugar.AsTenant().QueryableWithAttr<VariableCodeList>()
-                .Where(item => item.VariableName != null)
-                .Select(item => item.VariableName)
-                .ToListAsync())
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Select(name => name!)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase)
-            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return await Task.Run(() =>
+        {
+            var codeListVariables = options.IncludeCodeListVariables
+                ? GetCodeListVariables()
+                : EmptyCodeListVariables;
+            return ImportCore(file, options, codeListVariables, progress, cancellationToken);
+        }, cancellationToken);
+    }
 
-        return await Task.Run(
-            () => ImportCore(file, options, codeListVariables, progress, cancellationToken),
-            cancellationToken);
+    private IReadOnlySet<string> GetCodeListVariables()
+    {
+        var cached = Volatile.Read(ref _cachedCodeListVariables);
+        if (cached != null)
+            return cached;
+
+        lock (_codeListVariablesLock)
+        {
+            if (_cachedCodeListVariables != null)
+                return _cachedCodeListVariables;
+
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using var isolatedClient = sqlSugar.CreateIsolatedClient();
+            var settingDb = isolatedClient.GetConnection("setting");
+            using var reader = settingDb.Ado.GetDataReader(
+                "SELECT variable_name FROM variable_code_list WHERE variable_name IS NOT NULL");
+            while (reader.Read())
+            {
+                if (!reader.IsDBNull(0))
+                {
+                    var name = reader.GetString(0);
+                    if (!string.IsNullOrWhiteSpace(name))
+                        set.Add(name);
+                }
+            }
+
+            Volatile.Write(ref _cachedCodeListVariables, set);
+            return set;
+        }
     }
 
     public async Task<IReadOnlyList<string>> ReadDistinctValuesAsync(
@@ -96,15 +125,8 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
             return null;
 
-        using var sourceStream = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
-        var factory = new DataEntryFactory(ValidationOptions.CreateBuilder().Build());
-        var sourceOptions = SourceOptions.builder()
-            .WithName(Path.GetFileNameWithoutExtension(file.FileName).ToUpperInvariant())
-            .WithStream(sourceStream, file.Size)
-            .WithType(SourceOptions.StandardTypes.SasTransport)
-            .Build();
-
-        using var dataSource = new SasTransportDataSource(sourceOptions, factory);
+        var factory = new DataEntryFactory();
+        using var dataSource = OpenDataSource(file, factory, cancellationToken);
         var variableNames = dataSource.GetVariables().ToList();
         var states = new List<ValueLevelDimensionState>();
         foreach (var request in requests)
@@ -118,14 +140,14 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
                 request.Key,
                 sourceVariableName,
                 string.Equals(
-                    (string?)dataSource.GetVariableProperty(sourceVariableName, DataSource.VariableProperty.Type),
+                    (string?)dataSource.GetVariableProperty(sourceVariableName, VariableProperty.Type),
                     "Char",
                     StringComparison.OrdinalIgnoreCase),
-                Convert.ToInt32(dataSource.GetVariableProperty(sourceVariableName, DataSource.VariableProperty.Length) ?? 0),
+                Convert.ToInt32(dataSource.GetVariableProperty(sourceVariableName, VariableProperty.Length) ?? 0),
                 request.OrGroups));
         }
 
-        while (dataSource.HasRecords())
+        while (dataSource.HasRecords)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var records = dataSource.GetRecords(BatchSize);
@@ -157,18 +179,10 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
             return null;
 
-        using var sourceStream = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
-        var factory = new DataEntryFactory(ValidationOptions.CreateBuilder().Build());
-        var sourceOptions = SourceOptions.builder()
-            .WithName(Path.GetFileNameWithoutExtension(file.FileName).ToUpperInvariant())
-            .WithStream(sourceStream, file.Size)
-            .WithType(SourceOptions.StandardTypes.SasTransport)
-            .Build();
-
-        using var dataSource = new SasTransportDataSource(sourceOptions, factory);
-        var columns = dataSource.GetVariables().ToList();
+        using var dataSource = OpenDataSource(file, new DataEntryFactory(), cancellationToken);
+        var columns = dataSource.GetVariables().Select(name => name.ToUpperInvariant()).ToArray();
         var rows = new List<IReadOnlyList<string?>>();
-        while (dataSource.HasRecords())
+        while (dataSource.HasRecords)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var records = dataSource.GetRecords(BatchSize);
@@ -178,13 +192,13 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             foreach (var record in records)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                rows.Add(columns
-                    .Select(column =>
-                    {
-                        var entry = record.GetValue(column);
-                        return entry?.HasValue == true ? entry.ToString() : null;
-                    })
-                    .ToList());
+                var row = new string?[columns.Length];
+                for (var index = 0; index < columns.Length; index++)
+                {
+                    var entry = record.GetValue(columns[index]);
+                    row[index] = entry?.HasValue == true ? entry.ToString() : null;
+                }
+                rows.Add(row);
             }
         }
 
@@ -199,22 +213,15 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
             return [];
 
-        using var sourceStream = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
-        var factory = new DataEntryFactory(ValidationOptions.CreateBuilder().Build());
-        var sourceOptions = SourceOptions.builder()
-            .WithName(Path.GetFileNameWithoutExtension(file.FileName).ToUpperInvariant())
-            .WithStream(sourceStream, file.Size)
-            .WithType(SourceOptions.StandardTypes.SasTransport)
-            .Build();
-
-        using var dataSource = new SasTransportDataSource(sourceOptions, factory);
+        var factory = new DataEntryFactory();
+        using var dataSource = OpenDataSource(file, factory, cancellationToken);
         var sourceVariableName = dataSource.GetVariables()
             .FirstOrDefault(name => string.Equals(name, variableName, StringComparison.OrdinalIgnoreCase));
         if (string.IsNullOrWhiteSpace(sourceVariableName))
             return [];
 
         var values = new HashSet<string>(StringComparer.Ordinal);
-        while (dataSource.HasRecords())
+        while (dataSource.HasRecords)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var records = dataSource.GetRecords(BatchSize);
@@ -246,15 +253,8 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
             return new Dictionary<string, string?>(StringComparer.Ordinal);
 
-        using var sourceStream = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
-        var factory = new DataEntryFactory(ValidationOptions.CreateBuilder().Build());
-        var sourceOptions = SourceOptions.builder()
-            .WithName(Path.GetFileNameWithoutExtension(file.FileName).ToUpperInvariant())
-            .WithStream(sourceStream, file.Size)
-            .WithType(SourceOptions.StandardTypes.SasTransport)
-            .Build();
-
-        using var dataSource = new SasTransportDataSource(sourceOptions, factory);
+        var factory = new DataEntryFactory();
+        using var dataSource = OpenDataSource(file, factory, cancellationToken);
         var variables = dataSource.GetVariables().ToList();
         var sourceVariableName = variables.FirstOrDefault(name =>
             string.Equals(name, variableName, StringComparison.OrdinalIgnoreCase));
@@ -269,7 +269,7 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             : variables.FirstOrDefault(name =>
                 string.Equals(name, decodedValueVariableName, StringComparison.OrdinalIgnoreCase));
         var values = new Dictionary<string, string?>(StringComparer.Ordinal);
-        while (dataSource.HasRecords())
+        while (dataSource.HasRecords)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var records = dataSource.GetRecords(BatchSize);
@@ -316,18 +316,12 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
             return null;
 
-        using var sourceStream = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
-        using var countingStream = new CountingReadStream(sourceStream);
-        var factory = new DataEntryFactory(ValidationOptions.CreateBuilder().Build());
-        var name = Path.GetFileNameWithoutExtension(file.FileName).ToUpperInvariant();
-        var sourceOptions = SourceOptions.builder()
-            .WithName(name)
-            .WithStream(countingStream, file.Size)
-            .WithType(SourceOptions.StandardTypes.SasTransport)
-            .Build();
-
-        using var dataSource = new SasTransportDataSource(sourceOptions, factory);
-        var variableNames = dataSource.GetVariables().ToList();
+        var factory = new DataEntryFactory();
+        long bytesRead = 0;
+        using var dataSource = OpenDataSource(file, factory, cancellationToken,
+            progress == null ? null : position => bytesRead = Math.Max(bytesRead, position));
+        var name = dataSource.Name;
+        var variableNames = dataSource.GetVariables().Select(name => name.ToUpperInvariant()).ToList();
         var requestedDistinct = options.DistinctVariableNames?.ToHashSet(StringComparer.OrdinalIgnoreCase)
                                 ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (options.IncludeCodeListVariables)
@@ -340,14 +334,14 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             variableName => variableName,
             variableName => new VariableState(
                 variableName,
-                (string?)dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Label),
-                (string?)dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Format),
+                (string?)dataSource.GetVariableProperty(variableName, VariableProperty.Label),
+                (string?)dataSource.GetVariableProperty(variableName, VariableProperty.Format),
                 string.Equals(
-                    (string?)dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Type),
+                    (string?)dataSource.GetVariableProperty(variableName, VariableProperty.Type),
                     "Char",
                     StringComparison.OrdinalIgnoreCase),
-                Convert.ToInt32(dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Order) ?? 0),
-                Convert.ToInt32(dataSource.GetVariableProperty(variableName, DataSource.VariableProperty.Length) ?? 0),
+                Convert.ToInt32(dataSource.GetVariableProperty(variableName, VariableProperty.Order) ?? 0),
+                Convert.ToInt32(dataSource.GetVariableProperty(variableName, VariableProperty.Length) ?? 0),
                 requestedDistinct.Contains(variableName)),
             StringComparer.OrdinalIgnoreCase);
         var valueLevelAccumulator = options.CollectValueLevelKeys
@@ -355,8 +349,11 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             : null;
 
         long recordCount = 0;
-        ReportProgress(file.FileName, recordCount, countingStream.BytesRead, file.Size, progress);
-        while (dataSource.HasRecords())
+        var lastReportedPercentage = -1;
+        var progressStopwatch = Stopwatch.StartNew();
+        var lastReportMs = -1000L;
+        ReportProgress(file.FileName, recordCount, bytesRead, file.Size, progress);
+        while (dataSource.HasRecords)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var records = dataSource.GetRecords(BatchSize);
@@ -372,18 +369,49 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
                 recordCount++;
             }
 
-            ReportProgress(file.FileName, recordCount, countingStream.BytesRead, file.Size, progress);
+            if (progress != null)
+            {
+                var currentPercentage = file.Size > 0
+                    ? (int)Math.Clamp(bytesRead * 100L / file.Size, 0, 100)
+                    : 0;
+                var elapsedMs = progressStopwatch.ElapsedMilliseconds;
+                if (currentPercentage != lastReportedPercentage || elapsedMs - lastReportMs >= 100)
+                {
+                    lastReportedPercentage = currentPercentage;
+                    lastReportMs = elapsedMs;
+                    ReportProgress(file.FileName, recordCount, bytesRead, file.Size, progress);
+                }
+            }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         ReportProgress(file.FileName, recordCount, file.Size, file.Size, progress);
         return new SdtmXptImportResult(
             name,
-            dataSource.GetDetails().GetString(SourceDetails.Property.DatasetLabel),
+            dataSource.Details.GetString("DatasetLabel"),
             recordCount,
             states.Values
                 .OrderBy(state => state.Order)
                 .ToDictionary(state => state.Name, state => state.Build(), StringComparer.OrdinalIgnoreCase),
             valueLevelAccumulator?.Build() ?? []);
+    }
+
+    private SasTransportDataSource OpenDataSource(
+        ProjectFile file,
+        DataEntryFactory factory,
+        CancellationToken cancellationToken,
+        Action<long>? reportPosition = null)
+    {
+        var storageId = file.StorageId.ToString();
+        var options = SourceOptions.FromFile(file.FileName, type: SourceType.SasTransport);
+        return new SasTransportDataSource(options, factory, () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var stream = liteDatabase.FileStorage.OpenRead(storageId);
+            return cancellationToken.CanBeCanceled || reportPosition != null
+                ? new ImportReadStream(stream, cancellationToken, reportPosition)
+                : stream;
+        });
     }
 
     private static void ReportProgress(
@@ -396,6 +424,31 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         progress?.Report(new SdtmXptImportProgress(fileName, recordCount, bytesRead, bytesTotal));
     }
 
+    private enum DtcType { DateTime, PartialDateTime, IncompleteDateTime }
+
+    private static DtcType? ObserveDtcType(DtcType? observedType, DataEntry entry, string normalizedValue)
+    {
+        if (observedType == DtcType.IncompleteDateTime ||
+            (entry.TemporalValue ?? CdiscDateTime.Parse(normalizedValue)) is not { } dateTime)
+            return observedType;
+
+        if (dateTime.IsIncomplete)
+            return DtcType.IncompleteDateTime;
+
+        if (dateTime.DayOfMonth is null || (dateTime.Hour is not null && dateTime.Minute is null))
+            return DtcType.PartialDateTime;
+
+        return observedType ?? DtcType.DateTime;
+    }
+
+    private static string? GetDtcDataType(DtcType? type) => type switch
+    {
+        DtcType.DateTime => "datetime",
+        DtcType.PartialDateTime => "partialDatetime",
+        DtcType.IncompleteDateTime => "incompleteDatetime",
+        _ => null
+    };
+
     private sealed class ValueLevelDimensionState(
         string key,
         string variableName,
@@ -403,7 +456,9 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         int physicalLength,
         IReadOnlyList<IReadOnlyList<SdtmXptWhereClauseComparison>> orGroups)
     {
-        private DataEntry.DataType? _minimumType;
+        private readonly bool _isDtc = variableName.EndsWith("DTC", StringComparison.OrdinalIgnoreCase);
+        private DataType? _minimumType;
+        private DtcType? _dtcType;
         private int _maximumIntegerDigits;
         private int _maximumDecimalDigits;
         private int _maximumTextLength;
@@ -414,7 +469,7 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         public string Key { get; } = key;
         public string VariableName { get; } = variableName;
 
-        public bool Matches(DataRecord record)
+        public bool Matches(IDataRecord record)
         {
             if (orGroups.Count == 0)
                 return false;
@@ -432,11 +487,12 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         {
             _sawRecord = true;
             var value = entry?.ToString() ?? string.Empty;
-            var inferredType = VariableName.EndsWith("DTC", StringComparison.OrdinalIgnoreCase)
-                ? DataEntry.DataType.DateTime
-                : factory.Create(value).Type;
-            if (_minimumType == null || inferredType < _minimumType)
-                _minimumType = inferredType;
+            if (!_isDtc)
+            {
+                var inferredType = factory.Create(value).DataType;
+                if (_minimumType == null || inferredType < _minimumType)
+                    _minimumType = inferredType;
+            }
 
             if (entry?.HasValue != true)
                 return;
@@ -445,7 +501,10 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             if (normalizedValue.Length == 0)
                 return;
 
-            var isDate = VariableName.EndsWith("DTC", StringComparison.OrdinalIgnoreCase);
+            if (_isDtc)
+                _dtcType = ObserveDtcType(_dtcType, entry!, normalizedValue);
+
+            var isDate = _isDtc;
             var strippedValue = normalizedValue;
             var hasComparisonPrefix = isCharacter && TryStripComparisonPrefix(normalizedValue, out strippedValue);
             var numericCandidate = hasComparisonPrefix ? strippedValue : normalizedValue;
@@ -481,8 +540,8 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         public SdtmXptValueLevelDimension Build()
         {
             var allNumeric = _hasValue && !_hasNonNumeric;
-            var dataType = VariableName.EndsWith("DTC", StringComparison.OrdinalIgnoreCase)
-                ? "datetime"
+            var dataType = _isDtc
+                ? GetDtcDataType(_dtcType) ?? "datetime"
                 : isCharacter
                     ? !_hasValue
                         ? "text"
@@ -509,7 +568,7 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
                 dataType == "float" ? _maximumDecimalDigits : null);
         }
 
-        private static bool Matches(DataRecord record, SdtmXptWhereClauseComparison comparison)
+        private static bool Matches(IDataRecord record, SdtmXptWhereClauseComparison comparison)
         {
             var actual = GetTrimmedValue(record, comparison.VariableName);
             var comparator = comparison.Comparator.Replace(" ", string.Empty).ToUpperInvariant();
@@ -553,7 +612,7 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             };
         }
 
-        private static string? GetTrimmedValue(DataRecord record, string variableName)
+        private static string? GetTrimmedValue(IDataRecord record, string variableName)
         {
             if (!record.DefinesVariable(variableName))
                 return null;
@@ -617,7 +676,9 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
     {
         private readonly HashSet<string> _distinctIndex = new(StringComparer.Ordinal);
         private readonly List<string> _distinctValues = [];
-        private DataEntry.DataType? _minimumType;
+        private readonly bool _isDtc = name.EndsWith("DTC", StringComparison.OrdinalIgnoreCase);
+        private DataType? _minimumType;
+        private DtcType? _dtcType;
         private int _maximumIntegerDigits;
         private int _maximumDecimalDigits;
         private int _maximumTextLength;
@@ -630,23 +691,27 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         public void Add(DataEntry entry, DataEntryFactory factory)
         {
             _sawRecord = true;
-            var inferredType = Name.EndsWith("DTC", StringComparison.OrdinalIgnoreCase)
-                ? DataEntry.DataType.DateTime
-                : factory.Create(entry.ToString()).Type;
-            if (_minimumType == null || inferredType < _minimumType)
-                _minimumType = inferredType;
+            var value = entry.ToString();
+            if (!_isDtc)
+            {
+                var inferredType = factory.Create(value).DataType;
+                if (_minimumType == null || inferredType < _minimumType)
+                    _minimumType = inferredType;
+            }
 
             if (!entry.HasValue)
                 return;
 
-            var value = entry.ToString();
             var normalizedValue = value.Trim();
             if (normalizedValue.Length == 0)
                 return;
 
+            if (_isDtc)
+                _dtcType = ObserveDtcType(_dtcType, entry, normalizedValue);
+
             var observedValue = isCharacter
                 ? value
-                : Name.EndsWith("DTC", StringComparison.OrdinalIgnoreCase)
+                : _isDtc
                     ? normalizedValue
                     : NormalizeNumericValue(normalizedValue);
             if (observedValue.Length == 0)
@@ -691,10 +756,10 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
 
         public SdtmXptVariable Build()
         {
-            var dataType = isCharacter
-                ? "text"
-                : Name.EndsWith("DTC", StringComparison.OrdinalIgnoreCase)
-                    ? "datetime"
+            var dataType = _isDtc
+                ? GetDtcDataType(_dtcType) ?? "datetime"
+                : isCharacter
+                    ? "text"
                     : !_sawRecord
                         ? null
                         : _hasValue
@@ -742,7 +807,7 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
                 .ToList();
         }
 
-        public void Add(DataRecord record)
+        public void Add(IDataRecord record)
         {
             if (_datasetName.StartsWith("SUPP", StringComparison.OrdinalIgnoreCase))
             {
@@ -800,7 +865,7 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             return result;
         }
 
-        private void AddSupplemental(DataRecord record)
+        private void AddSupplemental(IDataRecord record)
         {
             var qualifierName = GetValue(record, "QNAM");
             if (string.IsNullOrWhiteSpace(qualifierName))
@@ -814,7 +879,7 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             state.Add(GetValue(record, "QVAL"));
         }
 
-        private void AddTrialSummary(DataRecord record)
+        private void AddTrialSummary(IDataRecord record)
         {
             var parameterCode = GetValue(record, "TSPARMCD");
             if (string.IsNullOrWhiteSpace(parameterCode))
@@ -839,7 +904,7 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             }
         }
 
-        private static string? GetValue(DataRecord record, string variableName)
+        private static string? GetValue(IDataRecord record, string variableName)
         {
             if (!record.DefinesVariable(variableName))
                 return null;
@@ -985,9 +1050,11 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
 
     private sealed record ValueMetadata(string DataType, int? Length, int? SignificantDigits, string? Format);
 
-    private sealed class CountingReadStream(Stream inner) : Stream
+    private sealed class ImportReadStream(
+        Stream inner,
+        CancellationToken cancellationToken,
+        Action<long>? reportPosition) : Stream
     {
-        public long BytesRead { get; private set; }
         public override bool CanRead => inner.CanRead;
         public override bool CanSeek => inner.CanSeek;
         public override bool CanWrite => false;
@@ -996,10 +1063,20 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         public override void Flush() => inner.Flush();
         public override int Read(byte[] buffer, int offset, int count)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var read = inner.Read(buffer, offset, count);
-            BytesRead += read;
+            reportPosition?.Invoke(inner.Position);
             return read;
         }
+
+        public override int Read(Span<byte> buffer)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var read = inner.Read(buffer);
+            reportPosition?.Invoke(inner.Position);
+            return read;
+        }
+
         public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();

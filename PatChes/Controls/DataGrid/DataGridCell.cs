@@ -1,8 +1,9 @@
 ﻿
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Avalonia;
-using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -12,6 +13,9 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using PatChes.Controls.Arc;
 using PatChes.Controls.DataGrid.Searching;
 using AtomCheckBox = AtomUI.Desktop.Controls.CheckBox;
 
@@ -50,22 +54,40 @@ public class DataGridCell : Control
     private object? _uneditedValue;
     private bool _built;
 
-    // Validation icon (ProDataGrid Path-based style)
+    // Undo/redo feedback: the clipboard wash painted over the cell content. The cell owns it so a
+    // viewport refresh during a history replay cannot drop it, and it is drawn instead of being
+    // composited, so every frame is guaranteed to land.
+    private HistoryFlashLayer? _historyFlashLayer;
+    private DispatcherTimer? _historyFlashTimer;
+    private long _historyFlashStarted;
+    private double _historyFlashWash;
+
+    // Validation indicator (left accent stripe + filled semantic icon)
     private Grid? _innerPanel;
     private Border? _errorIconBorder;
+    private Border? _accentBar;
     private Path? _errorIcon;
-    private string? _validationMessage;
+    private IReadOnlyList<DataGridValidationResult> _validationResults = Array.Empty<DataGridValidationResult>();
 
-    private const string ValidationIconPathData = "M14,7 A7,7 0 0,0 0,7 M0,7 A7,7 0 1,0 14,7 M7,3l0,5 M7,9l0,2";
+    private const double ValidationIndicatorColumnWidth = 24;
+    private const double ValidationAccentBarWidth = 2;
+
+    // AntDesign Filled circular semantic icon geometries (1024x1024 viewBox)
+    private static readonly Geometry ErrorIconGeometry = Geometry.Parse(
+        "M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm165.4 618.2l-66-.3L512 563.4l-99.3 118.4-66.1.3c-4.4 0-8-3.5-8-8 0-1.9.7-3.7 1.9-5.2l130.1-155L340.5 359a8.32 8.32 0 0 1-1.9-5.2c0-4.4 3.6-8 8-8l66.1.3L512 464.6l99.3-118.4 66-.3c4.4 0 8 3.5 8 8 0 1.9-.7 3.7-1.9 5.2L553.5 514l130 155c1.2 1.5 1.9 3.3 1.9 5.2 0 4.4-3.6 8-8 8z");
+    private static readonly Geometry WarningIconGeometry = Geometry.Parse(
+        "M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm-32 232c0-4.4 3.6-8 8-8h48c4.4 0 8 3.6 8 8v272c0 4.4-3.6 8-8 8h-48c-4.4 0-8-3.6-8-8V296zm32 440a48.01 48.01 0 0 1 0-96 48.01 48.01 0 0 1 0 96z");
+    private static readonly Geometry InfoIconGeometry = Geometry.Parse(
+        "M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm32 664c0 4.4-3.6 8-8 8h-48c-4.4 0-8-3.6-8-8V456c0-4.4 3.6-8 8-8h48c4.4 0 8 3.6 8 8v272zm-32-344a48.01 48.01 0 0 1 0-96 48.01 48.01 0 0 1 0 96z");
     private const string EditingTextBoxClass = "mini-editing-textbox";
     private const string EditingComboBoxClass = "mini-editing-combobox";
 
     public DataGridColumn? Column { get => GetValue(ColumnProperty); set => SetValue(ColumnProperty, value); }
     public object? DataItem { get => GetValue(DataItemProperty); set => SetValue(DataItemProperty, value); }
-    public bool IsSelected { get => GetValue(IsSelectedProperty); set { SetValue(IsSelectedProperty, value); UpdateBg(); } }
-    public bool IsEditing { get => GetValue(IsEditingProperty); set { SetValue(IsEditingProperty, value); OnIsEditingChanged(); } }
-    public bool IsValid { get => GetValue(IsValidProperty); set { SetValue(IsValidProperty, value); UpdateBg(); } }
-    public DataGridValidationSeverity ValidationSeverity { get => GetValue(ValidationSeverityProperty); set { SetValue(ValidationSeverityProperty, value); UpdateBg(); } }
+    public bool IsSelected { get => GetValue(IsSelectedProperty); set { if (IsSelected == value) return; SetValue(IsSelectedProperty, value); UpdateBg(); if (OwningRow?.OwningGrid is { SelectionUnit: DataGridSelectionUnit.FullRow } grid) grid.InvalidateCellOutline(); } }
+    public bool IsEditing { get => GetValue(IsEditingProperty); set { if (IsEditing == value) return; SetValue(IsEditingProperty, value); OnIsEditingChanged(); } }
+    public bool IsValid { get => GetValue(IsValidProperty); set { if (IsValid == value) return; SetValue(IsValidProperty, value); UpdateBg(); } }
+    public DataGridValidationSeverity ValidationSeverity { get => GetValue(ValidationSeverityProperty); set { if (ValidationSeverity == value) return; SetValue(ValidationSeverityProperty, value); UpdateBg(); } }
     public new double Width { get => GetValue(WidthProperty); set => SetValue(WidthProperty, value); }
     public DataGridRow? OwningRow { get; internal set; }
     public bool IsEditingInternal => IsEditing;
@@ -118,62 +140,110 @@ public class DataGridCell : Control
     {
         if (_border == null) return;
 
+        _innerPanel?.Children.Clear();
+        _innerPanel = null;
+        _errorIconBorder = null;
+        _accentBar = null;
+        _errorIcon = null;
+        _historyFlashLayer = null;
+
+        _border.Child = _displayElement;
+        UpdateValidationIcon();
+        if (_historyFlashWash > 0)
+            EnsureHistoryFlashLayer();
+    }
+
+    private Grid EnsureInnerPanel()
+    {
+        if (_innerPanel != null)
+            return _innerPanel;
+
+        var panel = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("0,*"),
+        };
+        if (_border != null && ReferenceEquals(_border.Child, _displayElement))
+            _border.Child = null;
+        if (_displayElement != null)
+        {
+            Grid.SetColumn(_displayElement, 1);
+            panel.Children.Add(_displayElement);
+        }
+        _innerPanel = panel;
+        if (_border != null && !IsEditing)
+            _border.Child = panel;
+        return panel;
+    }
+
+    private void EnsureValidationVisuals()
+    {
+        if (_errorIconBorder != null && _errorIcon != null && _accentBar != null)
+            return;
+
+        var panel = EnsureInnerPanel();
+        _accentBar = new Border
+        {
+            Width = ValidationAccentBarWidth,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
+            IsHitTestVisible = false,
+        };
+
         _errorIcon = new Path
         {
-            Data = StreamGeometry.Parse(ValidationIconPathData),
-            Width = 14,
-            Height = 14,
-            StrokeThickness = 1.5,
+            Data = ErrorIconGeometry,
+            Stretch = Stretch.Uniform,
+            Width = 13,
+            Height = 13,
             IsVisible = false,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-            Margin = new Thickness(4, 0, 0, 0),
+            Margin = new Thickness(ValidationAccentBarWidth + 2, 0, 0, 0),
         };
+
+        var indicatorHost = new Grid
+        {
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
+        };
+        indicatorHost.Children.Add(_accentBar);
+        indicatorHost.Children.Add(_errorIcon);
 
         _errorIconBorder = new Border
         {
-            Width = 22,
-            IsVisible = true,
-            Opacity = 0,
-            Transitions = new Transitions
-            {
-                new DoubleTransition
-                {
-                    Property = Border.OpacityProperty,
-                    Duration = TimeSpan.FromMilliseconds(500),
-                },
-            },
+            Width = ValidationIndicatorColumnWidth,
+            IsVisible = false,
+            Background = Brushes.Transparent,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
             IsHitTestVisible = true,
             ZIndex = 1,
-            Child = _errorIcon,
+            Child = indicatorHost,
         };
         _errorIconBorder.PointerPressed += (_, e) =>
         {
-            if (_validationMessage != null)
-            {
-                var tip = ToolTip.GetTip(this);
-                if (tip != null)
-                    ToolTip.SetIsOpen(this, true);
-            }
+            if (e.Pointer.Type != PointerType.Touch && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+                return;
+            OwningRow?.OwningGrid?.ShowValidationCard(this, immediate: true);
             e.Handled = true;
         };
 
-        _innerPanel = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("22,*"),
-        };
-        if (_displayElement != null)
-        {
-            Grid.SetColumn(_displayElement, 1);
-            _innerPanel.Children.Add(_displayElement);
-        }
         Grid.SetColumn(_errorIconBorder, 0);
-        _innerPanel.Children.Add(_errorIconBorder);
+        panel.Children.Add(_errorIconBorder);
+    }
 
-        _border.Child = _innerPanel;
-        UpdateValidationIcon();
+    private void EnsureHistoryFlashLayer()
+    {
+        if (_historyFlashLayer != null)
+            return;
+
+        var panel = EnsureInnerPanel();
+        // A child of the content grid: it is painted after the displayed value in the same pass, so
+        // neither the border background nor a display/edit swap can hide the wash.
+        _historyFlashLayer = new HistoryFlashLayer(this) { IsHitTestVisible = false };
+        Grid.SetColumn(_historyFlashLayer, 0);
+        Grid.SetColumnSpan(_historyFlashLayer, 2);
+        panel.Children.Add(_historyFlashLayer);
     }
 
     internal void RefreshCheckBoxState()
@@ -189,8 +259,6 @@ public class DataGridCell : Control
         if (_border == null || _displayElement == null || _cellContentElement == null || Column == null)
             return false;
 
-        ResetValidationForReuse();
-
         if (!Column.TryUpdateElement(this, _cellContentElement, DataItem))
             return false;
 
@@ -205,7 +273,6 @@ public class DataGridCell : Control
     public void ResetDisplay()
     {
         if (_border == null) return;
-        ResetValidationForReuse();
         _cellContentElement = Column?.GenerateElement(this, DataItem);
         _displayElement = _cellContentElement;
         if (_displayElement != null && Column != null && DataItem != null)
@@ -222,7 +289,7 @@ public class DataGridCell : Control
     /// </summary>
     public void BeginEdit(RoutedEventArgs? editingEventArgs = null)
     {
-        if (Column == null || Column.IsReadOnly || IsEditing) return;
+        if (Column == null || !Column.CanEditItem(DataItem) || IsEditing) return;
         _editingElement = Column.GenerateEditingElement(this, DataItem);
         if (_editingElement == null) return;
 
@@ -246,7 +313,30 @@ public class DataGridCell : Control
             ContentControl = _editingElement;
         }
         IsEditing = true;
-        _editingElement.Focus();
+        if (editingEventArgs is not TextInputEventArgs)
+            _editingElement.Focus();
+    }
+
+    internal void ApplyInitialTextInput(string text)
+    {
+        if (!IsEditing || _editingElement is not { } element)
+            return;
+
+        if (element is TemplatedControl control)
+            control.ApplyTemplate();
+        if (Column?.GetTextInputEditor(element) is not { } editor)
+        {
+            element.Focus();
+            return;
+        }
+
+        // Nested editors (such as NumericUpDown) may need layout before they can take focus.
+        if (TopLevel.GetTopLevel(editor) == null)
+            UpdateLayout();
+        editor.ApplyTemplate();
+        editor.Focus();
+        editor.SelectAll();
+        editor.RaiseEvent(new TextInputEventArgs { RoutedEvent = TextInputEvent, Text = text });
     }
 
     /// <summary>
@@ -289,8 +379,11 @@ public class DataGridCell : Control
 
     private void OnIsEditingChanged()
     {
+        if (IsEditing)
+            OwningRow?.OwningGrid?.DismissValidationCard(this);
         UpdateValidationIcon();
         UpdateBg();
+        OwningRow?.OwningGrid?.InvalidateCellOutline();
     }
 
     internal void UpdateSearchHighlight()
@@ -302,7 +395,81 @@ public class DataGridCell : Control
     {
         base.OnAttachedToVisualTree(e);
         EnsureBuilt();
+        UpdateBg();
         AddHandler(DoubleTappedEvent, OnDoubleTapped);
+    }
+
+    /// <summary>
+    /// Plays the same gray fade-in/fade-out wash as clipboard feedback on this cell.
+    /// The cell owns the layer so a viewport refresh during a history replay cannot drop it.
+    /// </summary>
+    internal void FlashHistoryChange()
+    {
+        if (ArcMotion.GetEffectiveLevel(this) == ArcMotionLevel.Off)
+            return;
+        if (!IsEditing)
+            EnsureHistoryFlashLayer();
+        _historyFlashStarted = Stopwatch.GetTimestamp();
+        if (_historyFlashTimer == null)
+        {
+            _historyFlashTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+            _historyFlashTimer.Tick += OnHistoryFlashTick;
+        }
+        _historyFlashTimer.Start();
+        AdvanceHistoryFlash();
+    }
+
+    private void OnHistoryFlashTick(object? sender, EventArgs e) => AdvanceHistoryFlash();
+
+    private void AdvanceHistoryFlash()
+    {
+        var elapsed = Stopwatch.GetElapsedTime(_historyFlashStarted).TotalMilliseconds;
+        if (elapsed >= DataGridSelectionOverlay.FlashDurationMilliseconds)
+        {
+            StopHistoryFlash();
+            return;
+        }
+
+        _historyFlashWash = DataGridSelectionOverlay.GetFlashWash(elapsed);
+        _historyFlashLayer?.InvalidateVisual();
+    }
+
+    private void StopHistoryFlash()
+    {
+        _historyFlashTimer?.Stop();
+        if (_historyFlashWash <= 0) return;
+        _historyFlashWash = 0;
+        _historyFlashLayer?.InvalidateVisual();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        // A recycled cell now shows a different record; the old highlight no longer applies.
+        if (change.Property == DataItemProperty)
+            StopHistoryFlash();
+        if (change.Property == DataItemProperty || change.Property == ColumnProperty)
+            OwningRow?.OwningGrid?.DismissValidationCard(this);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        OwningRow?.OwningGrid?.DismissValidationCard(this);
+        RemoveHandler(DoubleTappedEvent, OnDoubleTapped);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    protected override void OnPointerEntered(PointerEventArgs e)
+    {
+        base.OnPointerEntered(e);
+        if (e.Pointer.Type != PointerType.Touch && CanShowValidationCard)
+            OwningRow?.OwningGrid?.ShowValidationCard(this);
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        OwningRow?.OwningGrid?.LeaveValidationCardAnchor(this);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -311,11 +478,13 @@ public class DataGridCell : Control
             return;
 
         base.OnPointerPressed(e);
-        if (e.Handled)
+        if (!e.Handled)
+            OwningRow?.OwningGrid?.DismissValidationCard(this);
+        if (e.Handled || (Column is DataGridPagesColumn && DataGridPagesColumn.IsPageLinkSource(e.Source)))
             return;
         if (IsEditing)
         {
-            if (Column is DataGridAutoCompleteColumn) return;
+            if (Column is DataGridAutoCompleteColumn || IsAutoCompleteEditingElement(_editingElement)) return;
             e.Handled = true;
             return;
         }
@@ -323,250 +492,381 @@ public class DataGridCell : Control
             OwningRow.OwningGrid.OnCellPressed(this, e);
     }
 
+    private static bool IsAutoCompleteEditingElement(Control? element) =>
+        element is AtomUI.Desktop.Controls.AbstractAutoComplete ||
+        (element is Panel panel && panel.Children.OfType<AtomUI.Desktop.Controls.AbstractAutoComplete>().Any());
+
+    internal bool IsValidationIndicatorSource(object? source) => _errorIconBorder is { } indicator &&
+        source is Visual visual && (ReferenceEquals(indicator, visual) || indicator.IsVisualAncestorOf(visual));
+
     private void OnDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (OwningRow?.OwningGrid != null && !IsEditing && Column is { IsReadOnly: false } && DataItem != null)
+        if (IsValidationIndicatorSource(e.Source)) return;
+        if (OwningRow?.OwningGrid != null && !IsEditing && Column?.CanEditItem(DataItem) == true)
         {
-            if (Column is DataGridCheckBoxColumn) return;
+            if (Column is DataGridCheckBoxColumn ||
+                (Column is DataGridPagesColumn && DataGridPagesColumn.IsPageLinkSource(e.Source))) return;
             OwningRow.OwningGrid.BeginEdit(this);
             e.Handled = true;
         }
     }
 
-    internal void ResetValidationForReuse()
-    {
-        _validationMessage = null;
-        SetValue(IsValidProperty, true);
-        SetValue(ValidationSeverityProperty, DataGridValidationSeverity.None);
-        RunWithoutTransitions(() =>
-        {
-            UpdateValidationIcon();
-            UpdateBg();
-        });
-    }
+    private bool HasValidationIssues =>
+        ValidationSeverity != DataGridValidationSeverity.None && _validationResults.Count > 0;
 
-    internal void SetValidationMessage(string? message, DataGridValidationSeverity severity, Color iconColor)
+    internal bool CanShowValidationCard => !IsEditing && HasValidationIssues && IsEffectivelyVisible;
+
+    internal void ClearValidation() =>
+        SetValidationState(Array.Empty<DataGridValidationResult>(), DataGridValidationSeverity.None);
+
+    internal void SetValidationState(
+        IReadOnlyList<DataGridValidationResult>? results,
+        DataGridValidationSeverity severity)
     {
-        if (_validationMessage == message && ValidationSeverity == severity)
+        var normalizedResults = results is { Count: > 0 } && severity != DataGridValidationSeverity.None
+            ? results
+            : Array.Empty<DataGridValidationResult>();
+        var normalizedSeverity = normalizedResults.Count > 0 ? severity : DataGridValidationSeverity.None;
+        var nextIsValid = normalizedSeverity is not (DataGridValidationSeverity.Error or DataGridValidationSeverity.InValid);
+
+        if (ValidationSeverity == normalizedSeverity &&
+            IsValid == nextIsValid &&
+            ValidationResultsEqual(_validationResults, normalizedResults))
+        {
             return;
+        }
 
-        _validationMessage = message;
-        ValidationSeverity = severity;
+        OwningRow?.OwningGrid?.DismissValidationCard(this);
+        _validationResults = normalizedResults;
+
+        // Update both properties before painting once to avoid redundant UpdateBg passes.
+        SetValue(IsValidProperty, nextIsValid);
+        SetValue(ValidationSeverityProperty, normalizedSeverity);
         UpdateValidationIcon();
+        UpdateBg();
     }
 
-    private void RunWithoutTransitions(Action action)
+    private static bool ValidationResultsEqual(
+        IReadOnlyList<DataGridValidationResult> left,
+        IReadOnlyList<DataGridValidationResult> right)
     {
-        var borderTransitions = _border?.Transitions;
-        var iconTransitions = _errorIconBorder?.Transitions;
-        if (_border != null)
-            _border.Transitions = null;
-        if (_errorIconBorder != null)
-            _errorIconBorder.Transitions = null;
-        try
+        if (ReferenceEquals(left, right))
+            return true;
+        if (left.Count != right.Count)
+            return false;
+        for (var i = 0; i < left.Count; i++)
         {
-            action();
+            if (left[i].Severity != right[i].Severity ||
+                !string.Equals(left[i].Message, right[i].Message, StringComparison.Ordinal))
+            {
+                return false;
+            }
         }
-        finally
-        {
-            if (_border != null)
-                _border.Transitions = borderTransitions;
-            if (_errorIconBorder != null)
-                _errorIconBorder.Transitions = iconTransitions;
-        }
-    }
-
-    private static void SuppressTextBoxValidation(Control ctrl)
-    {
-        DataValidationErrors.SetErrors(ctrl, null);
+        return true;
     }
 
     private void UpdateValidationIcon()
     {
-        if (_errorIconBorder == null || _errorIcon == null) return;
-
-        bool hasSeverity = ValidationSeverity != DataGridValidationSeverity.None && !string.IsNullOrEmpty(_validationMessage);
-
-        _errorIconBorder.IsVisible = !IsEditing;
-        _errorIcon.IsVisible = !IsEditing;
-        _errorIconBorder.Opacity = hasSeverity && !IsEditing ? 1 : 0;
-        if (_innerPanel != null && _innerPanel.ColumnDefinitions.Count > 0)
-            _innerPanel.ColumnDefinitions[0].Width = new GridLength(hasSeverity ? 22 : 0, GridUnitType.Pixel);
-        InvalidateMeasure();
-        InvalidateArrange();
-
-        if (!hasSeverity)
+        if (!HasValidationIssues)
         {
-            ToolTip.SetTip(this, null);
+            if (_errorIconBorder != null && _errorIcon != null)
+            {
+                var wasVisible = _errorIconBorder.IsVisible ||
+                                 (_innerPanel is { ColumnDefinitions.Count: > 0 } &&
+                                  _innerPanel.ColumnDefinitions[0].Width.Value > 0);
+                _errorIconBorder.IsVisible = false;
+                _errorIcon.IsVisible = false;
+                if (_innerPanel != null && _innerPanel.ColumnDefinitions.Count > 0)
+                    _innerPanel.ColumnDefinitions[0].Width = new GridLength(0, GridUnitType.Pixel);
+                if (wasVisible)
+                {
+                    InvalidateMeasure();
+                    InvalidateArrange();
+                }
+            }
+
             return;
         }
 
-        var iconColor = ValidationSeverity switch
+        EnsureValidationVisuals();
+        if (_errorIconBorder == null || _errorIcon == null || _accentBar == null) return;
+
+        bool showIcon = !IsEditing;
+        var layoutChanged = _errorIconBorder.IsVisible != showIcon ||
+                            (_innerPanel is { ColumnDefinitions.Count: > 0 } &&
+                             Math.Abs(_innerPanel.ColumnDefinitions[0].Width.Value - ValidationIndicatorColumnWidth) > 0.01);
+        _errorIconBorder.IsVisible = showIcon;
+        _errorIcon.IsVisible = showIcon;
+        if (_innerPanel != null && _innerPanel.ColumnDefinitions.Count > 0)
+            _innerPanel.ColumnDefinitions[0].Width = new GridLength(ValidationIndicatorColumnWidth, GridUnitType.Pixel);
+        if (layoutChanged)
         {
-            DataGridValidationSeverity.InValid => Color.Parse("#f56c6c"),
-            DataGridValidationSeverity.Error => Color.Parse("#f56c6c"),
-            DataGridValidationSeverity.Warning => Color.Parse("#e6a23c"),
-            DataGridValidationSeverity.Info => Color.Parse("#0078D4"),
-            _ => Colors.Transparent,
-        };
-        _errorIcon.Stroke = new SolidColorBrush(iconColor);
-        ToolTip.SetTip(this, CreateValidationToolTip(iconColor));
+            InvalidateMeasure();
+            InvalidateArrange();
+        }
+
+        var (accentBrush, iconGeometry) = ResolveSeverityIcon(ValidationSeverity);
+        _accentBar.Background = accentBrush;
+        _errorIcon.Data = iconGeometry;
+        _errorIcon.Fill = accentBrush;
     }
 
-    private ToolTip CreateValidationToolTip(Color iconColor)
+    private static (IBrush AccentBrush, Geometry IconGeometry) ResolveSeverityIcon(DataGridValidationSeverity severity) =>
+        severity switch
+        {
+            DataGridValidationSeverity.InValid or DataGridValidationSeverity.Error =>
+                (ThemeBrushes.ErrorAccent, ErrorIconGeometry),
+            DataGridValidationSeverity.Warning =>
+                (ThemeBrushes.WarningAccent, WarningIconGeometry),
+            DataGridValidationSeverity.Info =>
+                (ThemeBrushes.InfoAccent, InfoIconGeometry),
+            _ => (Brushes.Transparent, ErrorIconGeometry),
+        };
+
+    private static (IBrush Background, IBrush Border, IBrush BadgeBackground, IBrush BadgeText) ResolveSeveritySurface(
+        DataGridValidationSeverity severity) =>
+        severity switch
+        {
+            DataGridValidationSeverity.InValid or DataGridValidationSeverity.Error =>
+                (ThemeBrushes.ErrorTip, ThemeBrushes.ErrorBorder, ThemeBrushes.ErrorFill, ThemeBrushes.ErrorText),
+            DataGridValidationSeverity.Info =>
+                (ThemeBrushes.InfoTip, ThemeBrushes.InfoBorder, ThemeBrushes.InfoFill, ThemeBrushes.InfoText),
+            _ =>
+                (ThemeBrushes.WarningTip, ThemeBrushes.WarningBorder, ThemeBrushes.WarningFill, ThemeBrushes.WarningText),
+        };
+
+    internal Border? CreateValidationCard()
     {
-        var bgColor = ValidationSeverity switch
-        {
-            DataGridValidationSeverity.InValid => Color.Parse("#FDEDED"),
-            DataGridValidationSeverity.Error => Color.Parse("#FDEDED"),
-            DataGridValidationSeverity.Warning => Color.Parse("#FBF4E6"),
-            DataGridValidationSeverity.Info => Color.Parse("#F5F9FF"),
-            _ => Color.Parse("#FBF4E6"),
-        };
-        var borderColor = ValidationSeverity switch
-        {
-            DataGridValidationSeverity.InValid => Color.Parse("#f56c6c"),
-            DataGridValidationSeverity.Error => Color.Parse("#f56c6c"),
-            DataGridValidationSeverity.Warning => Color.Parse("#e6a23c"),
-            DataGridValidationSeverity.Info => Color.Parse("#0078D4"),
-            _ => Color.Parse("#e6a23c"),
-        };
-        var msgFgColor = Color.Parse("#303133");
+        if (!CanShowValidationCard)
+            return null;
 
-        var pathIcon = new Path
-        {
-            Data = StreamGeometry.Parse(ValidationIconPathData),
-            Width = 14,
-            Height = 14,
-            Stroke = new SolidColorBrush(iconColor),
-            StrokeThickness = 1.5,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-        };
-        var message = new TextBlock
-        {
-            Text = _validationMessage ?? string.Empty,
-            Foreground = new SolidColorBrush(msgFgColor),
-            FontSize = 14,
-            FontWeight = FontWeight.Bold,
-            TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 260,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-        };
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("20,*"),
-            ColumnSpacing = 6,
-        };
-        grid.Children.Add(pathIcon);
-        grid.Children.Add(message);
-        Grid.SetColumn(pathIcon, 0);
-        Grid.SetColumn(message, 1);
+        var (surfaceBackground, surfaceBorder, _, _) = ResolveSeveritySurface(ValidationSeverity);
 
-        return new ToolTip
+        var container = new StackPanel
         {
-            Content = grid,
-            Background = new SolidColorBrush(bgColor),
-            BorderBrush = new SolidColorBrush(borderColor),
+            Spacing = 0,
+            MaxWidth = 340,
+        };
+
+        var itemCount = 0;
+        for (var r = 0; r < _validationResults.Count; r++)
+        {
+            var result = _validationResults[r];
+            var (itemAccent, itemIconGeometry) = ResolveSeverityIcon(result.Severity);
+            var (_, itemBadgeBorder, itemBadgeBg, itemBadgeText) = ResolveSeveritySurface(result.Severity);
+
+            var lines = (result.Message ?? string.Empty)
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (lines.Length == 0)
+                continue;
+
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var hairline = DataGridHairline.GetThickness(this);
+                if (itemCount++ > 0)
+                {
+                    container.Children.Add(new Border
+                    {
+                        Height = hairline,
+                        Background = ThemeBrushes.Divider,
+                        Margin = new Thickness(0, 8),
+                    });
+                }
+
+                var (ruleId, bodyText) = SplitRulePrefix(lines[i]);
+                var rowGrid = new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+                    ColumnSpacing = 8,
+                };
+
+                var icon = new Path
+                {
+                    Data = itemIconGeometry,
+                    Stretch = Stretch.Uniform,
+                    Width = 14,
+                    Height = 14,
+                    Fill = itemAccent,
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+                    Margin = new Thickness(0, ruleId != null ? 2 : 3, 0, 0),
+                };
+                Grid.SetColumn(icon, 0);
+                rowGrid.Children.Add(icon);
+
+                if (ruleId != null)
+                {
+                    var contentStack = new StackPanel { Spacing = 4 };
+                    var ruleBadge = new Border
+                    {
+                        Background = itemBadgeBg,
+                        BorderBrush = itemBadgeBorder,
+                        BorderThickness = new Thickness(hairline),
+                        CornerRadius = new CornerRadius(4),
+                        Padding = new Thickness(6, 1),
+                        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                        Child = new SelectableTextBlock
+                        {
+                            IsTabStop = false,
+                            Background = Brushes.Transparent,
+                            SelectionBrush = ThemeBrushes.Selected,
+                            Text = ruleId,
+                            FontSize = 11,
+                            FontWeight = FontWeight.SemiBold,
+                            Foreground = itemBadgeText,
+                        },
+                    };
+                    var messageText = CreateValidationMessage(bodyText);
+                    contentStack.Children.Add(ruleBadge);
+                    contentStack.Children.Add(messageText);
+                    Grid.SetColumn(contentStack, 1);
+                    rowGrid.Children.Add(contentStack);
+                }
+                else
+                {
+                    var messageText = CreateValidationMessage(bodyText);
+                    messageText.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+                    Grid.SetColumn(messageText, 1);
+                    rowGrid.Children.Add(messageText);
+                }
+
+                container.Children.Add(rowGrid);
+            }
+        }
+
+        if (itemCount == 0)
+            return null;
+
+        return new Border
+        {
+            Child = new ScrollViewer
+            {
+                Content = container,
+                MaxHeight = 240,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            },
+            Background = surfaceBackground,
+            BorderBrush = surfaceBorder,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(8),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(12, 10),
+            MaxWidth = 366,
         };
+    }
+
+    private static SelectableTextBlock CreateValidationMessage(string text) => new()
+    {
+        IsTabStop = false,
+        Background = Brushes.Transparent,
+        SelectionBrush = ThemeBrushes.Selected,
+        Text = text,
+        Foreground = ThemeBrushes.Text,
+        FontSize = 12.5,
+        LineHeight = 18,
+        TextWrapping = TextWrapping.Wrap,
+    };
+
+    private static (string? RuleId, string Message) SplitRulePrefix(string line)
+    {
+        if (line.Length > 3 && line[0] == '[')
+        {
+            var closeIdx = line.IndexOf(']');
+            if (closeIdx > 1 && closeIdx < 24)
+            {
+                var ruleId = line[1..closeIdx].Trim();
+                var rest = line[(closeIdx + 1)..].Trim();
+                if (ruleId.Length > 0 && rest.Length > 0)
+                    return (ruleId, rest);
+            }
+        }
+        return (null, line);
     }
 
     internal void UpdateBg()
     {
         if (_border == null) return;
-        bool showVertical = OwningRow?.OwningGrid?.GridLinesVisibility is
+        var grid = OwningRow?.OwningGrid;
+        double hairline = grid?.GridLineThickness ?? DataGridHairline.GetThickness(this);
+        bool showVertical = grid?.GridLinesVisibility is
             DataGridGridLinesVisibility.Vertical or DataGridGridLinesVisibility.Both;
-        bool showHorizontal = OwningRow?.OwningGrid?.GridLinesVisibility is
+        bool showHorizontal = grid?.GridLinesVisibility is
             DataGridGridLinesVisibility.Horizontal or DataGridGridLinesVisibility.Both;
-        double right = showVertical ? 0.5 : 0;
-        double bottom = showHorizontal ? 0.5 : 0;
+        double right = showVertical ? hairline : 0;
+        double bottom = showHorizontal ? hairline : 0;
 
         bool isRowSelected = OwningRow?.IsSelected == true;
         if (IsEditing)
         {
-            // 编辑控件的边框只压在单元格外框上，圆角（4px）处的四个角会露出底色，所以要用和
-            // 当前状态一致的底色，四个角才能和相邻单元格连成一片。
-            _border.Background = OwningRow?.OwningGrid?.GetRowSurfaceBrush(isRowSelected, OwningRow?.IsPointerOver == true)
-                ?? new SolidColorBrush(Colors.White);
-            _border.BorderBrush = Brushes.Transparent;
-            _border.BorderThickness = new Thickness(0);
+            _border.Background = grid?.GetRowSurfaceBrush(isRowSelected, OwningRow?.IsPointerOver == true)
+                ?? ThemeBrushes.Surface;
+            _border.BorderBrush = ThemeBrushes.Divider;
+            _border.BorderThickness = new Thickness(0, 0, right, bottom);
         }
         else if (IsSelected)
         {
-            // Keep validation colors visible while retaining the blue selection border.
+            // The selection overlay draws the outline without changing cell padding or validation colors.
             _border.Background = ValidationSeverity switch
             {
                 DataGridValidationSeverity.InValid or DataGridValidationSeverity.Error =>
-                    new SolidColorBrush(Color.Parse("#fab6b6")),
+                    ThemeBrushes.ErrorFill,
                 DataGridValidationSeverity.Warning =>
-                    new SolidColorBrush(Color.Parse("#f3d19e")),
+                    ThemeBrushes.WarningFill,
                 DataGridValidationSeverity.Info =>
-                    new SolidColorBrush(Color.Parse("#EEF6FF")),
-                _ => OwningRow?.OwningGrid?.GetRowSurfaceBrush(isRowSelected, OwningRow?.IsPointerOver == true)
+                    ThemeBrushes.InfoFill,
+                _ => grid?.GetRowSurfaceBrush(isRowSelected, OwningRow?.IsPointerOver == true)
                      ?? Brushes.Transparent,
             };
-            _border.BorderBrush = new SolidColorBrush(Color.Parse("#0078D4"));
-            _border.BorderThickness = OwningRow?.OwningGrid?.GetCellSelectionBorderThickness(this)
-                ?? new Thickness(0.5);
+            _border.BorderBrush = ThemeBrushes.Divider;
+            _border.BorderThickness = new Thickness(0, 0, right, bottom);
         }
         else if (isRowSelected)
         {
             _border.Background = ValidationSeverity switch
             {
                 DataGridValidationSeverity.InValid or DataGridValidationSeverity.Error =>
-                    new SolidColorBrush(Color.Parse("#fab6b6")),
+                    ThemeBrushes.ErrorFill,
                 DataGridValidationSeverity.Warning =>
-                    new SolidColorBrush(Color.Parse("#f3d19e")),
+                    ThemeBrushes.WarningFill,
                 DataGridValidationSeverity.Info =>
-                    new SolidColorBrush(Color.Parse("#EEF6FF")),
-                _ => OwningRow?.OwningGrid?.GetRowSurfaceBrush(true, false)
-                     ?? new SolidColorBrush(Color.Parse("#D6EBFF")),
+                    ThemeBrushes.InfoFill,
+                _ => grid?.GetRowSurfaceBrush(true, false)
+                     ?? ThemeBrushes.Selected,
             };
-            _border.BorderBrush = new SolidColorBrush(Color.Parse("#E8E8E8"));
+            _border.BorderBrush = ThemeBrushes.Divider;
             _border.BorderThickness = new Thickness(0, 0, right, bottom);
         }
-        else if (ValidationSeverity == DataGridValidationSeverity.InValid)
+        else if (ValidationSeverity is DataGridValidationSeverity.InValid or DataGridValidationSeverity.Error)
         {
-            _border.Background = new SolidColorBrush(Color.Parse("#fab6b6"));
-            _border.BorderBrush = new SolidColorBrush(Color.Parse("#f56c6c"));
-            _border.BorderThickness = new Thickness(0.5, 0.5, right, bottom);
-        }
-        else if (ValidationSeverity == DataGridValidationSeverity.Error)
-        {
-            _border.Background = new SolidColorBrush(Color.Parse("#fab6b6"));
-            _border.BorderBrush = new SolidColorBrush(Color.Parse("#f56c6c"));
-            _border.BorderThickness = new Thickness(0.5, 0.5, right, bottom);
+            _border.Background = ThemeBrushes.ErrorFill;
+            _border.BorderBrush = ThemeBrushes.Divider;
+            _border.BorderThickness = new Thickness(0, 0, right, bottom);
         }
         else if (ValidationSeverity == DataGridValidationSeverity.Warning)
         {
-            _border.Background = new SolidColorBrush(Color.Parse("#f3d19e"));
-            _border.BorderBrush = new SolidColorBrush(Color.Parse("#e6a23c"));
-            _border.BorderThickness = new Thickness(0.5, 0.5, right, bottom);
+            _border.Background = ThemeBrushes.WarningFill;
+            _border.BorderBrush = ThemeBrushes.Divider;
+            _border.BorderThickness = new Thickness(0, 0, right, bottom);
         }
         else if (ValidationSeverity == DataGridValidationSeverity.Info)
         {
-            _border.Background = new SolidColorBrush(Color.Parse("#EEF6FF"));
-            _border.BorderBrush = new SolidColorBrush(Color.Parse("#0078D4"));
-            _border.BorderThickness = new Thickness(0.5, 0.5, right, bottom);
+            _border.Background = ThemeBrushes.InfoFill;
+            _border.BorderBrush = ThemeBrushes.Divider;
+            _border.BorderThickness = new Thickness(0, 0, right, bottom);
         }
         else if (IsFrozenCell())
         {
-            var grid = OwningRow?.OwningGrid;
             _border.Background = OwningRow?.IsPointerOver == true
                 ? grid?.RowHoverBackground ?? Brushes.Transparent
-                : grid?.RowBackground ?? new SolidColorBrush(Colors.White);
-            _border.BorderBrush = new SolidColorBrush(Color.Parse("#E8E8E8"));
+                : grid?.RowBackground ?? ThemeBrushes.Surface;
+            _border.BorderBrush = ThemeBrushes.Divider;
             _border.BorderThickness = new Thickness(0, 0, right, bottom);
         }
         else
         {
-            var grid = OwningRow?.OwningGrid;
             _border.Background = OwningRow?.IsPointerOver == true
                 ? grid?.RowHoverBackground ?? Brushes.Transparent
                 : Brushes.Transparent;
-            _border.BorderBrush = new SolidColorBrush(Color.Parse("#E8E8E8"));
+            _border.BorderBrush = ThemeBrushes.Divider;
             _border.BorderThickness = new Thickness(0, 0, right, bottom);
         }
 
@@ -583,7 +883,7 @@ public class DataGridCell : Control
         if (matches is { Count: > 0 })
         {
             var isCurrent = grid.GetCellSearchResult(this) != null;
-            _border.Background = new SolidColorBrush(Color.Parse(isCurrent ? "#FFE082" : "#FFF3CD"));
+            _border.Background = isCurrent ? ThemeBrushes.CurrentSearchFill : ThemeBrushes.SearchFill;
         }
     }
 
@@ -593,5 +893,17 @@ public class DataGridCell : Control
         if (grid == null || Column == null) return false;
         int idx = grid.Columns.IndexOf(Column);
         return idx < grid.LeftFrozenColumnCount || idx >= grid.Columns.Count - grid.RightFrozenColumnCount;
+    }
+
+    // Draws the shared clipboard wash over the content without a separate compositor animation.
+    private sealed class HistoryFlashLayer(DataGridCell owner) : Control
+    {
+        public override void Render(DrawingContext context)
+        {
+            var wash = owner._historyFlashWash;
+            if (wash <= 0) return;
+            using var opacity = context.PushOpacity(wash);
+            context.FillRectangle(DataGridSelectionOverlay.WashFill, new Rect(Bounds.Size));
+        }
     }
 }

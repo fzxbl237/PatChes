@@ -1,12 +1,29 @@
-﻿namespace PatChes.Services.Interface;
+﻿using System;
+
+namespace PatChes.Services.Interface;
+
+public interface ILoadingMessageHandle : IDisposable
+{
+    void Success(string message, Action? onClose = null);
+
+    void Info(string message, Action? onClose = null);
+
+    void Warning(string message, Action? onClose = null);
+
+    void Error(string message, Action? onClose = null);
+
+    void Close(Action? onClose = null);
+}
 
 public interface IMessageService
 {
-    void Info(string message);
+    void Info(string message, Action? onClose = null);
 
-    void Success(string message);
+    void Success(string message, Action? onClose = null);
 
-    void Warning(string message);
+    void Warning(string message, Action? onClose = null);
 
-    void Error(string message);
+    void Error(string message, Action? onClose = null);
+
+    ILoadingMessageHandle Loading(string message, Action? onClose = null, TimeSpan? expiration = null);
 }

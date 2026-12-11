@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --LOBXFL
+      operator: equal_to
+      value: 'Y'
+    - name: --STRESC
+      operator: empty
+Citations:
+  - Cited Guidance: Operationally-derived indicator used to identify the last non-missing
+      value prior to RFXSTDTC. Result value is in --STRESC.
+    Document: Model 2.0
+    Item: --STRESC
+    Section: Findings
+Core:
+  Id: CDISC.SDTMIG.CG0569
+  Version: '1'
+Description: Raise an error when --LOBXFL = 'Y' and --STRESC is empty.
+Outcome:
+  Message: --LOBXFL = 'Y', but --STRESC is empty.
+  Output Variables:
+    - --TESTCD
+    - --CAT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0569
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

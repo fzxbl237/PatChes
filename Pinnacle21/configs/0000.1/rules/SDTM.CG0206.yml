@@ -1,0 +1,42 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: ETCD
+      operator: equal_to
+      value: UNPLAN
+    - name: TAETORD
+      operator: non_empty
+Citations:
+  - Cited Guidance: 'TAETORD will not be populated for subject Elements that are not planned for the Arm to which the subject was assigned. Thus, TAETORD will not be populated for any Element with an ETCD value of UNPLAN.'
+    Document: IG v3.4
+    Item: Assumption 6
+    Section: '5.3'
+Core:
+  Id: CDISC.SDTMIG.CG0206
+  Version: '1'
+Description: Raise an error when ETCD="UNPLAN" and TAETORD is not null.
+Outcome:
+  Message: TAETORD should be null when ETCD = 'UNPLAN'.
+  Output Variables:
+    - ETCD
+    - TAETORD
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0206
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - SE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

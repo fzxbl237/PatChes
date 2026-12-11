@@ -1,0 +1,46 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: IECAT
+      operator: equal_to
+      value: EXCLUSION
+    - name: IEORRES
+      operator: equal_to
+      value: "N"
+Citations:
+  - Cited Guidance: "The intent of the domain model is to collect responses to only\
+      \ those criteria that the subject did not meet, and not the responses to all\
+      \ criteria.\_"
+    Document: SDTMIG v3.4
+    Item: Assumption 1
+    Section: 6.3.4
+Core:
+  Id: CDISC.SDTMIG.CG0175
+  Version: '1'
+Description: Verify the value for IEORRES is Y
+Outcome:
+  Message: IEORRES = N for an exclusion criteria. Only exclusion criteria not met
+    should be included in IE domain.
+  Output Variables:
+    - IECAT
+    - IEORRES
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0175
+      Version: '1'
+    Version: '2.0'
+Rule Type: Functional Dependency
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - IE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

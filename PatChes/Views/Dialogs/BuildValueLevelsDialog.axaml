@@ -7,6 +7,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -15,7 +16,7 @@
             <atom:TextBlock
                 Grid.Row="0"
                 VerticalAlignment="Center"
-                Text="Variable" />
+                Text="{loc:UiText VariableLabel}" />
             <atom:Select
                 Filter="{atom:ValueFilterProvider Contains}"
                 FilterValueSelector="{x:Static atom:Select.ValueFilterPropertySelector}"
@@ -24,12 +25,12 @@
                 IsFilterEnabled="True"
                 Mode="Single"
                 OptionsSource="{Binding Variables}"
-                PlaceholderText="Select variable"
+                PlaceholderText="{loc:UiText SelectVariable}"
                 SelectedOption="{Binding SelectedVariable, Mode=TwoWay}" />
             <atom:TextBlock
                 Grid.Row="1"
                 VerticalAlignment="Center"
-                Text="Where clause variable" />
+                Text="{loc:UiText WhereClauseVariableLabel}" />
             <atom:Select
                 Filter="{atom:ValueFilterProvider Contains}"
                 FilterValueSelector="{x:Static atom:Select.ValueFilterPropertySelector}"
@@ -39,7 +40,7 @@
                 IsFilterEnabled="True"
                 Mode="Single"
                 OptionsSource="{Binding WhereClauseVariables}"
-                PlaceholderText="Select where clause variable"
+                PlaceholderText="{loc:UiText SelectWhereClauseVariable}"
                 SelectedOption="{Binding SelectedWhereClauseVariable, Mode=TwoWay}" />
         </Grid>
         <StackPanel
@@ -49,11 +50,12 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="Cancel" />
+                Content="{loc:UiText Cancel}" />
             <atom:Button
-                ButtonType="Primary"
+                Color="Default"
                 Command="{Binding ConfirmCommand}"
-                Content="Build" />
+                Content="{loc:UiText Build}"
+                Variant="Solid" />
         </StackPanel>
     </StackPanel>
 </UserControl>

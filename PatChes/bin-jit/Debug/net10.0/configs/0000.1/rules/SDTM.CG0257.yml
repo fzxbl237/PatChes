@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: TSPARMCD
+      operator: longer_than
+      value: 8
+Citations:
+  - Cited Guidance: TSPARMCD (the companion to TSPARM) is limited to 8 characters and does not have special character restrictions.
+    Document: IG v3.4
+    Item: Specification
+    Section: 7.4.2
+Core:
+  Id: CDISC.SDTMIG.CG0257
+  Version: '1'
+Description: Trigger error when length of TSPARMCD is greater than 8
+Outcome:
+  Message: Length of TSPARMCD is greater than 8
+  Output Variables:
+    - TSPARM
+    - TSPARMCD
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0257
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Length
+Scopes:
+  Classes:
+    Include:
+      - Trial Design
+  Domains:
+    Include:
+      - TS
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

@@ -1,0 +1,44 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --LOC
+      operator: not_exists
+    - name: --PORTOT
+      operator: exists
+Citations:
+  - Cited Guidance: Events[Variable Qualifer of --LOC.] Interventions[Variable Qualifer
+      of --LOC.] Findings[Variable Qualifer of --LOC.]
+    Document: Model v2.0
+    Item: --PORTOT
+    Section: Events Interventions Findings
+Core:
+  Id: CDISC.SDTMIG.CG0115
+  Version: '1'
+Description: Raise an error when --LOC does not exists in a dataset, --PORTOT exists.
+Outcome:
+  Message: --PORTOT variable is present, when --LOC variable does not exist in a dataset.
+  Output Variables:
+    - --LOC
+    - --PORTOT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0115
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Interventions
+      - Findings
+      - Events
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

@@ -1,0 +1,48 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: RDOMAIN
+      operator: not_equal_to
+      value: DM
+    - name: IDVAR
+      operator: empty
+Citations:
+  - Cited Guidance: A record in a SUPP-- dataset relates back to its parent record(s)
+      via the key identified  by the STUDYID, RDOMAIN, USUBJID, and IDVAR/IDVARVAL
+      variables. An exception is SUPP-- dataset  records that are related to Demographics
+      (DM) records, where both IDVAR and IDVARVAL will be  null because the key variables
+      STUDYID, RDOMAIN, and USUBJID are sufficient to identify the unique  parent
+      record in DM (DM has one record per USUBJID)
+    Document: SDTMIG v3.4
+    Section: 8.4.1
+Core:
+  Id: CDISC.SDTMIG.CG0203
+  Version: '1'
+Description: Raise an error when RDOMAIN ^= 'DM' and IDVAR is empty.
+Outcome:
+  Message: RDOMAIN is not 'DM' but IDVAR is empty.
+  Output Variables:
+    - RDOMAIN
+    - IDVAR
+    - IDVARVAL
+    - QNAM
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0203
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Relationship
+  Domains:
+    Include:
+      - SUPP--
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

@@ -7,6 +7,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -19,9 +20,9 @@
             ItemsSource="{Binding ValueLevels}"
             ListHeight="360"
             ListWidth="400"
-            SourceTitle="Unassigned ValueLevels (Comment)"
+            SourceTitle="{loc:UiText UnassignedValueLevelsComment}"
             TargetKeys="{Binding TargetKeys, Mode=TwoWay}"
-            TargetTitle="ValueLevels to assign" />
+            TargetTitle="{loc:UiText ValueLevelsToAssign}" />
         <StackPanel
             HorizontalAlignment="Right"
             Orientation="Horizontal"
@@ -29,11 +30,12 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="Cancel" />
+                Content="{loc:UiText Cancel}" />
             <atom:Button
-                ButtonType="Primary"
+                Color="Default"
                 Command="{Binding ConfirmCommand}"
-                Content="Assign" />
+                Content="{loc:UiText AssignAction}"
+                Variant="Solid" />
         </StackPanel>
     </StackPanel>
 </UserControl>

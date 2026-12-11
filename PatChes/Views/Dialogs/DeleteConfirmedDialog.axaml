@@ -7,17 +7,18 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="15" Width="460">
-        <atom:TextBlock Grid.Row="0" Text="Referenced by:" />
+        <atom:TextBlock Grid.Row="0" Text="{loc:UiText ReferencedBy}" />
         <Border Background="#207f8fa6" CornerRadius="3" Grid.Row="1" MaxHeight="360" Padding="10">
             <Grid>
                 <atom:TextBlock
                     HorizontalAlignment="Center"
                     IsVisible="{Binding !HasReferences}"
-                    Text="No references"
+                    Text="{loc:UiText NoReferences}"
                     VerticalAlignment="Center" />
                 <ScrollViewer IsVisible="{Binding HasReferences}" VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{Binding ReferenceGroups}">
@@ -33,9 +34,9 @@
                 </ScrollViewer>
             </Grid>
         </Border>
-        <atom:TextBlock FontSize="16" FontWeight="Bold" Grid.Row="2" Text="This action cannot be undone." />
-        <StackPanel Grid.Row="3" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="15">
-            <atom:Button ButtonType="Default" Command="{Binding CancelCommand}" Content="Cancel" />
+        <atom:TextBlock FontSize="16" FontWeight="Bold" Grid.Row="2" Text="{loc:UiText ActionCannotBeUndone}" />
+        <StackPanel Grid.Row="3" HorizontalAlignment="Right" Margin="0,0,0,4" Orientation="Horizontal" Spacing="15">
+            <atom:Button ButtonType="Default" Command="{Binding CancelCommand}" Content="{loc:UiText Cancel}" />
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding PreserveReferencesCommand}"

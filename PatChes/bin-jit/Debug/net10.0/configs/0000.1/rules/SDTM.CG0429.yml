@@ -1,0 +1,52 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --SCAT
+      operator: non_empty
+    - name: --CAT
+      operator: empty
+Citations:
+  - Cited Guidance: A further grouping or classification of the category for the topic
+      of the finding, event, or intervention. The category is in --CAT.
+    Document: Model v2.0
+    Item: --SCAT
+    Section: Interventions
+  - Cited Guidance: A further grouping or classification of the category for the topic
+      of the finding, event, or intervention. The category is in --CAT.
+    Document: Model v2.0
+    Item: --SCAT
+    Section: Events
+  - Cited Guidance: A further grouping or classification of the category for the topic
+      of the finding, event, or intervention. The category is in --CAT.
+    Document: Model v2.0
+    Item: --SCAT
+    Section: Findings
+Core:
+  Id: CDISC.SDTMIG.CG0429
+  Version: '1'
+Description: Raise an error when --SCAT is not empty, but --CAT is empty.
+Outcome:
+  Message: --CAT should not be null when --SCAT is populated
+  Output Variables:
+    - --CAT
+    - --SCAT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0429
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

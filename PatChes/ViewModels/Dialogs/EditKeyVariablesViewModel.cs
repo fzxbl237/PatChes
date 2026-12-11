@@ -33,7 +33,7 @@ public partial class EditKeyVariablesViewModel(IVariableService variableService)
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "Edit Key Variables");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.EditKeyVariablesTitle));
         if (parameters.ContainsKey("DatasetDto"))
         {
             _datasetDto = parameters.GetValue<DatasetDto>("DatasetDto");

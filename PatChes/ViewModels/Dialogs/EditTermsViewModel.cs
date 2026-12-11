@@ -23,7 +23,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FluentValidation;
 using LiteDB;
-using MapsterMapper;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using SqlSugar;
@@ -39,17 +38,17 @@ public partial class EditTermsViewModel : DialogViewModelBase
     private readonly IMessageService _messageService;
     private readonly INotificationService _notificationService;
     private readonly IValidator<TermDto> _validator;
-    private readonly IMapper _mapper;
     private readonly ISqlSugarClient _sqlSugar;
     private readonly ILiteDatabase _liteDatabase;
     private readonly ILiteCollection<ProjectFile> _projectFiles;
     private readonly ISdtmXptImportService _sdtmXptImportService;
     private CodeListDto _codeList = new();
+    private readonly Dictionary<TermDto, Task> _pendingTermUpdates = new();
 
-        public AvaloniaList<TermDto> Terms { get; } = [];
+    public AvaloniaList<TermDto> Terms { get; } = [];
     public AvaloniaList<VariableOption> Variables { get; } = [];
 
-    [ObservableProperty] private string _title = "Edit Terms";
+    [ObservableProperty] private string _title = UiText.Get(UiTextKey.EditTerms);
     [ObservableProperty] private VariableOption? _selectedVariable;
     [ObservableProperty] private TermOptionsAsyncLoader _termOptionsAsyncLoader;
 
@@ -61,7 +60,6 @@ public partial class EditTermsViewModel : DialogViewModelBase
         IMessageService messageService,
         INotificationService notificationService,
         IValidator<TermDto> validator,
-        IMapper mapper,
         ISqlSugarClient sqlSugar,
         ILiteDatabase liteDatabase,
         ISdtmXptImportService sdtmXptImportService)
@@ -73,7 +71,6 @@ public partial class EditTermsViewModel : DialogViewModelBase
         _messageService = messageService;
         _notificationService = notificationService;
         _validator = validator;
-        _mapper = mapper;
         _sqlSugar = sqlSugar;
         _liteDatabase = liteDatabase;
         _projectFiles = liteDatabase.GetCollection<ProjectFile>("project_files");
@@ -90,23 +87,15 @@ public partial class EditTermsViewModel : DialogViewModelBase
             return;
         }
 
-        //_codeList = _mapper.Map<CodeListDto>(model);
         _codeList = model;
-        Title = $"Edit Terms: {_codeList.UniqueId}";
+        Title = string.Format(UiText.Get(UiTextKey.EditTermsDialogTitle), _codeList.UniqueId);
         EnsureTitle(parameters, Title);
 
-        TermOptionsAsyncLoader.CodeListRef = _codeList.CodeListRef;
-        TermOptionsAsyncLoader.CodeListCode = _codeList.Code;
-
-        // var references = await _codeListService.GetAllCodeListReferencesAsync();
-        // TermOptionsAsyncLoader.CodeListReference = references.FirstOrDefault(reference =>
-        //     string.Equals(reference.CodeListRef, _codeList.UniqueId, StringComparison.OrdinalIgnoreCase)
-        //     || string.Equals(reference.CodeListRef?.Split('.').LastOrDefault(), _codeList.UniqueId, StringComparison.OrdinalIgnoreCase)
-        //     || string.Equals(reference.CodeListCode, _codeList.Code, StringComparison.OrdinalIgnoreCase));
+        TermOptionsAsyncLoader = TermOptionsAsyncLoader.ForCodeList(
+            _codeListService, _codeList.Code, _codeList.CodeListRef, _codeList.Terminology);
 
         var terms = await _termService.GetTermDtosByCodeListIdAsync(_codeList.Id) ?? [];
         Terms.AddRange(terms);
-        //SetTerms(_mapper.Map<List<TermDto>>(terms.OrderBy(term => term.Order)));
 
         UpdateTermsDuplicate();
         UpdateDecodedValueConsistent();
@@ -195,17 +184,10 @@ public partial class EditTermsViewModel : DialogViewModelBase
             return;
         }
 
-        // var codeListRef = TermOptionsAsyncLoader.CodeListReference?.CodeListRef;
-        // var standardTerms = string.IsNullOrWhiteSpace(codeListRef)
-        //     ? []
-        //     : await _codeListService.GetCodeListTermsAsync(codeListRef);
-        // var standardTermsByValue = standardTerms
-        //     .Where(term => !string.IsNullOrWhiteSpace(term.CodeValue))
-        //     .GroupBy(term => term.CodeValue!, StringComparer.Ordinal)
-        //     .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
-
-        var standardTermsByValue =
-            await _termService.GetTermDictionaryByCodeListCodeAsync(_codeList.Code);
+        var standardTermsByValue = (await TermOptionsAsyncLoader.LoadTermDefaultsAsync(CancellationToken.None))
+            .Where(term => !string.IsNullOrWhiteSpace(term.CodeValue))
+            .GroupBy(term => term.CodeValue!, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
         var combinedTerms = Terms.ToList();
         combinedTerms.AddRange(valuesWithDecodedValues.Select(pair =>
         {
@@ -220,7 +202,7 @@ public partial class EditTermsViewModel : DialogViewModelBase
                     : pair.Value!,
                 CodeListId = _codeList.Id,
                 CodeListUniqueId = _codeList.UniqueId,
-                CodeList = _mapper.Map<CodeList>(_codeList)
+                CodeList = _codeList.ToEntity()
             };
         }));
 
@@ -249,27 +231,26 @@ public partial class EditTermsViewModel : DialogViewModelBase
     }
 
     private void AttachTerm(TermDto term) => term.PropertyChanged += TermOnPropertyChanged;
-    private void DetachTerm(TermDto term) => term.PropertyChanged -= TermOnPropertyChanged;
+    private void DetachTerm(TermDto term)
+    {
+        term.PropertyChanged -= TermOnPropertyChanged;
+        _pendingTermUpdates.Remove(term);
+    }
 
     private void TermOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not TermDto term || string.IsNullOrWhiteSpace(e.PropertyName))
             return;
 
-        var duplicateFlagProperty = e.PropertyName switch
+        if (e.PropertyName == nameof(TermDto.Name))
         {
-            nameof(TermDto.IsNameDuplicate) => nameof(TermDto.Name),
-            _ => null
-        };
-
-        if (duplicateFlagProperty != null)
-        {
-            Observable.StartAsync(() => _validator.ValidateDtoAsync(term, duplicateFlagProperty));
+            var update = UpdateStandardTermAsync(term, term.Name, TermOptionsAsyncLoader);
+            _pendingTermUpdates[term] = update;
+            update.AwaitWithOpt();
             return;
         }
 
         if (e.PropertyName is not (
-                nameof(TermDto.Name) or
                 nameof(TermDto.DecodedValue) or
                 nameof(TermDto.Order) or
                 nameof(TermDto.CodeListUniqueId) or 
@@ -282,22 +263,6 @@ public partial class EditTermsViewModel : DialogViewModelBase
         {
             switch (e.PropertyName)
             {
-                case nameof(TermDto.Name):
-                {
-                    // var codeListRef = TermOptionsAsyncLoader.CodeListReference?.CodeListRef;
-                    // var standardTerm = string.IsNullOrWhiteSpace(codeListRef)
-                    //     ? null
-                    //     : _sqlSugar.AsTenant().QueryableWithAttr<CodeListTerm>()
-                    //         .AsWithAttr()
-                    //         .Where(item => item.CodeListRef == codeListRef && item.CodeValue == term.Name)
-                    //         .First();
-                    var standardTerm = await _termService.GetCodeListTermByCodeValueAsync(_codeList.Code,term.Name);
-                    term.Code = standardTerm?.Code ?? string.Empty;
-                    term.DecodedValue = standardTerm?.DecodedValue ?? string.Empty;
-                    UpdateTermsDuplicate();
-                    await _validator.ValidateDtoAsync(term, nameof(TermDto.Name));
-                    break;
-                }
                 case nameof(TermDto.DecodedValue):
                     UpdateDecodedValueConsistent();
                     await _validator.ValidateDtoAsync(term, nameof(TermDto.DecodedValue));
@@ -313,6 +278,26 @@ public partial class EditTermsViewModel : DialogViewModelBase
                     break; 
             }
         });
+    }
+
+    private async Task UpdateStandardTermAsync(TermDto term, string? name, TermOptionsAsyncLoader loader)
+    {
+        var previousDecode = term.DecodedValue;
+        var standardTerm = string.IsNullOrWhiteSpace(name) ? null :
+            (await loader.LoadTermDefaultsAsync(CancellationToken.None)).FirstOrDefault(option => option.CodeValue == name);
+        if (term.Name != name || !ReferenceEquals(loader, TermOptionsAsyncLoader) || !Terms.Contains(term))
+            return;
+
+        term.Code = standardTerm?.Code ?? string.Empty;
+        if (term.DecodedValue == previousDecode)
+            term.DecodedValue = standardTerm?.DecodedValue ?? string.Empty;
+        var changed = UpdateTermsDuplicate();
+        await _validator.ValidateDtoAsync(term, nameof(TermDto.Name));
+        foreach (var affected in changed)
+        {
+            if (!ReferenceEquals(affected, term))
+                await _validator.ValidateDtoAsync(affected, nameof(TermDto.Name));
+        }
     }
 
     [RelayCommand]
@@ -369,8 +354,9 @@ public partial class EditTermsViewModel : DialogViewModelBase
     [RelayCommand]
     private async Task Save()
     {
+        await Task.WhenAll(_pendingTermUpdates.Values);
         await ValidateTermsAsync();
-        _codeList.Terms = _mapper.Map<List<Term>>(Terms);
+        _codeList.Terms = Terms.Select(static dto => dto.ToEntity()).ToList();
         Close(new DialogHostResult(DialogButtonResult.Yes, new DialogParameters
         {
             { "Model", _codeList }
@@ -394,7 +380,7 @@ public partial class EditTermsViewModel : DialogViewModelBase
     {
         CodeListId = _codeList.Id,
         CodeListUniqueId = _codeList.UniqueId,
-        CodeList = _mapper.Map<CodeList>(_codeList)
+        CodeList = _codeList.ToEntity()
     };
 
     private void SetTerms(IEnumerable<TermDto> terms)
@@ -411,15 +397,14 @@ public partial class EditTermsViewModel : DialogViewModelBase
             Terms[index].Order = index + 1;
     }
 
-    private void UpdateTermsDuplicate()
+    private List<TermDto> UpdateTermsDuplicate()
     {
-        foreach (var term in Terms)
-            term.IsNameDuplicate = false;
-
-        Terms.MarkDuplicates(
-            term => term.Name??string.Empty,
+        return Terms.SyncDuplicates(
+            term => term.Name?.Trim() ?? string.Empty,
+            term => term.IsNameDuplicate,
             (term, isDuplicate) => term.IsNameDuplicate = isDuplicate,
-            name => !string.IsNullOrWhiteSpace(name));
+            name => name.Length > 0,
+            StringComparer.OrdinalIgnoreCase);
     }
 
     private void UpdateDecodedValueConsistent()

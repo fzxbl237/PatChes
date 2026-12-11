@@ -91,8 +91,20 @@ public sealed class LookupStore : ILookupStore
             _refreshPosted = true;
         }
 
-        // SQLite 的 async API 实际是同步执行的，必须离开 UI 线程，否则整段刷新会阻塞渲染。
-        Task.Run(() => RunScheduledRefreshAsync().AwaitWithOpt());
+        // Project-change refresh reads committed data in the background. Do not inherit the
+        // caller's AsyncLocal SqlSugar client: SQLite readers on that connection can close each other.
+        Task refresh;
+        if (ExecutionContext.IsFlowSuppressed())
+        {
+            refresh = Task.Run(RunScheduledRefreshAsync);
+        }
+        else
+        {
+            using (ExecutionContext.SuppressFlow())
+                refresh = Task.Run(RunScheduledRefreshAsync);
+        }
+        refresh.AwaitWithOpt(onError: exception =>
+            Console.Error.WriteLine($"Failed to refresh Define lookups: {exception}"));
     }
 
     private async Task RunScheduledRefreshAsync()

@@ -1,0 +1,35 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --BEATNO
+      operator: exists
+Citations:
+  - Cited Guidance: --BEATNO is to be used in the EG domain only.
+    Document: SDTM v2.0
+    Section: Findings
+Core:
+  Id: CDISC.SDTMIG.CG0542
+  Version: '1'
+Description: Raise an error when --BEATNO is present.
+Outcome:
+  Message: --BEATNO is present.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0542
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Exclude:
+      - EG
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

@@ -15,13 +15,4 @@ public partial class ProjectDto : BaseDto
 
     [ObservableProperty]
     private string? _drugCode;
-
-    [ObservableProperty]
-    private SdtmIgVersion _sdtmIgVersion;
-
-    [ObservableProperty]
-    private AdamIgVersion _adamIgVersion;
-
-    [ObservableProperty]
-    private Language _language;
 }

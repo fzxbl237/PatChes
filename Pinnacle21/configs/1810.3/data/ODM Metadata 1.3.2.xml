@@ -1,0 +1,165 @@
+<metadata>
+    <element name="ODM">
+        <attribute name="Description"/>
+        <attribute name="FileType"/>
+        <attribute name="Granularity"/>
+        <attribute name="Archival"/>
+        <attribute name="FileOID"/>
+        <attribute name="CreationDateTime"/>
+        <attribute name="PriorFileOID"/>
+        <attribute name="AsOfDateTime"/>
+        <attribute name="ODMVersion"/>
+        <attribute name="Originator"/>
+        <attribute name="SourceSystem"/>
+        <attribute name="SourceSystemVersion"/>
+        <attribute name="ID"/>
+        <attribute name="xsi:schemaLocation"/>
+        <element name="Study">
+            <attribute name="OID"/>
+            <element name="GlobalVariables">
+                <element name="StudyName"/>
+                <element name="StudyDescription"/>
+                <element name="ProtocolName"/>
+            </element>
+            <element name="BasicDefinitions">
+                <element name="MeasurementUnit">
+                    <attribute name="OID"/>
+                    <attribute name="Name"/>
+                    <element name="Symbol">
+                        <element name="TranslatedText">
+                            <attribute name="xml:lang"/>
+                        </element>
+                    </element>
+                </element>
+            </element>
+            <element name="MetaDataVersion">
+                <attribute name="OID"/>
+                <attribute name="Name"/>
+                <attribute name="Description"/>
+                <element name="Include">
+                    <attribute name="StudyOID"/>
+                    <attribute name="MetaDataVersionOID"/>
+                </element>
+                <element name="Protocol">
+                    <element name="StudyEventRef">
+                        <attribute name="StudyEventOID"/>
+                        <attribute name="OrderNumber"/>
+                        <attribute name="Mandatory"/>
+                    </element>
+                </element>
+                <element name="StudyEventDef">
+                    <attribute name="OID"/>
+                    <attribute name="Name"/>
+                    <attribute name="Repeating"/>
+                    <attribute name="Type"/>
+                    <attribute name="Category"/>
+                    <element name="FormRef">
+                        <attribute name="FormOID"/>
+                        <attribute name="OrderNumber"/>
+                        <attribute name="Mandatory"/>
+                    </element>
+                </element>
+                <element name="FormDef">
+                    <attribute name="OID"/>
+                    <attribute name="Name"/>
+                    <attribute name="Repeating"/>
+                    <element name="ItemGroupRef">
+                        <attribute name="ItemGroupOID"/>
+                        <attribute name="OrderNumber"/>
+                        <attribute name="Mandatory"/>
+                    </element>
+                    <element name="ArchiveLayout">
+                        <attribute name="OID"/>
+                        <attribute name="NPdfFileName"/>
+                        <attribute name="PresentationOID"/>
+                    </element>
+                </element>
+                <element name="ItemGroupDef">
+                    <attribute name="OID"/>
+                    <attribute name="Name"/>
+                    <attribute name="Repeating"/>
+                    <attribute name="IsReferenceData"/>
+                    <attribute name="SASDatasetName"/>
+                    <attribute name="Domain"/>
+                    <attribute name="Origin"/>
+                    <attribute name="Role"/>
+                    <attribute name="Purpose"/>
+                    <attribute name="Comment"/>
+                    <element name="ItemRef">
+                        <attribute name="ItemOID"/>
+                        <attribute name="OrderNumber"/>
+                        <attribute name="Mandatory"/>
+                        <attribute name="KeySequence"/>
+                        <attribute name="ImputationMethodOID"/>
+                        <attribute name="Role"/>
+                        <attribute name="RoleCodeListOID"/>
+                    </element>
+                </element>
+                <element name="ItemDef">
+                    <attribute name="OID"/>
+                    <attribute name="Name"/>
+                    <attribute name="DataType"/>
+                    <attribute name="Length"/>
+                    <attribute name="SignificantDigits"/>
+                    <attribute name="IsReferenceData"/>
+                    <attribute name="SASFieldName"/>
+                    <attribute name="SDSVarName"/>
+                    <attribute name="Origin"/>
+                    <attribute name="Comment"/>
+                    <element name="Question"/>
+                    <element name="ExternalQuestion">
+                        <attribute name="Dictionary"/>
+                        <attribute name="Version"/>
+                        <attribute name="Code"/>
+                    </element>
+                    <element name="MeasurementUnitRef">
+                        <attribute name="MeasurementUnitOID"/>
+                    </element>
+                    <element name="RangeCheck">
+                        <attribute name="Compararator"/>
+                        <attribute name="SoftHard"/>
+                        <element name="CheckValue"/>
+                        <element name="ErrorMessage"/>
+                    </element>
+                    <element name="CodeListRef">
+                        <attribute name="CodeListOID"/>
+                    </element>
+                    <element name="Role"/>
+                    <element name="Alias">
+                        <attribute name="Context"/>
+                        <attribute name="Name"/>
+                    </element>
+                </element>
+                <element name="CodeList">
+                    <attribute name="OID"/>
+                    <attribute name="Name"/>
+                    <attribute name="DataType"/>
+                    <attribute name="SASFormatName"/>
+                    <element name="CodeListItem">
+                        <attribute name="CodedValue"/>
+                        <element name="Decode"/>
+                    </element>
+                    <element name="EnumeratedItem">
+                        <attribute name="CodedValue"/>
+                    </element>
+                    <element name="ExternalCodeList">
+                        <attribute name="Dictionary"/>
+                        <attribute name="Version"/>
+                    </element>
+                </element>
+                <element name="ImputationMethod">
+                    <attribute name="OID"/>
+                </element>
+                <element name="Presentation">
+                    <attribute name="OID"/>
+                    <attribute name="xml:lang"/>
+                </element>
+            </element>
+        </element>
+        <element name="AdminData"/>
+        <element name="ReferenceData"/>
+        <element name="ClinicalData"/>
+        <element name="Association"/>
+        <element name="ds:Signature"/>
+    </element>
+</metadata>

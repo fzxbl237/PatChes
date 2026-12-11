@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: IDVARVAL
+      operator: non_empty
+    - name: RDOMAIN
+      operator: empty
+Citations:
+  - Cited Guidance: Two-character abbreviation for the domain of the parent record(s).
+      Null for comments collected on a general comments or additional information
+      CRF page.
+    Document: SDTMIG v3.4
+    Item: Specification
+    Section: '5.1'
+Core:
+  Id: CDISC.SDTMIG.CG0166
+  Version: '1'
+Description: Verify RDOMAIN is not null when IDVARVAL is not null
+Outcome:
+  Message: RDOMAIN has a missing value when IDVARVAL has a non-missing value
+  Output Variables:
+    - RDOMAIN
+    - IDVARVAL
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0166
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - CO
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --TPTREF
+      operator: empty
+    - name: --ELTM
+      operator: non_empty
+Citations:
+  - Cited Guidance: The interval of time between a planned time point and a fixed
+      reference point, represented in a standardized character format. The fixed reference
+      point is in --TPTREF.
+    Document: SDTM Model v2.0
+    Item: --ELTM
+    Section: Timing
+Core:
+  Id: CDISC.SDTMIG.CG0008
+  Version: '1'
+Description: Raise an error when --TPTREF is empty, but --ELTM is not empty
+Outcome:
+  Message: --TPTREF is empty and --ELTM is not empty
+  Output Variables:
+    - --TPTREF
+    - --ELTM
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0008
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

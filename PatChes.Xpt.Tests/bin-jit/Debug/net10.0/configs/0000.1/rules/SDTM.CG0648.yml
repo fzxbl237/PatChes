@@ -1,0 +1,35 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: TP
+      operator: exists
+Citations:
+  - Cited Guidance: The TP dataset must not be used in human clinical trials.
+    Document: SDTM v2.0
+    Section: Trial Repro Paths
+Core:
+  Id: CDISC.SDTMIG.CG0648
+  Version: '1'
+Description: Raise an error when TP dataset is present.
+Outcome:
+  Message: TP dataset is present.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0648
+      Version: '1'
+    Version: '2.0'
+Rule Type: Domain Presence Check
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - TP
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Study
+Severity: Error

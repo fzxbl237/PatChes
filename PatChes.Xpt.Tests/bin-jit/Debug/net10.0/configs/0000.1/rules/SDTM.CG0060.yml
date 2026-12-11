@@ -1,0 +1,42 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --STTPT
+      operator: exists
+    - name: --STRTPT
+      operator: not_exists
+Citations:
+  - Cited Guidance: The characterization of the start of an observation relative to
+      a reference time point.  The sponsor-defined reference time point is in --STTPT.
+    Document: Model v2.0
+    Item: --STRTPT
+    Section: Timing
+Core:
+  Id: CDISC.SDTMIG.CG0060
+  Version: '1'
+Description: Raise an error when --STTPT is present in dataset and --STRTPT is not
+  present in dataset.
+Outcome:
+  Message: --STTPT is present in dataset, but --STRTPT is not present in dataset.
+  Output Variables:
+    - --STTPT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0060
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: ARM
+      operator: empty
+    - name: ARMNRS
+      operator: empty
+Citations:
+  - Cited Guidance: With the exception of studies which use multi-stage Arm assignments,
+      must be a value of ARM in the Trial Arms Dataset. If the subject was not assigned
+      to an Arm, ARM is null and ARMNRS is populated.
+    Document: IG v3.4
+    Item: Specification
+    Section: '5.2'
+Core:
+  Id: CDISC.SDTMIG.CG0519
+  Version: '1'
+Description: Verify ARMNRS is not null when ARM is null
+Outcome:
+  Message: ARMNRS is missing when ARM value is missing
+  Output Variables:
+    - ARM
+    - ARMNRS
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0519
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - DM
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

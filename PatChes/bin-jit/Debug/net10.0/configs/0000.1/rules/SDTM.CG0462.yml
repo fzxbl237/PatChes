@@ -1,0 +1,56 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: ECDOSE
+      operator: empty
+    - name: ECOCCUR
+      operator: not_equal_to
+      value: 'N'
+    - name: ECSTAT
+      operator: empty
+    - name: ECDOSTXT
+      operator: empty
+Citations:
+  - Cited Guidance: Assumption 4a[For example, if 0 tablets are taken within a timeframe
+      or 0 mL infused at a visit, then ECOCCUR = 'N' is the standard representation
+      of the collected doses not taken, not given, or missed. Dose amount variables
+      (e.g., ECDOSE, ECDOSTXT) must not be set to zero (0) as an alternative method
+      for indicating doses not taken, not given, or missed.]|Assumption 4b[Qualifiers
+      that indicate dose amount (e.g., ECDOSE, ECDOSTXT) may be populated with positive
+      (non-zero) values in cases where the sponsor feels it is necessary and/or appropriate
+      to represent specific dose amounts not taken, not given, or missed.]
+    Document: IG v3.4
+    Item: Assumption 4a|Assumption 4b
+    Section: 6.1.3.2
+Core:
+  Id: CDISC.SDTMIG.CG0462
+  Version: '1'
+Description: Raise an error when ECDOSE is empty, ECOCCUR is not equal to 'N', ECSTAT
+  is empty and ECDOSTXT is empty
+Outcome:
+  Message: ECDOSE is empty, ECOCCUR is not equal to 'N' and ECSTAT is empty, but ECDOSTXT is also empty.
+  Output Variables:
+    - "ECDOSE"
+    - "ECOCCUR"
+    - "ECSTAT"
+    - "ECDOSTXT"
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0462
+      Version: '2'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Interventions
+  Domains:
+    Include:
+      - EC
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

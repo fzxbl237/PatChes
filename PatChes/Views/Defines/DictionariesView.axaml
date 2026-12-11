@@ -7,6 +7,7 @@
     x:Name="Root"
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:arc="using:PatChes.Controls.Arc"
     xmlns:atom="https://atomui.net"
     xmlns:controls="using:PatChes.Controls"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
@@ -15,6 +16,7 @@
     xmlns:dto="clr-namespace:PatChes.Models.Dto"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="clr-namespace:PatChes.ViewModels.Defines"
+    xmlns:loc="using:PatChes"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.KeyBindings>
         <KeyBinding Command="{Binding SaveCommand}" Gesture="Ctrl+S" />
@@ -38,7 +40,7 @@
             <atom:Button
                 ButtonType="Primary"
                 Command="{Binding AddDictionaryCommand}"
-                Content="Add New"
+                Content="{loc:UiText AddNew}"
                 DockPanel.Dock="Right"
                 HorizontalAlignment="Right"
                 Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />
@@ -152,9 +154,9 @@
             -->
             <customGrid:DataGrid
                 x:Name="DictionariesGrid"
-                Background="White"
-                BorderBrush="#D0D0D0"
-                BorderThickness="0.5"
+                Background="{DynamicResource PatChesSurfaceBrush}"
+                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                BorderThickness="{DynamicResource PatChesHairlineThickness}"
                 ColumnHeaderHeight="34"
                 Grid.Row="0"
                 Grid.RowSpan="2"
@@ -195,11 +197,11 @@
                             Classes="status-filter"
                             IsChecked="{Binding IsErrorOnly}"
                             VerticalAlignment="Center"
-                            atom:ToolTip.Tip="Toggle error-only filter" />
+                            arc:Tooltip.Tip="Toggle error-only filter" />
                         <atom:Button
                             Color="Default"
                             Command="{Binding AddDictionaryCommand}"
-                        Content="Add New"
+                        Content="{loc:UiText AddNew}"
                             Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
                             Variant="Solid" />
                     </StackPanel>
@@ -252,21 +254,22 @@
                 Orientation="Horizontal"
                 Spacing="15">
                 <atom:Button
-                    ButtonType="Primary"
+                    Color="Default"
                     Command="{Binding SaveCommand}"
-                    Content="Save"
+                    Content="{loc:UiText Save}"
                     IsEnabled="{Binding HasChanges}"
                     SizeType="Middle"
-                    atom:ToolTip.Tip="Save(Ctrl+S)" />
+                    Variant="Solid"
+                    arc:Tooltip.Tip="{loc:UiText SaveShortcutTip}" />
 
                 <atom:Button
                     ButtonType="Primary"
                     Command="{Binding DiscardCommand}"
-                    Content="Discard"
+                    Content="{loc:UiText Discard}"
                     IsDanger="True"
                     IsEnabled="{Binding HasChanges}"
                     SizeType="Middle"
-                    atom:ToolTip.Tip="Discard(Esc)" />
+                    arc:Tooltip.Tip="{loc:UiText DiscardShortcutTip}" />
             </StackPanel>
         </Grid>
     </atom:Skeleton>

@@ -9,6 +9,7 @@
     xmlns:atom="https://atomui.net"
     xmlns:converter="using:PatChes.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="using:PatChes.Models.Dto"
     xmlns:vm="using:PatChes.ViewModels"
@@ -17,33 +18,38 @@
         <converter:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
     </UserControl.Resources>
     <Border
-        Background="White"
-        BorderBrush="LightGray"
-        BorderThickness="0.5"
+        Background="{DynamicResource PatChesSurfaceBrush}"
+        BorderBrush="{DynamicResource PatChesBorderBrush}"
+        BorderThickness="{DynamicResource PatChesHairlineThickness}"
         CornerRadius="{atom:SharedTokenResource BorderRadius}"
         Padding="10">
         <Grid RowDefinitions="50,Auto,50" x:Name="Grid">
-            <StackPanel Orientation="Horizontal">
-                <Panel>
-                    <atom:Button
-                        ButtonType="Primary"
-                        Command="{Binding AddProjectCommand}"
-                        Content="新增"
-                        Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
-                        Name="AddButton" />
-                </Panel>
+            <StackPanel
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                VerticalAlignment="Center">
+                <atom:Button
+                    Color="Default"
+                    Command="{Binding AddProjectCommand}"
+                    Content="{loc:UiText Add}"
+                    Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
+                    Name="AddButton"
+                    Variant="Solid" />
             </StackPanel>
             <atom:DataGrid
-                Background="White"
+                x:Name="ProjectsGrid"
+                Background="{DynamicResource PatChesSurfaceBrush}"
                 Grid.Row="1"
                 ItemsSource="{Binding DataGridSource, Mode=OneWay}"
                 MaxHeight="{Binding #Grid.Bounds.Height, Converter={x:Static converter:Converters.DatagridHeightConverter}}"
+                PageSize="20"
+                PaginationVisibility="None"
                 Query="{Binding Query, Mode=OneWay}">
                 <atom:DataGrid.Columns>
                     <!-- <atom:DataGridSelectionColumn /> -->
                     <atom:DataGridTemplateColumn
                         FieldId="{x:Static vm:ProjectGridFields.ProjectCode}"
-                        Header="项目编号"
+                        Header="{loc:UiText ProjectCode}"
                         IsFrozen="False"
                         IsReadOnly="False">
                         <atom:DataGridTemplateColumn.CellTemplate>
@@ -67,11 +73,11 @@
                     <atom:DataGridTextColumn
                         Binding="{Binding ProtocolCode}"
                         FieldId="{x:Static vm:ProjectGridFields.ProtocolCode}"
-                        Header="方案编号"
+                        Header="{loc:UiText ProtocolCode}"
                         x:DataType="model:ProjectDto" />
                     <atom:DataGridTemplateColumn
                         FieldId="{x:Static vm:ProjectGridFields.ProtocolDescription}"
-                        Header="方案描述"
+                        Header="{loc:UiText ProtocolDescription}"
                         MaxWidth="600">
                         <atom:DataGridTemplateColumn.CellTemplate>
                             <DataTemplate x:DataType="model:ProjectDto">
@@ -82,27 +88,12 @@
                     <atom:DataGridTextColumn
                         Binding="{Binding DrugCode}"
                         FieldId="{x:Static vm:ProjectGridFields.DrugCode}"
-                        Header="药物号"
-                        x:DataType="model:ProjectDto" />
-                    <atom:DataGridTextColumn
-                        Binding="{Binding SdtmIgVersion, Converter={StaticResource EnumDescriptionConverter}}"
-                        FieldId="{x:Static vm:ProjectGridFields.SdtmIgVersion}"
-                        Header="SDTM IG版本"
-                        x:DataType="model:ProjectDto" />
-                    <atom:DataGridTextColumn
-                        Binding="{Binding AdamIgVersion, Converter={StaticResource EnumDescriptionConverter}}"
-                        FieldId="{x:Static vm:ProjectGridFields.AdamIgVersion}"
-                        Header="ADAM IG版本"
-                        x:DataType="model:ProjectDto" />
-                    <atom:DataGridTextColumn
-                        Binding="{Binding Language, Converter={StaticResource EnumDescriptionConverter}}"
-                        FieldId="{x:Static vm:ProjectGridFields.Language}"
-                        Header="语言"
+                        Header="{loc:UiText DrugCode}"
                         x:DataType="model:ProjectDto" />
 
                     <atom:DataGridTemplateColumn
                         CanUserSort="False"
-                        Header="操作"
+                        Header="{loc:UiText Actions}"
                         IsFrozen="True">
                         <atom:DataGridTemplateColumn.CellTemplate>
                             <DataTemplate x:DataType="model:ProjectDto">
@@ -110,17 +101,11 @@
                                     <atom:HyperLinkTextBlock
                                         Command="{Binding $parent[atom:DataGrid].((vm:ProjectViewModel)DataContext).ModifyCommand}"
                                         CommandParameter="{Binding}"
-                                        Text="Modify" />
-                                    <StackPanel Orientation="Horizontal" Spacing="15">
-                                        <atom:PopupConfirm Title="Sure to delete?">
-                                            <Interaction.Behaviors>
-                                                <EventTriggerBehavior EventName="Confirmed">
-                                                    <InvokeCommandAction Command="{Binding $parent[atom:DataGrid].((vm:ProjectViewModel)DataContext).DeleteCommand}" CommandParameter="{Binding}" />
-                                                </EventTriggerBehavior>
-                                            </Interaction.Behaviors>
-                                            <atom:HyperLinkTextBlock Text="Delete" />
-                                        </atom:PopupConfirm>
-                                    </StackPanel>
+                                        Text="{loc:UiText Modify}" />
+                                    <atom:HyperLinkTextBlock
+                                        Command="{Binding $parent[atom:DataGrid].((vm:ProjectViewModel)DataContext).DeleteCommand}"
+                                        CommandParameter="{Binding}"
+                                        Text="{loc:UiText Delete}" />
                                 </StackPanel>
                             </DataTemplate>
                         </atom:DataGridTemplateColumn.CellTemplate>
@@ -128,13 +113,13 @@
                 </atom:DataGrid.Columns>
             </atom:DataGrid>
             <atom:Pagination
+                x:Name="ProjectsPagination"
                 CurrentPage="1"
                 Grid.Row="2"
                 HorizontalAlignment="Right"
                 IsShowSizeChanger="True"
                 IsShowTotalInfo="True"
                 PageSize="20"
-                Total="85"
                 VerticalAlignment="Center" />
 
         </Grid>

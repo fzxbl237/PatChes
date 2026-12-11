@@ -8,12 +8,13 @@ using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Models.Settings;
 using PatChes.Services.Interface;
-using MapsterMapper;
 using SqlSugar;
+using static PatChes.Services.DocumentService;
+using static PatChes.Services.VariableService;
 
 namespace PatChes.Services;
 
-public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueService issueService, ICurrentProjectService currentProjectService, ILookupStore lookupStore, IVariableService variableService) : IMethodService
+public class MethodService(ISqlSugarClient sqlSugar, IIssueService issueService, ICurrentProjectService currentProjectService, ILookupStore lookupStore, IVariableService variableService) : IMethodService
 {
     private (int ProjectId, CdiscDataType DataType) GetCurrentProjectContext()
     {
@@ -25,16 +26,45 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
     public async Task<List<MethodDto>> GetAllMethodDtosAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
-        var dtos = await sqlSugar.Queryable<Method>()
-            .Includes(o=>o.Document)
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType==dataType)
-            .Select(o => new MethodDto
+        const string sql = $"""
+            SELECT m.Id, m.UniqueId, m.Name, m.Type, m.Description, m.ExpressionContext,
+                   m.ExpressionCode, m.Pages, m.DocumentId, m.DocumentUniqueId, m.HasErrors,
+                   m.HasUniqueIdDuplicate, m.HasNameDuplicate, m.CdiscDataType, m.ProjectId,
+                   {DocumentColumns}
+            FROM [Method] AS m
+            LEFT JOIN [Document] AS d ON d.Id = COALESCE(m.DocumentId, 0)
+            WHERE m.ProjectId = @projectId AND m.CdiscDataType = @dataType
+            ORDER BY m.Id
+            """;
+        var dtos = new List<MethodDto>();
+        using (var reader = await OpenProjectMetadataReaderAsync(sqlSugar, sql, projectId, dataType))
+        {
+            var documents = new Dictionary<int, Document>();
+            var documentColumn = reader.GetOrdinal("DocumentRowId");
+            while (reader.Read())
             {
-                Document = o.Document
-            }, true)
-            .ToListAsync();
-        await issueService.RestoreIssuesAsync(dtos.Cast<BaseDto>(), nameof(MethodDto), dto => dto.Id);
-
+                dtos.Add(new MethodDto
+                {
+                    Id = reader.GetInt32(0),
+                    UniqueId = GetStringOrNull(reader, 1),
+                    Name = GetStringOrNull(reader, 2),
+                    Type = GetStringOrNull(reader, 3),
+                    Description = GetStringOrNull(reader, 4),
+                    ExpressionContext = GetStringOrNull(reader, 5),
+                    ExpressionCode = GetStringOrNull(reader, 6),
+                    Pages = GetStringOrNull(reader, 7),
+                    DocumentId = GetInt32OrNull(reader, 8) ?? 0,
+                    DocumentUniqueId = GetStringOrNull(reader, 9),
+                    HasErrors = GetBooleanOrDefault(reader, 10),
+                    IsUniqueIdDuplicate = GetBooleanOrDefault(reader, 11),
+                    HasNameDuplicate = GetBooleanOrDefault(reader, 12),
+                    CdiscDataType = (CdiscDataType)reader.GetInt32(13),
+                    ProjectId = reader.GetInt32(14),
+                    Document = ReadRelated(reader, documentColumn, documents, ReadDocument)
+                });
+            }
+        }
+        await issueService.RestoreErrorsAsync(dtos, nameof(MethodDto), static dto => dto.Id);
         return dtos;
     }
 
@@ -122,14 +152,14 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
                 .Where(x => x.ProjectId == methodDto.ProjectId && x.CdiscDataType == methodDto.CdiscDataType && x.MethodId == methodDto.Id)
                 .ExecuteCommandAsync();
         }
-        var result = await sqlSugar.Deleteable(mapper.Map<Method>(methodDto)).ExecuteCommandAsync();
+        var result = await sqlSugar.Deleteable(methodDto.ToEntity()).ExecuteCommandAsync();
         lookupStore.RemoveMethod(methodDto.Id);
         return result;
     }
 
     public async Task<int> UpdateMethodAsync(MethodDto methodDto)
     {
-        var method = mapper.Map<Method>(methodDto);
+        var method = methodDto.ToEntity();
         var result = await sqlSugar.Updateable(method).ExecuteCommandAsync();
         lookupStore.UpsertMethod(method);
         return result;
@@ -139,19 +169,19 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
     {
         var entity = await sqlSugar.Insertable(method).ExecuteReturnEntityAsync();
         lookupStore.UpsertMethod(entity);
-        return mapper.Map<MethodDto>(entity);
+        return entity.ToDto();
     }
 
     public async Task<MethodDto> InsertMethodAsync(MethodDto methodDto, bool linkMatchingVariables, string? variableMatchMode, string? variableMatchText)
     {
-        var method = mapper.Map<Method>(methodDto);
+        var method = methodDto.ToEntity();
         var insertedMethod = await InsertMethodAsync(method);
         if (linkMatchingVariables &&
             !string.IsNullOrWhiteSpace(variableMatchMode) &&
             !string.IsNullOrWhiteSpace(variableMatchText))
         {
             await variableService.LinkMethodToMatchingVariablesAsync(
-                mapper.Map<Method>(insertedMethod),
+                insertedMethod.ToEntity(),
                 variableMatchMode,
                 variableMatchText);
         }
@@ -159,11 +189,15 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
         return insertedMethod;
     }
 
-    public async Task<int> InitializeTemplateMethodsAsync(IReadOnlyCollection<Variable> importedVariables)
+    public async Task<int> InitializeTemplateMethodsAsync(IReadOnlyCollection<Variable> importedVariables, ISqlSugarClient? db = null)
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         if (projectId == 0 || importedVariables.Count == 0)
             return 0;
+
+        var targetDb = db ?? sqlSugar;
+        var projectDb = targetDb.AsTenant().GetConnection("project");
+        var settingDb = targetDb.AsTenant().GetConnection("setting");
 
         var importedKeys = importedVariables
             .Where(variable => !string.IsNullOrWhiteSpace(variable.DatasetName) &&
@@ -178,7 +212,7 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
         if (importedKeys.Count == 0 || variableNames.Count == 0)
             return 0;
 
-        var templates = await sqlSugar.AsTenant().QueryableWithAttr<TemplateMethod>()
+        var templates = await settingDb.Queryable<TemplateMethod>()
             .Where(template => template.CdiscDataType == dataType &&
                                template.UniqueId != null &&
                                variableNames.Contains(template.UniqueId))
@@ -192,7 +226,7 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
         var templateUniqueIds = templateByUniqueId.Keys.ToList();
 
-        var variables = (await sqlSugar.Queryable<Variable>()
+        var variables = (await projectDb.Queryable<Variable>()
                 .Where(variable => variable.ProjectId == projectId &&
                                    variable.CdiscDataType == dataType &&
                                    variable.MethodId == 0 &&
@@ -206,7 +240,7 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
         if (variables.Count == 0)
             return 0;
 
-        var existingMethods = await sqlSugar.Queryable<Method>()
+        var existingMethods = await projectDb.Queryable<Method>()
             .Where(method => method.ProjectId == projectId &&
                              method.CdiscDataType == dataType &&
                              method.UniqueId != null &&
@@ -223,7 +257,7 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
             if (methodsByUniqueId.ContainsKey(uniqueId))
                 continue;
 
-            var method = await sqlSugar.Insertable(new Method
+            var method = await projectDb.Insertable(new Method
             {
                 UniqueId = uniqueId,
                 Name = template.Name,
@@ -246,9 +280,9 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
             variable.Method = method;
         }
 
-        await sqlSugar.Utilities.PageEachAsync(variables, 200, async page =>
+        await projectDb.Utilities.PageEachAsync(variables, 200, async page =>
         {
-            await sqlSugar.Updateable(page).ExecuteCommandAsync();
+            await projectDb.Updateable(page).ExecuteCommandAsync();
         });
 
         return variables.Count;
@@ -256,7 +290,7 @@ public class MethodService(ISqlSugarClient sqlSugar, IMapper mapper, IIssueServi
 
     public async Task<int> SaveMethodsAsync(List<MethodDto> methods)
     {
-        var list = mapper.Map<List<Method>>(methods);
+        var list = methods.Select(static dto => dto.ToEntity()).ToList();
         var storage = await sqlSugar.Storageable(list).ToStorageAsync();
         var inserted = await storage.AsInsertable.ExecuteCommandAsync();
         var updated = await storage.AsUpdateable.ExecuteCommandAsync();

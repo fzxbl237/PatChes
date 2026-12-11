@@ -9,11 +9,15 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Data.Core;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions.CompiledBindings;
 using Avalonia.Media;
 using AtomButton = AtomUI.Desktop.Controls.Button;
+using ButtonColor = AtomUI.Desktop.Controls.ButtonColor;
 using ButtonType = AtomUI.Desktop.Controls.ButtonType;
+using ButtonVariant = AtomUI.Desktop.Controls.ButtonVariant;
 using AtomCheckBox = AtomUI.Desktop.Controls.CheckBox;
 using AtomComboBox = AtomUI.Desktop.Controls.ComboBox;
 using AtomLineEdit = AtomUI.Desktop.Controls.LineEdit;
@@ -75,7 +79,7 @@ internal sealed class ExcelFilterFlyout : ContentControl
         _column = column;
         _items = CreateItems(contextItems);
 
-        Background = Brushes.White;
+        Background = ThemeBrushes.Surface;
         Padding = new Thickness(0);
         MinWidth = 240;
         Width = 320;
@@ -114,7 +118,7 @@ internal sealed class ExcelFilterFlyout : ContentControl
             IsThreeState = true,
             FontSize = 13,
             FontWeight = FontWeight.SemiBold,
-            Foreground = new SolidColorBrush(Color.Parse("#1E293B")),
+            Foreground = ThemeBrushes.Text,
             Margin = new Thickness(20, 3, 8, 3),
         };
         _selectAllCheckBox.PropertyChanged += (_, change) =>
@@ -171,13 +175,14 @@ internal sealed class ExcelFilterFlyout : ContentControl
         var clearButton = CreateActionButton("清除筛选", 72);
         clearButton.Click += (_, _) =>
         {
-            _column.ClearFilter();
             CloseFlyout();
+            _column.ClearFilter();
         };
         var applyButton = new AtomButton
         {
             Content = "确定",
-            ButtonType = ButtonType.Primary,
+            Color = ButtonColor.Default,
+            Variant = ButtonVariant.Solid,
             SizeType = CustomizableSizeType.Small,
             FontSize = 13,
             MinWidth = 66,
@@ -234,10 +239,24 @@ internal sealed class ExcelFilterFlyout : ContentControl
 
     private static Border CreateSeparator() => new()
     {
-        Background = new SolidColorBrush(Color.Parse("#EEEEF0")),
+        Background = ThemeBrushes.Divider,
         Height = 1,
         Margin = new Thickness(12, 0),
     };
+
+    internal static readonly CompiledBindingPath FilterItemIsCheckedPath = new CompiledBindingPathBuilder()
+        .Property(
+            new ClrPropertyInfo(
+                nameof(ExcelFilterItem.IsChecked),
+                target => target is ExcelFilterItem filterItem && filterItem.IsChecked,
+                (target, value) =>
+                {
+                    if (target is ExcelFilterItem filterItem)
+                        filterItem.IsChecked = value is true;
+                },
+                typeof(bool)),
+            PropertyInfoAccessorFactory.CreateInpcPropertyAccessor)
+        .Build();
 
     private static IDataTemplate CreateFilterItemTemplate()
     {
@@ -248,7 +267,7 @@ internal sealed class ExcelFilterFlyout : ContentControl
                 IsHitTestVisible = false,
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            checkBox.Bind(ToggleButton.IsCheckedProperty, new Binding(nameof(ExcelFilterItem.IsChecked))
+            checkBox.Bind(ToggleButton.IsCheckedProperty, new CompiledBinding(FilterItemIsCheckedPath)
             {
                 Mode = BindingMode.TwoWay,
             });
@@ -256,7 +275,7 @@ internal sealed class ExcelFilterFlyout : ContentControl
             var text = new TextBlock
             {
                 FontSize = 13,
-                Foreground = new SolidColorBrush(Color.Parse("#1E293B")),
+                Foreground = ThemeBrushes.Text,
                 Text = item?.DisplayText ?? string.Empty,
                 TextWrapping = TextWrapping.NoWrap,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -349,22 +368,20 @@ internal sealed class ExcelFilterFlyout : ContentControl
 
     private void SortItems(bool ascending)
     {
-        var sorted = ascending
-            ? _items.OrderBy(item => item.Value, StringComparer.OrdinalIgnoreCase)
-            : _items.OrderByDescending(item => item.Value, StringComparer.OrdinalIgnoreCase);
-        _items.Clear();
-        _items.AddRange(sorted);
+        _items.Sort((first, second) => ascending
+            ? StringComparer.OrdinalIgnoreCase.Compare(first.Value, second.Value)
+            : StringComparer.OrdinalIgnoreCase.Compare(second.Value, first.Value));
         RenderItems();
     }
 
     private void ApplyFilter()
     {
         var selected = VisibleItems.Where(item => item.IsChecked).Select(item => item.Value).ToList();
+        CloseFlyout();
         if (selected.Count > 0 && selected.Count == _items.Count)
             _column.ClearFilter();
         else
             _column.SetFilter(selected);
-        CloseFlyout();
     }
 
     private void CloseFlyout()

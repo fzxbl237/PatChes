@@ -7,6 +7,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="using:PatChes.Models"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
@@ -23,31 +24,31 @@
             <atom:TextBlock
                 FontSize="14"
                 FontWeight="SemiBold"
-                Text="Merge Information" />
+                Text="{loc:UiText MergeInformation}" />
             <Grid
                 ColumnDefinitions="170,*"
                 ColumnSpacing="28"
                 RowDefinitions="50,50,50"
                 RowSpacing="12">
-                <atom:TextBlock Grid.Row="0" Text="Merged ID" />
+                <atom:TextBlock Grid.Row="0" Text="{loc:UiText MergedId}" />
                 <atom:LineEdit
                     Grid.Column="1"
                     Grid.Row="0"
-                    PlaceholderText="Enter the merged ID"
+                    PlaceholderText="{loc:UiText EnterMergedId}"
                     Text="{Binding UniqueId, Mode=TwoWay}" />
                 <atom:TextBlock
                     Grid.Column="0"
                     Grid.Row="1"
-                    Text="Merged Name" />
+                    Text="{loc:UiText MergedName}" />
                 <atom:LineEdit
                     Grid.Column="1"
                     Grid.Row="1"
-                    PlaceholderText="Enter the merged Name"
+                    PlaceholderText="{loc:UiText EnterMergedName}"
                     Text="{Binding Name, Mode=TwoWay}" />
                 <atom:TextBlock
                     Grid.Column="0"
                     Grid.Row="2"
-                    Text="NCI Code" />
+                    Text="{loc:UiText NciCodeLabel}" />
                 <atom:LineEdit
                     Grid.Column="1"
                     Grid.Row="2"
@@ -63,7 +64,7 @@
             <atom:TextBlock
                 FontSize="14"
                 FontWeight="Bold"
-                Text="Merged Terms" />
+                Text="{loc:UiText MergedTerms}" />
             <atom:DataGrid
                 AutoGenerateColumns="False"
                 CanUserResizeColumns="True"
@@ -79,25 +80,25 @@
                     <atom:DataGridTextColumn
                         Binding="{Binding Order}"
                         FieldId="{x:Static vm:MergeTermGridFields.Order}"
-                        Header="Order"
+                        Header="{loc:UiText OrderColumn}"
                         Width="90"
                         x:DataType="model:Term" />
                     <atom:DataGridTextColumn
                         Binding="{Binding Name}"
                         FieldId="{x:Static vm:MergeTermGridFields.Name}"
-                        Header="Term"
+                        Header="{loc:UiText TermColumn}"
                         Width="*"
                         x:DataType="model:Term" />
                     <atom:DataGridTextColumn
                         Binding="{Binding Code}"
                         FieldId="{x:Static vm:MergeTermGridFields.Code}"
-                        Header="NCI Code"
+                        Header="{loc:UiText NciCodeColumn}"
                         Width="180"
                         x:DataType="model:Term" />
                     <atom:DataGridTextColumn
                         Binding="{Binding DecodedValue}"
                         FieldId="{x:Static vm:MergeTermGridFields.DecodedValue}"
-                        Header="Decoded Value"
+                        Header="{loc:UiText DecodedValueColumn}"
                         Width="260"
                         x:DataType="model:Term" />
                 </atom:DataGrid.Columns>
@@ -112,11 +113,12 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="Cancel" />
+                Content="{loc:UiText Cancel}" />
             <atom:Button
-                ButtonType="Primary"
+                Color="Default"
                 Command="{Binding ConfirmCommand}"
-                Content="Merge" />
+                Content="{loc:UiText MergeAction}"
+                Variant="Solid" />
         </StackPanel>
     </Grid>
 </UserControl>

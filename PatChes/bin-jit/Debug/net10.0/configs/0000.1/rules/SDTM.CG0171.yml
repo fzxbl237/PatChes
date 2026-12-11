@@ -1,0 +1,55 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: SSSTRESC
+      operator: equal_to
+      value: DEAD
+      value_is_literal: true
+    - name: SSDTC
+      operator: date_less_than
+      value: DTHDTC
+Citations:
+  - Cited Guidance: "Subject Status does not contain details about the circumstances\
+      \ of a subject's status.  The response to the status assessment may trigger\
+      \ collection of additional details, but those details are to be stored in appropriate\
+      \ separate domains. For example,\_if a  subject's survival status\_is \"DEAD\"\
+      , the date of death must be stored in DM and within  a final disposition record\
+      \ in DS. Only the status collection date, the status question, and the status\
+      \ response are stored in SS."
+    Document: IG v3.4
+    Item: Assumption 1
+    Section: 6.3.11
+Core:
+  Id: CDISC.SDTMIG.CG0171
+  Version: '1'
+Description: Raise an error when SSSTRESC = 'DEAD' and SSDTC < DM.DTHDTC.
+Match Datasets:
+    - Name: DM
+      Keys:
+        - USUBJID
+Outcome:
+  Message: SSSTRESC = 'DEAD', but SSDTC < DM.DTHDTC.
+  Output Variables:
+    - SSSTRESC
+    - SSDTC
+    - DTHDTC
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0171
+      Version: '1'
+    Version: '2.0'
+Rule Type: Functional Dependency
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - SS
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

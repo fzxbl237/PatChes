@@ -9,6 +9,7 @@
     xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dialogs="using:PatChes.ViewModels.Dialogs"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -18,24 +19,22 @@
 
         <atom:Form
             HorizontalAlignment="Stretch"
-            LabelColInfo="7*"
-            WrapperColInfo="17*">
-            <Interaction.Behaviors>
-                <EventTriggerBehavior EventName="Submitted">
-                    <InvokeCommandAction Command="{Binding ConfirmCommand}" />
-                </EventTriggerBehavior>
-            </Interaction.Behaviors>
+            LabelAlign="Right"
+            LabelColInfo="200"
+            LabelWrapping="Wrap"
+            Submitted="OnFormSubmitted"
+            WrapperColInfo="*">
 
             <atom:FormItem
                 FieldName="UniqueId"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Id"
+                LabelText="{loc:UiText IdLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
                     IsEnabled="{Binding !IsInEditMode}"
-                    PlaceholderText="Enter Id"
+                    PlaceholderText="{loc:UiText EnterId}"
                     Text="{Binding Method.UniqueId, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -43,22 +42,22 @@
                 FieldName="Name"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Name"
+                LabelText="{loc:UiText NameLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="Enter Name" Text="{Binding Method.Name, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="{loc:UiText EnterName}" Text="{Binding Method.Name, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
                 FieldName="Type"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Type"
+                LabelText="{loc:UiText TypeLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:ComboBox
                     ItemsSource="{Binding Types}"
-                    PlaceholderText="Enter Type"
+                    PlaceholderText="{loc:UiText EnterType}"
                     SelectedItem="{Binding Method.Type}" />
                 <!-- <atom:LineEdit Text="{Binding Method.Type, Mode=TwoWay}" Watermark="Enter Type" /> -->
             </atom:FormItem>
@@ -67,39 +66,39 @@
                 FieldName="Description"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Description"
+                LabelText="{loc:UiText DescriptionLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:TextArea
                     Lines="4"
-                    PlaceholderText="Enter Description"
+                    PlaceholderText="{loc:UiText EnterDescription}"
                     Text="{Binding Method.Description, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
                 FieldName="expressionContext"
-                LabelText="Expression Context"
+                LabelText="{loc:UiText ExpressionContextLabel}"
                 ValidateTrigger="OnChanged">
                 <atom:TextArea
                     Lines="4"
-                    PlaceholderText="Enter Expression Context"
+                    PlaceholderText="{loc:UiText EnterExpressionContext}"
                     Text="{Binding Method.ExpressionContext, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
                 FieldName="expressionCode"
-                LabelText="Expression Code"
+                LabelText="{loc:UiText ExpressionCodeLabel}"
                 ValidateTrigger="OnChanged">
                 <atom:TextArea
                     Lines="4"
-                    PlaceholderText="Enter Expression Code"
+                    PlaceholderText="{loc:UiText EnterExpressionCode}"
                     Text="{Binding Method.ExpressionCode, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
                 FieldName="DocumentUniqueId"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Document"
+                LabelText="{loc:UiText DocumentLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:Select
@@ -120,7 +119,7 @@
                                     TextWrapping="Wrap" />
                                 <atom:TextBlock
                                     FontSize="12"
-                                    Foreground="#1677ff"
+                                    Foreground="{DynamicResource PatChesLinkBrush}"
                                     HorizontalAlignment="Left"
                                     Text="{Binding Title}"
                                     TextWrapping="Wrap" />
@@ -133,10 +132,10 @@
             <atom:FormItem
                 FieldName="Pages"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Pages"
+                LabelText="{loc:UiText PagesLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="Enter page numbers separated by spaces" Text="{Binding Method.Pages, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="{loc:UiText EnterPagesHint}" Text="{Binding Method.Pages, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormActionsItem>
@@ -147,8 +146,8 @@
                     <atom:Button
                         ButtonType="Default"
                         Command="{Binding CancelCommand}"
-                        Content="Cancel" />
-                    <atom:SubmitButton Content="OK" />
+                        Content="{loc:UiText Cancel}" />
+                    <atom:SubmitButton Content="{loc:UiText Confirm}" />
                 </StackPanel>
             </atom:FormActionsItem>
         </atom:Form>

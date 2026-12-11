@@ -1,0 +1,2567 @@
+Pinnacle 21 Community validation engine PMDA 2411.1 (updated 25-Feb-2026)
+
+SDTM rules
+- Fixed implementation of SD0064 PMDA Reject rule in SDTMIG 3.4 (Bug fix)
+	In 2411.0 engine, this rule was not executed. 
+
+
+Pinnacle 21 Community validation engine FDA 2508.1 (updated 15-Jan-2026)
+
+SDTM rules
+- Added initial SDTM-TIG 1.0 validation for FDA (enhancement)
+	+ 479 rules
+- Added 26 rules (maintenance):
+	SD0072A, SD1477, SD1478, SD1480, SD1481, SD1482, SD1483, SD1484, SD1485, SD1492, 
+	SD1493, SD1494, SD1495, SD1496, SD1497, SD1498, SD1499, SD1500, SD1501, SD1502, 
+	SD1503, SD1503A, SD1503B, SD1503C, SD1504, SD1505
+- Deleted 1 rule  (maintenance):
+	SD1142
+- Modified algorithm for 23 rules (bug fix or enhancement):
+	SD0003, SD0004, SD0006, SD0007, SD0026, SD0061, SD0070, SD1051, SD1072, SD1076, 
+	SD1095, SD1117, SD1251, SD1278, SD1306, SD1322, SD1323, SD1339, SD1375, SD1376, 
+	SD1448, SD2243, SD2286
+- Modified Description for 23 rules (maintenance):
+	CT2003, CT2006, SD0003, SD0006, SD0007, SD0015, SD0026, SD0029, SD0047, SD0063A, 
+	SD0070, SD0071, SD0086, SD1051, SD1120, SD1278, SD1306, SD1339, SD1371, SD1375, 
+	SD1376, SD1448, SD2243
+- Modified Message for 3 rules (maintenance):
+	SD1120, SD1306, SD1339
+- Modified Publisher ID for 10 rules (maintenance):
+	SD0041, SD0043, SD0058, SD1017, SD1018, SD1023, SD1297, SD1319, SD1344, SD1476
+- Modified assignments to datasets for 27 existing rules 
+	(excluding from this list added assignments to new AP domains)(maintenance):
+	SD0004, SD0026, SD0049, SD0050, SD0051, SD0052, SD0057, SD0063, SD0063A, SD0072, 
+	SD1023, SD1027, SD1036, SD1037, SD1050, SD1078, SD1087, SD1091, SD1149, SD1202, 
+	SD1204, SD1233, SD1283, SD1380, SD1439, SD1445, SD2239
+- Added AP domains (enhancement):
+	SDTMIG 3.2 - 39
+	SDTMIG 3.3 - 52
+	SDTMIG 3.4 - 55
+- Added LC domain (enhancement):
+- Added variables in existing domains (most of them are "Prohibited" or "SEND Only" variables from SDTM Model) (maintenance):
+	SDTMIG 3.2 - 405
+	SDTMIG 3.3 - 182
+	SDTMIG 3.4 - 50
+- Introduced VLM items in DI, DS, FT, QS, RS, SC, SS, TR, TS, TU, VS domains (enhancement):
+	SDTMIG 3.2 - 404
+	SDTMIG 3.3 - 417
+	SDTMIG 3.4 - 418
+- Deleted variables in DM domain (maintenance):
+	SDTMIG 3.2 - 23
+	SDTMIG 3.3 - 33
+	SDTMIG 3.4 - 41	plus APID in SUPPQUAL
+- Modified Codelist in many variables (bug fix): 
+	SDTMIG 3.2 - 92
+	SDTMIG 3.3 - 107
+	SDTMIG 3.4 - 183
+	Here are examples:	
+		Removed (ACN) from --ACN in all domains except AE
+		Removed (LOINC) from all variables as Dictionary rather than Codelist
+		Removed (METHOD) from --METHOD in DD, FINDINGS, PP, RP. VS domains
+		Removed (UNIT) from --STRESU in DD, FINDINGS, MK, PE, RP, SS, TU domains
+		Removed (Y) from all --RSTIND
+		Added (SEVRS) to --SEV in CV, HO, MH, MK, NV, OE, RE, RP, UR domains
+		Added (UNIT) to all --CONCU variables
+		(Y) instead of (NY) in all --ACPTFL variables
+- Modified Core for variables (maintenance or bug fix):
+	SDTMIG 3.2 - 289
+	SDTMIG 3.3 - 312
+	SDTMIG 3.4 - 292
+	Here are examples:
+		"Model Permissible" instead of "Permissible" for most variables in custom domains
+		"Model Permissible" instead of "Expected" for VISITNUM (3.2, 3.4) and --DTC (3.4) in custom Findings About domains
+		"Not Recommended" instead of "Model Permissible" for MedDRA coding variables in DS, DV domains
+		"Not Recommended" instead of "Model Permissible" for --STDY variables in Findings domains
+		"Permissible" instead of "Model Permissible" for DTDECOD and DXDOSFRQ
+- Modified Data Type as "durationDatetime" instead of "datetime" or "text" for --DUR, --ELTM, --ENINT, --EVLINT, --PDUR, --STINT variables (maintenance):
+	No impact to validation results
+- Fixed Label for variables (bug fix):
+	APAE.RDEVID, APDM.SREL, APMH.RDEVID, DTDECOD, DXDOSFRQ, FINDINGSABOUT.--LAT, FINDINGSABOUT.--TEST, FINDINGSABOUT.--TESTCD, TI.IETESTCD   (SDTMIG 3.2)
+	DEENDY, DSPRESP, DTDECOD, DTDTC, DTPRESP, DTSTDTC, DUCAT, DUSTRESC, DUTEST, DUTESTCD, 
+	DVPRESP, DXDOSFRQ, EVENTS.--PRESP, FINDINGSABOUT.--TEST, FINDINGSABOUT.--TESTCD   (SDTMIG 3.3)
+	BERLPRC, BERLPRT, CERLPRC, CERLPRT, DEDUR, DEENDY, DERLPRC, DERLPRT, DODUR, DOMODIFY, 
+	DOSEV, DSRLPRC, DSRLPRT, DTDECOD, DTDUR, DTRLPRC, DTRLPRT, DTSTDTC, DUCAT, DUDUR, 
+	DUMODIFY, DUSEV, DUSTRESC, DUTEST, DUTESTCD, DVRLPRC, DVRLPRT, DXDOSFRQ, EVENTS.--RLPRC, EVENTS.--RLPRT, 
+	FINDINGSABOUT.--STRESC, FINDINGSABOUT.--TEST, FINDINGSABOUT.--TESTCD, HORLPRC, HORLPRT, MHRLPRC, MHRLPRT   (SDTMIG 3.4)
+- Fixed variable Order within domain (bug fix):
+	As --PORTOT, --METHOD, --RUNID, --ANMETH in FA and custom Findings About domains (SDTMIG 3.2)
+	--METHOD is after --PORTOT in in FA and custom Findings About domains (SDTMIG 3.3)
+	As PPENRF, PPEVLINT, PPEVINTX (SDTMIG 3.2)
+	PPEVLINT is after PPENRF (SDTMIG 3.3)
+
+ADaM rules
+- Added initial ADaM-TIG 1.0 validation for FDA (enhancement)
+	+ 388 rules
+- Added 3 rules (maintenance):
+	AD0200, AD0895, SD1152
+- Deleted 1 rule (maintenance):
+	SD1082
+- Modified algorithm for 3 rules (bug fix or enhancement):
+	AD0221, AD0304, SD0061
+- Modified Description for 5 rules (maintenance):
+	AD0221, AD0304, AD0586, CT2003, CT2006
+- Modified Message for 1 rule (maintenance):
+	AD0304
+- Modified assignments to datasets for 13 existing rules (maintenance):
+	AD0007, AD0047, AD1012A, CT2003, CT2004, CT2005, CT2006, SD0054, SD0062, SD1228, 
+	SD1229, SD1474, SD1475
+- Modified Prototype for identification of BDS dataset to include additional condition 
+	as its file name should start with prefix “AD” (maintenance):
+- Added  new variables to datasets (maintenance):
+	ADaMIG 1.1 - 139 variables in ADAMOTHER dataset for validation purposes
+		For example, for validation of CT or Data Type
+		They all have Core=Permissible. Exceptions are USUBJID, DATEFL and TIMEFL with Core=Conditional.
+	ADaMIG 1.2 - 50 variables
+		ADAE: ADECOD#, ASEQ, AT#CORG#, AT#TORG#, ONTR#FL, ONTRT#FL, SRCDOM, SRCSEQ, TREM#FL, TRTEM#FL
+		OCCDS: ADECOD#, ASEQ, AT#CORG#, AT#TORG#, ONTR#FL, ONTRT#FL, SRCDOM, SRCSEQ, TREM#FL, TRTEM#FL, 
+		--ACN, --BDSYCD, --BODSYS, --CAT, --DECOD, --DUR, --ENDTC, --ENDY, --HLGT, --HLGTCD, 
+		--HLT, --HLTCD, --LLT, --LLTCD, --OCCUR, --PRESP, --PTCD, --REL, --RELN, --SCAT, 
+		--SER, --SEV, --SEVN, --SOC, --SOCCD, --STDTC, --STDY, --TERM, --TOXGR, --TOXGRN
+	ADaMIG 1.3 - 43 variables
+		ADAE: AT#CORG#, AT#TORG#
+		MDOCCDS: --CAT, --DUR, --ENDTC, --ENDY, --OCCUR, --PRESP, --SCAT, --STDTC, --STDY
+		OCCDS: AT#CORG#, AT#TORG#, --ACN, --BDSYCD, --BODSYS, --CAT, --DECOD, --DUR, --ENDTC, --ENDY, 
+		--HLGT, --HLGTCD, --HLT, --HLTCD, --LLT, --LLTCD, --OCCUR, --PRESP, --PTCD, --REL, 
+		--RELN, --SCAT, --SER, --SEV, --SEVN, --SOC, --SOCCD, --STDTC, --STDY, --TERM, 
+		--TOXGR, --TOXGRN
+- Deleted variables from datasets (maintenance):
+	ADaMIG 1.1  and 1.2 - 40
+		ADAE: ATyCORG#, ATyTORG#, CMDOSE, CMDOSFRM, CMDOSRGM, CMINDC, CMROUTE, CMSTAT
+		OCCDS: --BDSYCD, --BODSYS, --CAT, --DECOD, --DUR, --ENDTC, --ENDY, --HLGT, --HLGTCD, --HLT, 
+		--HLTCD, --LLT, --LLTCD, --OCCUR, --PRESP, --PTCD, --SCAT, --SOC, --SOCCD, --STDTC, 
+		--STDY, --TERM, AEACN, AEREL, AERELN, AESER, AESEV, AESEVN, AETOXGR, AETOXGRN, 
+		ATyCORG#, ATyTORG#
+	ADaMIG 1.3 - 59
+		ADAE: ATyCORG#, ATyTORG#, CMDOSE, CMDOSFRM, CMDOSRGM, CMINDC, CMROUTE, CMSTAT, TRT01P, NCAwXRS, 
+		NCAwXRSN
+		ADDL: TRT01P
+		ADNCA: NCAwXRS, NCAwXRSN
+		ADPPK: CNSDTDSC, CNSR, EVNTDESC, STARTDT, STARTDTF, STARTDTM, STARTTMF
+		MDOCCDS: --CAT, --DUR, --ENDTC, --ENDY, --OCCUR, --PRESP, --SCAT, --STDTC, --STDY
+		OCCDS: --BDSYCD, --BODSYS, --CAT, --DECOD, --DUR, --ENDTC, --ENDY, --HLGT, --HLGTCD, --HLT, 
+		--HLTCD, --LLT, --LLTCD, --OCCUR, --PRESP, --PTCD, --SCAT, --SOC, --SOCCD, --STDTC, 
+		--STDY, --TERM, AEACN, AEREL, AERELN, AESER, AESEV, AESEVN, AETOXGR, AETOXGRN, 
+		ATyCORG#, ATyTORG#
+- Assigned CDISC CT Codelists in 4 variables (maintenance):
+	(FRM) to OCCDS.CMDOSFRM
+	(ND) to OCCDS.CMSTAT
+	(ROUTE) to OCCDS.CMROUTE
+	(NY) to ADDL.DEVAFL
+- Modified Core values in variables (maintenance or bug fix)
+	ADaMIG 1.1 and 1.2 - 38
+		"Required" instead of "Conditional": ADAE.AEBODSYS, ADAE.AEDECOD, ADAE.AEENDTC, ADAE.AEHLGT, ADAE.AEHLT, ADAE.AELLT, ADAE.AENDT, ADAE.AESOC, ADAE.ASTDT, ADAE.ASTDY, 
+		ADAE.TRTEMFL, ADAE.AEBDSYCD, ADAE.AEHLGTCD, ADAE.AEHLTCD, ADAE.AELLTCD, ADAE.AENDY, ADAE.AEPTCD, ADAE.AEREL, ADAE.AESOCCD, ADAE.AESTDTC
+		"Conditional" instead of "Required": OCCDS.*SEQ
+		"Conditional" instead of "Permissible": ADAE.AEACN, ADAE.AEDUR, ADAE.AEENDY, ADAE.AESEV, ADAE.AESTDY, ADAE.AETOXGR, ADAE.AETRTEM, ADAE.APERIOD, OCCDS.--STDTC
+		"Permissible" instead of "Conditional": ADAE.ONTRTFL
+		"Prohibited" instead of "Conditional" or "Permissible": ADAE.AEOCCUR, ADAE.ATC#, ADAE.ATC#CD, ADAE.CMDECOD, ADAE.CMCLAS, ADAE.CMCLASCD, ADAE.CMTRT
+- Fixed Label for variables (bug fix):
+	ADaMIG 1.1 - 7
+		ADAE.AENDTM, ADAE.ASTDTM, ADAE.TOXGGR#N, OCCDS.AENDTM, OCCDS.ASTDTM, OCCDS.DECDORG#, OCCDS.TOXGGR#N
+	ADaMIG 1.2 - 3
+		ADAE.TOXGGR#N, OCCDS.DECDORG#, OCCDS.TOXGGR#N
+	ADaMIG 1.3 - 1
+		OCCDS.DECDORG#
+	
+SEND rules
+- Added initial SEND-TIG 1.0 validation for FDA (enhancement)
+	+ 355 rules
+- Added 28 new rules (maintenance):
+	SD0072A, SD1152, SD1475, SD1477, SE2390, SE2391, SE2392, SE2393, SE2394, SE2395, 
+	SE2396, SE2397, SE2398, SE2399, SE2400, SE2401, SE2402, SE2403, SE2404, SE2405, 
+	SE2406, SE2407, SE2408, SE2410, SE2411, SE2412, SE2413
+- Removed 3 rules (maintenance):
+	SD0052, SD1073, SD1142
+- Modified algorithm for 27 rules (bug fix):
+	SD0003, SD0004, SD0007, SD0026, SD0061, SD1051, SD1072, SD1076, SD1095, SD1117, 
+	SD1251, SD1339, SD1448, SD2286, SE1126, SE1127, SE2266, SE2268, SE2325, SE2326, 
+	SE2336, SE2337, SE2340, SE2341, SE2352, SE2399, SD1339
+- Modified Description for 25 rules (maintenance):
+	CT2003, CT2006, SD0003, SD0007, SD0015, SD0026, SD0029, SD0047, SD0071, SD0086, 
+	SD1051, SD1120, SD1339, SD1448, SE1126, SE1127, SE2266, SE2268, SE2325, SE2326,
+	SE2336, SE2337, SE2340, SE2341, SE2352
+- Modified Message for 5 rules (maintenance):
+	SD1120, SD1339, SE1126, SE1127, SE2352
+- Modified assignments to domains for 103 rules (maintenance):
+	CT2001, CT2002, CT2003, CT2004, CT2005, CT2006, SD0001, SD0002, SD0003, SD0004, 
+	SD0005, SD0012, SD0013, SD0015, SD0016, SD0017, SD0018, SD0023, SD0024, SD0025, 
+	SD0026, SD0027, SD0028, SD0029, SD0030, SD0036, SD0037, SD0038, SD0040, SD0045, 
+	SD0047, SD0049, SD0050, SD0054, SD0058, SD0059, SD0060, SD0062, SD0072, SD1005, 
+	SD1011, SD1014, SD1021, SD1027, SD1029, SD1030, SD1031, SD1039, SD1040, SD1041, 
+	SD1043, SD1050, SD1063, SD1071, SD1072, SD1076, SD1079, SD1082, SD1083, SD1084, 
+	SD1085, SD1086, SD1087, SD1088, SD1089, SD1090, SD1091, SD1092, SD1093, SD1094, 
+	SD1098, SD1099, SD1116, SD1117, SD1123, SD1149, SD1212, SD1228, SD1229, SD1230, 
+	SD1231, SD1244, SD1245, SD1246, SD1320, SD1324, SD1325, SD1330, SD1339, SD1353, 
+	SD1474, SD2024, SE0009, SE0011, SE0055, SE0056, SE0057, SE0063, SE1074, SE2266, 
+	SE2268, SE2277, SE2310
+- Modified Description (Label) for 4 domains in all SEND standards except SENDIG-AR 1.0 (maintenance):
+	CV, EG, PP, RE
+- Added variables in existing domains (most of them are "Prohibited" variables from SDTM Model) (maintenance):
+	SENDIG 3.1 - 41
+	SENDIG 3.1.1 - 41
+	SENDIG-AR 1.0 - 116
+	SENDIG-DART 1.1 - 48
+	SENDIG-GENETOX 1.0 - 43 
+- Added VLM items in AC, FM, MI, SC, TS, TX domains (enhancement):
+	SENDIG 3.1 - 207
+	SENDIG 3.1.1 - 207
+	SENDIG-AR 1.0 - 259
+	SENDIG-DART 1.1 - 209
+	SENDIG-GENETOX 1.0 - 207
+- Deleted variables in domains (maintenance):
+	SENDIG 3.1 - 18
+	SENDIG 3.1.1 - 18
+	SENDIG-AR 1.0 - 18
+	SENDIG-DART 1.1 - 47
+	SENDIG-GENETOX 1.0 - 18
+- Modified Codelist in many variables (bug fix): 
+	SENDIG 3.1 - 55
+	SENDIG 3.1.1 - 55
+	SENDIG-AR 1.0 - 108
+	SENDIG-DART 1.1 - 69
+	SENDIG-GENETOX 1.0 - 57
+	Here are examples:	
+		Removed (LOINC) from all variables as Dictionary rather than Codelist
+		Removed (SEPOCH) from all EPOCH variables
+		Removed (EVAL) from FAEVAL and MDEVAL (SENDIG-AR 1.0)
+		Removed (NRIND) from FANRIND and MBNRIND (SENDIG-AR 1.0)
+		Added (LOC) to --LOC variables in custom domains
+		Added (SPECCOND) to --SPCCND variables in custom Findings (all) and FM, FX, IC, PY (SENDIG-DART 1.0) domains 
+		(SVSTST) instead of (VSTEST) in VSTEST variable
+		(SVSTSTCD) instead of (VSTESTCD) in VSTESTCD variable
+		(NY) instead of (Y) in all --RSTIND variables (SENDIG-AR 1.0)  
+- Modified Core for variables (maintenance or bug fix):
+	SENDIG 3.1 - 303
+	SENDIG 3.1.1 - 303
+	SENDIG-AR 1.0 - 300
+	SENDIG-DART 1.1 - 321
+	SENDIG-GENETOX 1.0 - 305
+	Here are examples:
+		"Model Permissible" instead of "Permissible" for most variables in custom domains
+		"Not Recommended" instead of "Model Permissible" for --STDTC (all), and --STDY, --CHSTDY, --XSTDY (SENDIG-AR 1.0) variables in Findings domains
+		"SDTM Only" for --GHLT, --HLGTCD variables in custom Events domains
+- Modified Data Type as "durationDatetime" instead of "datetime" or "text" for --DUR, --ELTM, --ENINT, --EVLINT, --PDUR, --STINT variables (maintenance):
+	No impact to validation results
+- Fixed Label for variables (bug fix):
+	EVENTS.--RELNST, FINDINGS.--TEST, FINDINGS.--TESTCD, FINDINGSABOUT.--TEST, FINDINGSABOUT.--TESTCD (all )
+	EVENTS.--PRESP (SENDIG-AR 1.0)
+	FXEXCLFL, FXORRESU, FXREASEX, FXSTRESN, FXSTRESU, FX.RPHASE, ICEXCLFL, ICGRPID, ICORRESU, ICREASEX, 
+	ICSTRESN, ICSTRESU, .PYGRPID, PY.VISITDY (SENDIG-DART 1.1)
+- Fixed variable Order within domain (bug fix):
+	Modified as COSEQ, COGRPID, COREFID, COSPID in CO domain (in all SENDIG versions except SENDIG-AR 1.0)
+
+Define.xml rules
+- Added 2 rules (enhancement):
+	DD0151, DD0152
+- Removed 1 rule (maintenance):
+	DD0116
+- Modified algorithm for 5 rules (maintenance):
+	DD0021, DD0084, DD0105, DD0124, DD0148
+- Modified Description for 3 rules (maintenance):
+	DD0022, DD0055, DD0148
+
+
+Pinnacle 21 Community validation engine NMPA 2508.1 (updated 15-Jan-2026)
+
+SDTM rules
+- Added 10 rules (maintenance):
+	SD0072A, SD1083, SD1087, SD1091, SD1326, SD1480, SD1481, SD1482, SD1483, SD1484
+- Deleted 1 rule  (maintenance):
+	SD1265
+- Modified algorithm for 19 rules (bug fix or enhancement):
+	SD0003, SD0004, SD0007, SD0021, SD0022, SD0026, SD0061, SD0070, SD1042, SD1051, 
+	SD1072, SD1076, SD1095, SD1117, SD1251, SD1278, SD1322, SD1448, SD2286
+- Modified Description for 9 rules (maintenance):
+	SD0003, SD0007, SD0021, SD0022, SD0026, SD0029, SD1042, SD1051, SD1120
+- Modified Message for 2 rules (maintenance):
+	SD0003, SD1120
+- Modified assignments to datasets for 27 existing rules 
+	(excluding from this list added assignments to new AP domains)(maintenance):
+	SD0004, SD0026, SD0049, SD0050, SD0051, SD0052, SD0057, SD0063, SD0063A, SD0072, 
+	SD1023, SD1027, SD1036, SD1037, SD1050, SD1078, SD1087, SD1091, SD1149, SD1202, 
+	SD1204, SD1233, SD1283, SD1380, SD1439, SD1445, SD2239
+- Added AP domains (enhancement):
+	SDTMIG 3.2 - 39
+	SDTMIG 3.3 - 52
+	SDTMIG 3.4 - 55
+- Added LC domain (enhancement):
+- Added variables in existing domains (most of them are "Prohibited" or "SEND Only" variables from SDTM Model) (maintenance):
+	SDTMIG 3.2 - 405
+	SDTMIG 3.3 - 182
+	SDTMIG 3.4 - 50
+- Introduced VLM items in DI, DS, FT, QS, RS, SC, SS, TR, TS, TU, VS domains (enhancement):
+	SDTMIG 3.2 - 404
+	SDTMIG 3.3 - 417
+	SDTMIG 3.4 - 418
+- Deleted variables in DM domain (maintenance):
+	SDTMIG 3.2 - 23
+	SDTMIG 3.3 - 33
+	SDTMIG 3.4 - 41	plus APID in SUPPQUAL
+- Modified Core for variables (maintenance or bug fix):
+	SDTMIG 3.2 - 289
+	SDTMIG 3.3 - 312
+	SDTMIG 3.4 - 292
+	Here are examples:
+		"Model Permissible" instead of "Permissible" for most variables in custom domains
+		"Model Permissible" instead of "Expected" for VISITNUM (3.2, 3.4) and --DTC (3.4) in custom Findings About domains
+		"Not Recommended" instead of "Model Permissible" for MedDRA coding variables in DS, DV domains
+		"Not Recommended" instead of "Model Permissible" for --STDY variables in Findings domains
+		"Permissible" instead of "Model Permissible" for DTDECOD and DXDOSFRQ
+- Fixed variable Order within domain (bug fix):
+	As --PORTOT, --METHOD, --RUNID, --ANMETH in FA and custom Findings About domains (SDTMIG 3.2)
+	--METHOD is after --PORTOT in in FA and custom Findings About domains (SDTMIG 3.3)
+	As PPENRF, PPEVLINT, PPEVINTX (SDTMIG 3.2)
+	PPEVLINT is after PPENRF (SDTMIG 3.3)
+
+ADaM rules
+- Added 3 rules (maintenance):
+	AD0200, AD0895, SD1152
+- Modified algorithm for 3 rules (bug fix or enhancement):
+	AD0221, AD0304, SD0061
+- Modified Description for 2 rules (maintenance):
+	AD0221, AD0304
+- Modified Message for 2 rules (maintenance):
+	AD0253, AD0304
+- Modified assignments to datasets for 13 existing rules (maintenance):
+	AD0007, AD0047, AD1012A, CT2003, CT2004, CT2005, CT2006, SD0054, SD0062, SD1228, 
+	SD1229, SD1474, SD1475
+- Modified Prototype for identification of BDS dataset to include additional condition 
+	as its file name should start with prefix “AD” (maintenance):
+- Added  new variables to datasets (maintenance):
+	ADaMIG 1.1 - 139 variables in ADAMOTHER dataset for validation purposes
+		For example, for validation of CT or Data Type
+		They all have Core=Permissible. Exceptions are USUBJID, DATEFL and TIMEFL with Core=Conditional.
+	ADaMIG 1.2 - 50 variables
+		ADAE: ADECOD#, ASEQ, AT#CORG#, AT#TORG#, ONTR#FL, ONTRT#FL, SRCDOM, SRCSEQ, TREM#FL, TRTEM#FL
+		OCCDS: ADECOD#, ASEQ, AT#CORG#, AT#TORG#, ONTR#FL, ONTRT#FL, SRCDOM, SRCSEQ, TREM#FL, TRTEM#FL, 
+		--ACN, --BDSYCD, --BODSYS, --CAT, --DECOD, --DUR, --ENDTC, --ENDY, --HLGT, --HLGTCD, 
+		--HLT, --HLTCD, --LLT, --LLTCD, --OCCUR, --PRESP, --PTCD, --REL, --RELN, --SCAT, 
+		--SER, --SEV, --SEVN, --SOC, --SOCCD, --STDTC, --STDY, --TERM, --TOXGR, --TOXGRN
+	ADaMIG 1.3 - 43 variables
+		ADAE: AT#CORG#, AT#TORG#
+		MDOCCDS: --CAT, --DUR, --ENDTC, --ENDY, --OCCUR, --PRESP, --SCAT, --STDTC, --STDY
+		OCCDS: AT#CORG#, AT#TORG#, --ACN, --BDSYCD, --BODSYS, --CAT, --DECOD, --DUR, --ENDTC, --ENDY, 
+		--HLGT, --HLGTCD, --HLT, --HLTCD, --LLT, --LLTCD, --OCCUR, --PRESP, --PTCD, --REL, 
+		--RELN, --SCAT, --SER, --SEV, --SEVN, --SOC, --SOCCD, --STDTC, --STDY, --TERM, 
+		--TOXGR, --TOXGRN
+- Deleted variables from datasets (maintenance):
+	ADaMIG 1.1  and 1.2 - 40
+		ADAE: ATyCORG#, ATyTORG#, CMDOSE, CMDOSFRM, CMDOSRGM, CMINDC, CMROUTE, CMSTAT
+		OCCDS: --BDSYCD, --BODSYS, --CAT, --DECOD, --DUR, --ENDTC, --ENDY, --HLGT, --HLGTCD, --HLT, 
+		--HLTCD, --LLT, --LLTCD, --OCCUR, --PRESP, --PTCD, --SCAT, --SOC, --SOCCD, --STDTC, 
+		--STDY, --TERM, AEACN, AEREL, AERELN, AESER, AESEV, AESEVN, AETOXGR, AETOXGRN, 
+		ATyCORG#, ATyTORG#
+	ADaMIG 1.3 - 59
+		ADAE: ATyCORG#, ATyTORG#, CMDOSE, CMDOSFRM, CMDOSRGM, CMINDC, CMROUTE, CMSTAT, TRT01P, NCAwXRS, 
+		NCAwXRSN
+		ADDL: TRT01P
+		ADNCA: NCAwXRS, NCAwXRSN
+		ADPPK: CNSDTDSC, CNSR, EVNTDESC, STARTDT, STARTDTF, STARTDTM, STARTTMF
+		MDOCCDS: --CAT, --DUR, --ENDTC, --ENDY, --OCCUR, --PRESP, --SCAT, --STDTC, --STDY
+		OCCDS: --BDSYCD, --BODSYS, --CAT, --DECOD, --DUR, --ENDTC, --ENDY, --HLGT, --HLGTCD, --HLT, 
+		--HLTCD, --LLT, --LLTCD, --OCCUR, --PRESP, --PTCD, --SCAT, --SOC, --SOCCD, --STDTC, 
+		--STDY, --TERM, AEACN, AEREL, AERELN, AESER, AESEV, AESEVN, AETOXGR, AETOXGRN, 
+		ATyCORG#, ATyTORG#
+- Modified Core values in variables (maintenance or bug fix)
+	ADaMIG 1.1 and 1.2 - 38
+		"Required" instead of "Conditional": ADAE.AEBODSYS, ADAE.AEDECOD, ADAE.AEENDTC, ADAE.AEHLGT, ADAE.AEHLT, ADAE.AELLT, ADAE.AENDT, ADAE.AESOC, ADAE.ASTDT, ADAE.ASTDY, 
+		ADAE.TRTEMFL, ADAE.AEBDSYCD, ADAE.AEHLGTCD, ADAE.AEHLTCD, ADAE.AELLTCD, ADAE.AENDY, ADAE.AEPTCD, ADAE.AEREL, ADAE.AESOCCD, ADAE.AESTDTC
+		"Conditional" instead of "Required": OCCDS.*SEQ
+		"Conditional" instead of "Permissible": ADAE.AEACN, ADAE.AEDUR, ADAE.AEENDY, ADAE.AESEV, ADAE.AESTDY, ADAE.AETOXGR, ADAE.AETRTEM, ADAE.APERIOD, OCCDS.--STDTC
+		"Permissible" instead of "Conditional": ADAE.ONTRTFL
+		"Prohibited" instead of "Conditional" or "Permissible": ADAE.AEOCCUR, ADAE.ATC#, ADAE.ATC#CD, ADAE.CMDECOD, ADAE.CMCLAS, ADAE.CMCLASCD, ADAE.CMTRT
+
+Define.xml rules
+- Added 2 rule (maintenance):
+	DD0151, DD0152
+- Removed 4 rules (maintenance):
+	DD0031, DD0116, DD0136, DD0137
+- Modified algorithm for 5 rules (maintenance):
+	DD0021, DD0084, DD0105, DD0124, DD0148
+- Modified Description for 3 rules (maintenance):
+	DD0022, DD0035, DD0055, DD0111, DD0119, DD0134, DD0148
+
+
+Pinnacle 21 Community validation engine PMDA 2411.0 (updated 17-Mar-2025)
+
+SDTM rules
+- Added initial SDTMIG 3.4 validation for PMDA(new feature)
+    + 498 rules
+- Added 1 rule (maintenance):
+	SD1137
+- No deleted rules
+- Modified algorithm for 12 rules (bug fix or enhancement):
+	SD0059, SD0069, SD0080, SD0082, SD0088, SD1039, SD1040, SD1202, SD1203, SD1204, 
+	SD1298, SD2244
+- Modified Description for 40 rules (maintenance):
+	SD0002, SD0016, SD0024, SD0026, SD0027, SD0029, SD0030, SD0031, SD0032, SD0033, 
+	SD0034, SD0044, SD0047, SD0049, SD0050, SD0069, SD0080, SD0082, SD0088, SD1008, 
+	SD1010, SD1013, SD1017, SD1018, SD1019, SD1026, SD1039, SD1040, SD1137, SD1202, 
+	SD1203, SD1204, SD1210, SD1297, SD1298, SD1320, SD1323, SD1442, SD2018, SD2244
+- Modified Message for 56 rules (maintenance):
+	SD0002, SD0016, SD0024, SD0026, SD0027, SD0029, SD0030, SD0031, SD0032, SD0033, 
+	SD0034, SD0042, SD0043, SD0044, SD0047, SD0049, SD0050, SD0068, SD0069, SD0080, 
+	SD0082, SD0088, SD1001, SD1004, SD1008, SD1010, SD1013, SD1015, SD1016, SD1017, 
+	SD1018, SD1019, SD1026, SD1030, SD1031, SD1039, SD1040, SD1045, SD1046, SD1076, 
+	SD1137, SD1202, SD1203, SD1204, SD1210, SD1251, SD1297, SD1298, SD1300, SD1320, 
+	SD1323, SD1354, SD1358, SD2001, SD2018, SD2244
+- Modified Publisher ID for 104 rules (maintenance):
+	CT2001, CT2002, CT2003, CT2004, CT2005, CT2006, SD0003, SD0009, SD0016, SD0026, 
+	SD0027, SD0032, SD0033, SD0036, SD0038, SD0041, SD0044, SD0049, SD0056, SD0058, 
+	SD0066, SD0071, SD0072, SD0077, SD0090, SD0091, SD0095, SD1004, SD1011, SD1012, 
+	SD1018, SD1023, SD1029, SD1030, SD1031, SD1032, SD1037, SD1051, SD1053, SD1062, 
+	SD1065, SD1066, SD1067, SD1072, SD1073, SD1074, SD1075, SD1076, SD1084, SD1088, 
+	SD1092, SD1095, SD1117, SD1119, SD1125, SD1126, SD1127, SD1128, SD1132, SD1137, 
+	SD1138, SD1152, SD1201, SD1235, SD1236, SD1240, SD1241, SD1244, SD1251, SD1297, 
+	SD1313, SD1318, SD1319, SD1320, SD1323, SD1326, SD1336, SD1337, SD1338, SD1349,
+	SD1352, SD1353, SD1354, SD1365, SD1377, SD1378, SD1379, SD1453, SD2003, SD2017, 
+	SD2018, SD2019, SD2021, SD2237, SD2238, SD2239, SD2252, SD2255, SD2259, SD2262, 
+- Modified assignments to datasets for 38 existing rules (maintenance):
+	SD0004, SD0026, SD0029, SD0032, SD0041, SD0051, SD0052, SD0064, SD1011, SD1014, 
+	SD1015, SD1023, SD1037, SD1040, SD1075, SD1076, SD1083, SD1084, SD1085, SD1086, 
+	SD1095, SD1125, SD1126, SD1127, SD1202, SD1203, SD1204, SD1238, SD1244, SD1245, 
+	SD1246, SD1250, SD1282, SD1291, SD1292, SD1293, SD1294, SD2270
+- Removed Codelist from variables (maintenance or bug fix):
+	DOMAIN						(all)
+	EGTEST, EGTESTCD 				(SDTMIG 3.3)
+	PPORRESU, PPSTRESU 				(SDTMIG 3.3)
+- Added Codelist for variables (maintenance):
+	FATEST 		(FATEST)			(SDTMIG 3.2, 3.3)
+	FATESTCD 	(FATESTCD)			(SDTMIG 3.2, 3.3)
+	TRSTRESC 	(TRPROPRS)			(SDTMIG 3.3)
+- Modified Core for variables (maintenance):
+	USUBJID as Required instead of Expected in most domains 			(all)
+	USUBJID as Expected instead of Required in CO, DV, EVENTS, FINDINGS, 
+	FINDINGSABOUT, INTERVENTIONS, SUPPQUAL 						(all)
+- Modified Data Type for variables (maintenance):
+	DMEVLINT as text instead of datetime		(SDTMIG 3.2, 3.3)
+- Fixed Label for variables (bug fix):
+	DAENDY, DASTDY, DVENDY, DVSTDY, LBENDY 		(SDTMIG 3.2)
+	DAENDY, DASTDY			 		(SDTMIG 3.3)
+- Fixed variable Order within domain (bug fix):
+	CVREPNUM 					(SDTMIG 3.3)
+	MHEVDTYP 					(SDTMIG 3.3)
+
+ADaM rules
+- Replaced *SEQ variable by --SEQ variable		(ADaMIG 1.1, 1.2, 1.3)	
+
+Define.xml rules
+- Modified algorithm for 7 rules (maintenance):
+	DD0004, DD0021, DD0022, DD0032, DD0073, DD0109, DD0150	
+- Modified Description for 4 rules (maintenance):
+	DD0021, DD0022, DD0073, DD0150
+		
+	
+Pinnacle 21 Community validation engine NMPA 2405.2 (updated 06-Mar-2025)
+
+SDTM rules
+- Added initial SDTMIG 3.4 validation for NMPA (new feature)
+    + 396 rules
+- Added 15 rules (maintenance):
+	SD1035, SD1152, SD1453, SD1461, SD1464, SD1465, SD1468, SD1469, SD1470, SD1471, 
+	SD1472, SD1473, SD1475, SD1476, SD2286
+- No deleted rules
+- Modified algorithm for 26 rules (bug fix or enhancement):
+	SD0009, SD0016, SD0042, SD0047, SD0059, SD0065, SD0069, SD0084, SD0088, SD0090, 
+	SD0091, SD1005, SD1039, SD1040, SD1045, SD1062, SD1332, SD1202, SD1203, SD1204, 
+	SD1298, SD1313, SD1315, SD1445, SD1446, SD2019
+- Modified Description for 46 rules (maintenance):
+	SD0002, SD0009, SD0016, SD0023, SD0041, SD0042, SD0044, SD0047, SD0065, SD0088, 
+	SD0090, SD0091, SD1008, SD1010, SD1013, SD1017, SD1018, SD1019, SD1026, SD1039, 
+	SD1040, SD1045, SD1062, SD1105, SD1123, SD1137, SD1138, SD1147, SD1202, SD1203, 
+	SD1204, SD1210, SD1261, SD1262, SD1297, SD1298, SD1313, SD1315, SD1317, SD1320,
+	SD1332, SD1333, SD1350, SD1445, SD1446, SD1454,
+- Modified Message for 33 rules (maintenance):
+	SD0002, SD0009, SD0016, SD0042, SD0068, SD0090, SD0091, SD1001, SD1004, SD1015, 
+	SD1016, SD1030, SD1031, SD1045, SD1046, SD1062, SD1073, SD1076, SD1105, SD1123, 
+	SD1138, SD1251, SD1259, SD1261, SD1262, SD1280, SD1282, SD1283, SD1313, SD1315, 
+	SD1332, SD1333, SD1454,
+- Modified Publisher ID for 84 rules (maintenance):
+	SD0003, SD0009, SD0016, SD0026, SD0027, SD0032, SD0033, SD0036, SD0038, SD0041, 
+	SD0044, SD0049, SD0056, SD0058, SD0066, SD0071, SD0072, SD0077, SD0090, SD0091, 
+	SD0095, SD1004, SD1011, SD1012, SD1018, SD1023, SD1030, SD1031, SD1037, SD1051, 
+	SD1053, SD1062, SD1065, SD1066, SD1067, SD1072, SD1073, SD1074, SD1075, SD1076, 
+	SD1084, SD1088, SD1092, SD1095, SD1117, SD1119, SD1125, SD1126, SD1127, SD1128, 
+	SD1132, SD1137, SD1138, SD1201, SD1235, SD1236, SD1240, SD1241, SD1244, SD1251, 
+	SD1297, SD1313, SD1318, SD1319, SD1320, SD1326, SD1336, SD1337, SD1338, SD1349, 
+	SD1352, SD1353, SD1354, SD1365, SD1378, SD1379, SD2017, SD2018, SD2019, SD2021,
+	SD2237, SD2238, SD2239, SD9999
+ - Modified assignments to datasets for 37 existing rules (maintenance):
+	SD0004, SD0026, SD0029, SD0032, SD0041, SD0051, SD0052, SD0064, SD1011, SD1014, 
+	SD1015, SD1023, SD1037, SD1040, SD1075, SD1076, SD1084, SD1085, SD1086, SD1095, 
+	SD1125, SD1126, SD1127, SD1202, SD1203, SD1204, SD1238, SD1244, SD1245, SD1246, 
+	SD1250, SD1282, SD1291, SD1292, SD1293, SD1294, SD2270
+- Modified Core for variables (maintenance):
+	USUBJID as Required instead of Expected in most domains 			(SDTMIG 3.2, 3.3)
+	FA.EPOCH, FALOBXFL, FA.TAETORD as Permissible instead of Model Permissible 	(SDTMIG 3.3)
+- Modified Data Type for variables (maintenance):
+	DMEVLINT as text instead of datetime
+- Fixed variable Order within domain in SDTMIG 3.3 (bug fix):
+	CVREPNUM
+	MHEVDTYP
+
+ADaM rules
+- Added initial ADaMIG 1.2 validation for NMPA (new feature)
+    + 295 rules
+- Added initial ADaMIG 1.3 validation for NMPA (new feature)
+    + 355 rules
+- Added 7 rules (maintenance):
+	AD0090, AD0251, AD0792, AD0793, AD0794, AD2001, SD1475,
+- Deleted 2 rules (maintenance):
+	AD0016, AD0618
+- Modified algorithm for 6 rules (bug fix or enhancement):
+	AD0221, AD0376, AD1012A, CT2001, CT2002, SD0059
+- Modified Description for 4 rules (maintenance):
+	AD0221, AD0312, AD0313, AD0364 
+- Modified Message for 4 rules (maintenance):
+	AD0090, AD0090, AD0691, AD0696
+- Modified Publisher ID for 82 rules (maintenance):
+	AD0007, AD0010, AD0011, AD0012, AD0033, AD0034, AD0035, AD0036, AD0037B, AD0038B, 
+	AD0047, AD0059, AD0076B, AD0077B, AD0092B, AD0093B, AD0095B, AD0096B, AD0105B, AD0106B, 
+	AD0109B, AD0110B, AD0117B, AD0118B, AD0125B, AD0126B, AD0129, AD0130, 	AD0135B, AD0136B, 
+	AD0141, AD0142, AD0146B, AD0147B, AD0149B, AD0150, AD0152, 	AD0156, AD0160, AD0165, 
+	AD0168, AD0176, AD0178, AD0196, AD0211, AD0212, AD0221, AD0227B, AD0228B, AD0229B, 
+	AD0230B, AD0231, AD0232B, AD0233, AD0234, AD0235B, 	AD0236B, AD0237B, AD0238B, AD0239A, 
+	AD0240B, AD0241B, AD0242B, AD0243B, AD0258, AD0280B, AD0281B, AD0283B, AD0284B, AD0287B, 
+	AD0288B, AD0289B, AD0290B, AD0293B, AD0294B, AD0295B, AD0296B, AD0310B, AD0311B, AD0353,
+	AD1011, AD1012A
+- Modified assignments to datasets for 4 existing rules (maintenance):
+	AD0047, AD0098, AD0099, AD0552
+- Modified Data Type for variables (maintenance):
+	ADAE.AEDUR as text
+		
+Define.xml rules
+- Added 2 rules (maintenance):
+	DD0020B, DD0150
+- Deleted 1 rule (maintenance):
+	DD0020
+- Modified algorithm for 7 rules (maintenance):
+	DD0020A, DD0021, DD0022, DD0046, DD0073, DD0109, DD0149
+- Modified Description for 4 rules (maintenance):
+	DD0021, DD0022, DD0073, DD0019
+
+
+Pinnacle 21 Community validation engine FDA 2405.2 (updated 06-Mar-2025)
+
+SDTM rules
+- Added 21 rules (maintenance):
+	SD1376, SD1439, SD1457, SD1461, SD1462, SD1463, SD1464, SD1465, SD1467, SD1468, 
+	SD1469, SD1470, SD1471, SD1472, SD1473, SD1474, SD1475, SD1476, SD2286, SD2287, 
+	SD2288
+- No deleted rules
+- Modified algorithm for 20 rules (bug fix or enhancement):
+	CT2001, CT2002, SD0059, SD0069, SD0080, SD0082, SD0084, SD0088, SD1005, SD1039, 
+	SD1040, SD1202, SD1203, SD1204, SD1298, SD1376, SD1445, SD1446, SD2019, SD2244
+- Modified Description for 46 rules (maintenance):
+	SD0002, SD0016, SD0024, SD0026, SD0027, SD0029, SD0030, SD0031, SD0032, SD0033, 
+	SD0034, SD0044, SD0047, SD0049, SD0050, SD0069, SD0080, SD0082, SD0088, SD1008, 
+	SD1010, SD1013, SD1017, SD1018, SD1019, SD1026, SD1039, SD1040, SD1137, SD1138, 
+	SD1202, SD1203, SD1204, SD1210, SD1297, SD1298, SD1320, SD1323, SD1350, SD1351, 
+	SD1376, SD1442, SD1445, SD1446, SD2018, SD2244
+- Modified Message for 19 rules (maintenance):
+	SD0002, SD0042, SD0043, SD0068, SD1001, SD1004, SD1015, SD1016, SD1030, SD1031, 
+	SD1045, SD1046, SD1076, SD1251, SD1259, SD1300, SD1354, SD1358, SD2001
+- Modified Publisher ID for 104 rules (maintenance):
+	CT2001, CT2002, CT2003, CT2004, CT2005, CT2006, SD0003, SD0009, SD0016, SD0026, 
+	SD0027, SD0032, SD0033, SD0036, SD0038, SD0041, SD0044, SD0049, SD0056, SD0058, 
+	SD0066, SD0071, SD0072, SD0077, SD0090, SD0091, SD0095, SD1004, SD1011, SD1012, 
+	SD1018, SD1023, SD1029, SD1030, SD1031, SD1032, SD1037, SD1051, SD1053, SD1062, 
+	SD1065, SD1066, SD1067, SD1072, SD1073, SD1074, SD1075, SD1076, SD1084, SD1088, 
+	SD1092, SD1095, SD1117, SD1119, SD1125, SD1126, SD1127, SD1128, SD1132, SD1137, 
+	SD1138, SD1152, SD1201, SD1235, SD1236, SD1240, SD1241, SD1244, SD1251, SD1297, 
+	SD1313, SD1318, SD1319, SD1320, SD1323, SD1326, SD1336, SD1337, SD1338, SD1349,
+	SD1352, SD1353, SD1354, SD1365, SD1377, SD1378, SD1379, SD1453, SD2003, SD2017, 
+	SD2018, SD2019, SD2021, SD2237, SD2238, SD2239, SD2252, SD2255, SD2259, SD2262, 
+- Modified assignments to datasets for 40 existing rules (maintenance):
+	SD0004, SD0026, SD0029, SD0032, SD0041, SD0051, SD0052, SD0064, SD1011, SD1014, 
+	SD1015, SD1023, SD1037, SD1040, SD1075, SD1076, SD1083, SD1084, SD1085, SD1086, 
+	SD1087, SD1095, SD1125, SD1126, SD1127, SD1202, SD1203, SD1204, SD1238, SD1244, 
+	SD1245, SD1246, SD1250, SD1282, SD1291, SD1292, SD1293, SD1294, SD1300, SD2270
+- Removed Codelist from variables (maintenance or bug fix):
+	DOMAIN				(all)
+	EGTEST, EGTESTCD 		(SDTMIG 3.3, 3.4)
+	LBSTRESC 			(SDTMIG 3.4)
+	PPORRESU, PPSTRESU 		(SDTMIG 3.3)
+- Added Codelist for variables (maintenance):
+	--SPCUFL 	(N)  		(SDTMIG 3.2)
+	--DTHREL 	(NY)		(all)
+	--PTFL		(Y)		(SDTMIG 3.4)
+	--RSTIND	(Y)		(SDTMIG 3.4)
+	--TSTCND	(TESTCOND)	(SDTMIG 3.4)
+	--USCHFL	(Y) 		(SDTMIG 3.3, 3.4)
+	AEACNDEV 	(DEACNDEV)	(SDTMIG 3.3)
+	AEOCCUR		(NY)		(SDTMIG 3.4)
+	AESTAT		(ND)		(SDTMIG 3.4)
+	ARMNRS 		(ARMNULRS)	(SDTMIG 3.3)
+	CESEV 		(SEVRS)		(SDTMIG 3.2, 3.3)
+	DDTEST 		(DTHDX)		(SDTMIG 3.2)
+	DDTESTCD 	(DTHDXCD)	(SDTMIG 3.2)
+	DMENRF		(STENRF)	(SDTMIG 3.4)
+	DMENRTPT	(ENRTPT)	(SDTMIG 3.4)
+	DMSTRF		(STENRF)	(SDTMIG 3.4)
+	DMSTRTPT	(STRTPT)	(SDTMIG 3.4)
+	DM.EPOCH	(EPOCH)		(SDTMIG 3.4)
+	DSENRF		(STENRF)	(SDTMIG 3.4)
+	DSENRTPT	(ENRTPT)	(SDTMIG 3.4)
+	DSSCAT 		(DSSCAT)	(SDTMIG 3.3)
+	ECPSTRGU 	(UNIT)		(SDTMIG 3.2, 3.3)
+	FATEST 		(FATEST)	(SDTMIG 3.2, 3.3)
+	FATESTCD 	(FATESTCD)	(SDTMIG 3.2, 3.3)
+	HODECOD 	(HODECOD)	(SDTMIG 3.2, 3.3)
+	ISMETHOD	(METHOD)	(SDTMIG 3.2)
+	ISTEST 		(ISTEST)	(SDTMIG 3.2)
+	ISTESTCD	(ISTESTCD)	(SDTMIG 3.2)
+	LBANMETH 	(LBANMET)	(SDTMIG 3.2, 3.3)
+	MBTEST 		(MBTEST)	(SDTMIG 3.2)
+	MBTESTCD 	(MBTESTCD)	(SDTMIG 3.2)
+	MBTSTDTL 	(MBFTSDTL)	(SDTMIG 3.2, 3.3)
+	MITSTDTL 	(MIFTSDTL)	(SDTMIG 3.2)
+	MSTEST 		(MSTEST)	(SDTMIG 3.2)
+	MSTESTCD 	(MSTESTCD)	(SDTMIG 3.2)
+	OIPARM 		(OIPRM)		(SDTMIG 3.3)
+	OIPARMCD 	(OIPRMCD)	(SDTMIG 3.3)
+	PPANMETH 	(PKANMET)	(SDTMIG 3.2, 3.3)
+	PR.PRDECOD 	(PROCEDUR)	(SDTMIG 3.2, 3.3)
+	SRTEST 		(SRTEST)	(SDTMIG 3.2)
+	SRTESTCD 	(SRTESTCD)	(SDTMIG 3.2)
+	SSSTRESC 	(SSTATRS)	(SDTMIG 3.2)
+	TRSTRESC 	(TRPROPRS)	(SDTMIG 3.2, 3.3)
+	TSVCDREF 	(DICTNAM)	(SDTMIG 3.3)
+- Modified Codelist for variables (maintenance or bug fix):
+	--ENRTPT as (ENRTPT) instead of (STENRF)	(SDTMIG 3.4)
+	MSACPTFL, OEACPTFL as (NY) instead of (Y)	(SDTMIIG 3.3, 3.4)
+	LBANMETH as (LBANMET) instead of (LBANMETH)	(SDTMIG 3.4)
+- Modified Core for variables (maintenance):
+	USUBJID as Required instead of Expected in most domains 			(SDTMIG 3.2, 3.3)
+	USUBJID as Expected instead of Required in CO, DV, FINDINGS, SUPPQUAL 		(SDTMIG 3.4)
+	USUBJID as Prohibited in DO 							(SDTMIG 3.4) 
+	--METHOD as SEND Only instead of Prohibited in Interventions domains 		(SDTMIG 3.4)
+	--STDTC as Prohibited instead of Not Recommended in Findings domains 		(SDTMIG 3.4)
+	--STDY as Prohibited instead of Model Permissible in Findings domains 		(SDTMIG 3.4)
+	AGETXT as SEND only instead of Model Permissible 				(SDTMIG 3.4)
+	FA.EPOCH, FALOBXFL, FA.TAETORD as Permissible instead of Model Permissible 	(SDTMIG 3.3, 3.4)
+	EPOCH, SPDEVID, VISITNUM as Permissible in Custom Findings About domains 	(SDTMIG 3.4)
+	--BDAGNT, --CNDAGT, --TSTCND as Prohibited instead of Model Permissible in Custom Findings domains (SDTMIG 3.4)
+- Modified Data Type for variables (maintenance):
+	DMEVLINT as text instead of datetime
+- Fixed Label for variables (bug fix):
+	DAENDY, DASTDY, DVENDY, DVSTDY, LBENDY 		(SDTMIG 3.2)
+	DAENDY, DASTDY, FINDINGSABOUT.--LAT 		(SDTMIG 3.3)
+	DAENDY, DASTDY, GFTSTDTL, IS.NHOID 		(SDTMIG 3.4)
+- Fixed variable Order within domain (bug fix):
+	CVREPNUM 					(SDTMIG 3.3)
+	MHEVDTYP 					(SDTMIG 3.3)
+- Added some SDTM 2.0 model variables in addition to SDTMIG 3.4  (maintenance)
+
+ADaM rules
+- Added 63 rules (maintenance):
+	AD0503, AD0504, AD0505, AD0507, AD0508, AD0509, AD0510, AD0511, AD0513, AD0514, 
+	AD0515, AD0516, AD0517, AD0519, AD0520, AD0792, AD0793, AD0794, AD0797, AD0798, 
+	AD0802, AD0803, AD0807, AD0808, AD0812, AD0813, AD0817, AD0818, AD0822, AD0823, 
+	AD0827, AD0828, AD0832, AD0833, AD0837, AD0838, AD0842, AD0843, AD0847, AD0848, 
+	AD0852, AD0853, AD0862, AD0863, AD0867, AD0868, AD0872, AD0873, AD0877, AD0878, 
+	AD0880, AD0881, AD0882, AD0883, AD0884, AD0891, AD0892, AD0893, AD0894, AD2001, 
+	SD1457, SD1474, SD1475
+	Most new rules were introduced in ADaMIG 1.3
+- Deleted 4 rules (maintenance):
+	AD0016, AD0618, AD0665, AD0670
+- Modified algorithm for 6 rules (bug fix or enhancement):
+	AD0221, AD0376, AD1012A, CT2001, CT2002, SD0059
+- Modified Description for 11 rules (maintenance):
+	AD0221, AD0312, AD0313, AD0324, AD0364, AD1019, AD0376, AD0658, AD0659, AD0693, 
+	AD0694	
+- Modified Message for 4 rules (maintenance):
+	AD0090, AD0090, AD0691, AD0696
+- Modified Publisher ID for 87 rules (maintenance):
+	AD0005B, AD0006B, AD0007, AD0010, AD0011, AD0012, AD0018, AD0033, AD0034, AD0035, 
+	AD0036, AD0037B, AD0038B, AD0047, AD0059, AD0076B, AD0077B, AD0090, AD0092B, AD0093B, 
+	AD0095B, AD0096B, AD0105B, AD0106B, AD0109B, AD0110B, AD0117B, AD0118B, AD0125B, AD0126B, 
+	AD0129, AD0130, AD0135B, AD0136B, AD0141, AD0142, AD0146B, AD0147B, AD0149B, AD0150, 
+	AD0152, AD0156, AD0160, AD0165, AD0168, AD0176, AD0178, AD0196, AD0211, AD0212, 
+	AD0221, AD0227B, AD0228B, AD0229B, AD0230B, AD0231, AD0232B, AD0233, AD0234, AD0235B, 
+	AD0236B, AD0237B, AD0238B, AD0239A, AD0240B, AD0241B, AD0242B, AD0243B, AD0258, AD0280B, 
+	AD0281B, AD0283B, AD0284B, AD0287B, AD0288B, AD0289B, AD0290B, AD0293B, AD0294B, AD0295B,
+	AD0296B, AD0310B, AD0311B, AD0353, AD0376, AD1011, AD1012A
+- Modified assignments to datasets for 5 existing rules (maintenance):
+	AD0018, AD0047, AD0098, AD0099, AD0552 (ADaMIG 1.1, 1.2)
+	Note that ADaMIG 1.3 has new ADPPK dataset which utilize existing rules. Rules assigned to 
+	new datasets are not listed as "modified assignments".
+- Introduced support for ADPPK datasets in ADaMIG 1.3 (new feature)
+- Assigned Codelist for variables (maintenance):
+	EOP#STT, EOSSTT, EOT#STT, EOTSTT 		(SBJTSTAT) 
+- Removed (COUNTRY) Codelist from DM.COUNTRY variable in ADaMIG 1.3 (maintenance)
+- Modified Core to Conditional for ADT, ADTM, ADY, AENDT, AENDTM, AENDY, AENTM, ASTDT, 
+	ASTDTM, ASTDY, ASTTM, ATM variables in BDS datasets and --TERM variable in
+	OCCDS datasets in ADaMIG 1.3 (maintenance)
+- Modified Data Type for variables (maintenance):
+	ADAE.AEDUR as text
+- Fixed Label for variables in ADaMIG 1.3 (bug fix):
+	AENDTM, ASTDTM, TOXGGR#N in ADAE datasets
+	ATOXDSCH, ATOXDSCL, COHORT, NCAXFL, NERRLT, NRRLT in ADNCA datasets
+	ATOXDSCH, ATOXDSCL in BDS and MDBDS datasets
+	AENDTM, ASTDTM, TOXGGR#N in OCCDS datasets
+	AENDTM, ASTDTM in MDOCCDS datasets	
+
+SEND rules
+- Added 12 new rules (maintenance):
+	SD1457, SD1474, SD2286, SE2379, SE2380, SE2381, SE2382, SE2383, SE2384, SE2387, 
+	SE2388, SE2389
+- Removed 9 rules (maintenance):
+	SD0069, SD1074, SD1084, SD1088, SD1092, SD1439, SE2308, SE2318, SE2338
+- Modified algorithm for 19 rules (bug fix):
+	CT2001, CT2002, SD0059, SD0082, SD0084, SD0088, SD1005, SD1039, SD1040, SD1202, 
+	SD1203, SD1204, SD1446, SD2019, SE1126, SE1127, SE2316, SE2328, SE2366
+- Modified Description for 38 rules (maintenance):
+	SD0002, SD0016, SD0024, SD0026, SD0027, SD0029, SD0030, SD0031, SD0032, SD0033, 
+	SD0034, SD0044, SD0047, SD0049, SD0050, SD0082, SD0088, SD1010, SD1026, SD1039, 
+	SD1040, SD1137, SD1202, SD1203, SD1204, SD1320, SD1350, SD1351, SD1446, SD2018, 
+	SE1126, SE1127, SE1157, SE2249, SE2250, SE2310, SE2327, SE2362
+- Modified Message for 22 rules (maintenance):
+	SD0002, SD0042, SD0043, SD1001, SD1004, SD1030, SD1031, SD1076, SD1251, SD1259, 
+	SD1300, SD1354, SE1126, SE1127, SE1157, SE2228, SE2233, SE2352, SE2367, SE2368, 
+	SE2369, SE2370
+- Modified assignments to domains for 16 rules (maintenance):
+	SD0004, SD0007, SD0032, SD0033, SD0034, SD0064, SD1076, SD1083, SD1087, SD1095, 
+	SD1250, SD1259, SD2019, SE1074, SE2362, SE2377,
+- Modified Publisher ID for 5 rules (maintenance):
+	CT2001, CT2002, SD0064, SE0070, SE2249
+- Added Codelist or dictionary for variables (maintenance):
+	--LOINC			(LOINC)					(all)
+	AGPSTRGU 		(UNIT) 					(SENDIG-AR 1.0)
+	CMPSTRGU 		(UNIT) 					(SENDIG-AR 1.0)
+	EPOCH			(SEPOCH)				(all)
+	FABODSYS 		(BODSYS) 				(SENDIG-AR 1.0)
+	FACHRON			(CHRNCTY) 				(SENDIG-AR 1.0)
+	FACSTATE		(CSTATE) 				(SENDIG-AR 1.0)
+	FADISTR 		(DSTRBN) 				(SENDIG-AR 1.0)
+	FADTHREL 		(NY) 					(SENDIG-AR 1.0)
+	MBBODSYS 		(BODSYS) 				(SENDIG-AR 1.0)
+	MBCHRON 		(CHRNCTY) 				(SENDIG-AR 1.0)
+	MBCSTATE 		(CSTATE) 				(SENDIG-AR 1.0)
+	MBDISTR 		(DSTRBN) 				(SENDIG-AR 1.0)
+	MBDTHREL 		(NY) 					(SENDIG-AR 1.0)
+	PRPSTRGU 		(UNIT) 					(SENDIG-AR 1.0)
+- Removed Codelist from variables (maintenance or bug fix):
+	DOMAIN								(all)
+	AGENRTPT							(SENDIG-AR 1.0)
+	AGSTRTPT							(SENDIG-AR 1.0)
+	CMENRTPT							(SENDIG-AR 1.0)
+	CMSTRTPT							(SENDIG-AR 1.0)
+	FAENRTPT							(SENDIG-AR 1.0)
+	FAEVALID							(SENDIG-AR 1.0)
+	FASTRTPT							(SENDIG-AR 1.0)
+	MBENRTPT							(SENDIG-AR 1.0)
+	MBEVALID							(SENDIG-AR 1.0)
+	MBSTRTPT							(SENDIG-AR 1.0)
+	MHENRTPT							(SENDIG-AR 1.0)
+	MHSTRTPT							(SENDIG-AR 1.0)
+	PRENRTPT							(SENDIG-AR 1.0)
+	PRSTRTPT							(SENDIG-AR 1.0)
+- Modified Codelist to variables (maintenance or bug fix):
+	--ACPTFL, --FAST as (NY) instead of (Y)				(all)
+	--RSTIND as (Y) instead of (NY)					(SENDIG-AR 1.0)
+	FASPEC and MBSPEC as (SPEC) instead of (SPECTYPE)		(SENDIG-AR 1.0)
+	ICSPEC as (ICSPEC) instead of (SPEC)				(SENDIG-DART 1.1)
+	VSTEST as (VSTEST) instead of (SVSTST)				(all)
+	VSTESTCD as (VSTESTCD) instead of (SVSTSTCD)    		(all)
+- Modified Core for variables in SENDIG-AR 1.0 (bug fix):
+	USUBJID as Required in MB and MH domains	
+	AGSTDY as Expected				
+	FACHENDY, FAXDY, FAXENDY, FAXSTDY, MHREFID as Permissible 
+	FATSTDTL as Model Permissible					
+	AGPRESP, CMPRESP, MHBDSYCD, MHBODSYS, MHDECOD, MHHLGT, MHHLGTCD, MHHLT, 
+	MHHLTCD, MHLLT, MHLLTCD, MHPARTY, MHPRTYID, MHPTCD, MHSOC, MHSOCCD as SDTM Only				
+- Modified Core for variables in SENDIG-DART 1.1 (bug fix):
+	DSRPSTDY, EXRPSTDY as Expected
+	CLRPENDY, EXRPENDY, LBRPENDY, PCRPENDY as Permissible
+	RPPLDY, RPPLDY, RPPLDY, RPPLDY, RPPLDY, RPPLDY, RPPLDY, RPPLDY, RPPLDY as Model Permissible
+- Modified Data Type for variables (maintenance or bug fix):
+	TAETORD	as integer in CV and RE domains 			(all)
+	PPENINT	and PPSTINT as datetime					(all)
+	PYENINT and PYSTINT as datetime					(SENDIG-DART 1.1)
+- Fixed Label for variables (bug fix):
+	DSRELNST							(all)
+	AGCHENDY, AGREASND, DSOCCUR, EVENTS.--OCCUR, 
+	EXOCCUR, FACAT, FADY, FALOC, FAREASND, FASCAT, FASTRESC, 
+	INTERVENTIONS.--OCCUR, PRDOSE, PRREASND				(SENDIG-AR 1.0)
+	FETUSID, PYENINT, PYEXCLFL, PYREASEX, PYRFTDTC, 
+	PYSTINT, SJUPDES						(SENDIG-DART 1.1)
+- Added some SDTM model variables in addition to SENDIG-AR 1.0 (maintenance):
+	E.g., NMOID, APID, FETUSID, --RSDISC, --RESLOC  
+
+Define.xml rules
+- Added 1 rule (maintenance):
+	DD0150
+- Modified algorithm for 7 rules (maintenance):
+	DD0020A, DD0021, DD0022, DD0046, DD0073, DD0109, DD0149
+- Modified Description for 3 rules (maintenance):
+	DD0021, DD0022, DD0073
+		
+	
+Pinnacle 21 Community validation engine NMPA 2405.2 (updated 06-Mar-2025)
+
+SDTM rules
+- Added initial SDTMIG 3.4 validation for NMPA (new feature)
+    + 396 rules
+- Added 15 rules (maintenance):
+	SD1035, SD1152, SD1453, SD1461, SD1464, SD1465, SD1468, SD1469, SD1470, SD1471, 
+	SD1472, SD1473, SD1475, SD1476, SD2286
+- No deleted rules
+- Modified algorithm for 26 rules (bug fix or enhancement):
+	SD0009, SD0016, SD0042, SD0047, SD0059, SD0065, SD0069, SD0084, SD0088, SD0090, 
+	SD0091, SD1005, SD1039, SD1040, SD1045, SD1062, SD1332, SD1202, SD1203, SD1204, 
+	SD1298, SD1313, SD1315, SD1445, SD1446, SD2019
+- Modified Description for 46 rules (maintenance):
+	SD0002, SD0009, SD0016, SD0023, SD0041, SD0042, SD0044, SD0047, SD0065, SD0088, 
+	SD0090, SD0091, SD1008, SD1010, SD1013, SD1017, SD1018, SD1019, SD1026, SD1039, 
+	SD1040, SD1045, SD1062, SD1105, SD1123, SD1137, SD1138, SD1147, SD1202, SD1203, 
+	SD1204, SD1210, SD1261, SD1262, SD1297, SD1298, SD1313, SD1315, SD1317, SD1320,
+	SD1332, SD1333, SD1350, SD1445, SD1446, SD1454,
+- Modified Message for 33 rules (maintenance):
+	SD0002, SD0009, SD0016, SD0042, SD0068, SD0090, SD0091, SD1001, SD1004, SD1015, 
+	SD1016, SD1030, SD1031, SD1045, SD1046, SD1062, SD1073, SD1076, SD1105, SD1123, 
+	SD1138, SD1251, SD1259, SD1261, SD1262, SD1280, SD1282, SD1283, SD1313, SD1315, 
+	SD1332, SD1333, SD1454,
+- Modified Publisher ID for 84 rules (maintenance):
+	SD0003, SD0009, SD0016, SD0026, SD0027, SD0032, SD0033, SD0036, SD0038, SD0041, 
+	SD0044, SD0049, SD0056, SD0058, SD0066, SD0071, SD0072, SD0077, SD0090, SD0091, 
+	SD0095, SD1004, SD1011, SD1012, SD1018, SD1023, SD1030, SD1031, SD1037, SD1051, 
+	SD1053, SD1062, SD1065, SD1066, SD1067, SD1072, SD1073, SD1074, SD1075, SD1076, 
+	SD1084, SD1088, SD1092, SD1095, SD1117, SD1119, SD1125, SD1126, SD1127, SD1128, 
+	SD1132, SD1137, SD1138, SD1201, SD1235, SD1236, SD1240, SD1241, SD1244, SD1251, 
+	SD1297, SD1313, SD1318, SD1319, SD1320, SD1326, SD1336, SD1337, SD1338, SD1349, 
+	SD1352, SD1353, SD1354, SD1365, SD1378, SD1379, SD2017, SD2018, SD2019, SD2021,
+	SD2237, SD2238, SD2239, SD9999
+ - Modified assignments to datasets for 37 existing rules (maintenance):
+	SD0004, SD0026, SD0029, SD0032, SD0041, SD0051, SD0052, SD0064, SD1011, SD1014, 
+	SD1015, SD1023, SD1037, SD1040, SD1075, SD1076, SD1084, SD1085, SD1086, SD1095, 
+	SD1125, SD1126, SD1127, SD1202, SD1203, SD1204, SD1238, SD1244, SD1245, SD1246, 
+	SD1250, SD1282, SD1291, SD1292, SD1293, SD1294, SD2270
+- Modified Core for variables (maintenance):
+	USUBJID as Required instead of Expected in most domains 			(SDTMIG 3.2, 3.3)
+	FA.EPOCH, FALOBXFL, FA.TAETORD as Permissible instead of Model Permissible 	(SDTMIG 3.3)
+- Modified Data Type for variables (maintenance):
+	DMEVLINT as text instead of datetime
+- Fixed variable Order within domain in SDTMIG 3.3 (bug fix):
+	CVREPNUM
+	MHEVDTYP
+
+ADaM rules
+- Added initial ADaMIG 1.2 validation for NMPA (new feature)
+    + 295 rules
+- Added initial ADaMIG 1.3 validation for NMPA (new feature)
+    + 355 rules
+- Added 7 rules (maintenance):
+	AD0090, AD0251, AD0792, AD0793, AD0794, AD2001, SD1475,
+- Deleted 2 rules (maintenance):
+	AD0016, AD0618
+- Modified algorithm for 6 rules (bug fix or enhancement):
+	AD0221, AD0376, AD1012A, CT2001, CT2002, SD0059
+- Modified Description for 4 rules (maintenance):
+	AD0221, AD0312, AD0313, AD0364 
+- Modified Message for 4 rules (maintenance):
+	AD0090, AD0090, AD0691, AD0696
+- Modified Publisher ID for 82 rules (maintenance):
+	AD0007, AD0010, AD0011, AD0012, AD0033, AD0034, AD0035, AD0036, AD0037B, AD0038B, 
+	AD0047, AD0059, AD0076B, AD0077B, AD0092B, AD0093B, AD0095B, AD0096B, AD0105B, AD0106B, 
+	AD0109B, AD0110B, AD0117B, AD0118B, AD0125B, AD0126B, AD0129, AD0130, 	AD0135B, AD0136B, 
+	AD0141, AD0142, AD0146B, AD0147B, AD0149B, AD0150, AD0152, 	AD0156, AD0160, AD0165, 
+	AD0168, AD0176, AD0178, AD0196, AD0211, AD0212, AD0221, AD0227B, AD0228B, AD0229B, 
+	AD0230B, AD0231, AD0232B, AD0233, AD0234, AD0235B, 	AD0236B, AD0237B, AD0238B, AD0239A, 
+	AD0240B, AD0241B, AD0242B, AD0243B, AD0258, AD0280B, AD0281B, AD0283B, AD0284B, AD0287B, 
+	AD0288B, AD0289B, AD0290B, AD0293B, AD0294B, AD0295B, AD0296B, AD0310B, AD0311B, AD0353,
+	AD1011, AD1012A
+- Modified assignments to datasets for 4 existing rules (maintenance):
+	AD0047, AD0098, AD0099, AD0552
+- Modified Data Type for variables (maintenance):
+	ADAE.AEDUR as text
+		
+Define.xml rules
+- Added 2 rules (maintenance):
+	DD0020B, DD0150
+- Deleted 1 rule (maintenance):
+	DD0020
+- Modified algorithm for 7 rules (maintenance):
+	DD0020A, DD0021, DD0022, DD0046, DD0073, DD0109, DD0149
+- Modified Description for 4 rules (maintenance):
+	DD0021, DD0022, DD0073, DD0019
+
+
+Pinnacle 21 Community validation engine PMDA 2311.0 (updated 17-Apr-2024)
+
+SDTM rules
+- Added 1 rule (maintenance):
+	SD2247A
+- Deleted 1 rule (maintenance):
+	SD1124
+- Modified algorithm for 13 rules (bug fix or enhancement):
+	SD0007, SD1029, SD1117, SD1150, SD1151, SD1231, SD1355, SD1356, SD1357, SD1439, 
+	SD1445, SD2019, SD2239
+- Modified Descriptions for 164 rules (maintenance):
+	CT2004, CT2005, SD0007, SD0011, SD0016, SD0023, SD0024, SD0026, SD0027, SD0029, 
+	SD0030, SD0031, SD0032, SD0033, SD0034, SD0035, SD0036, SD0041, SD0043, SD0044, 
+	SD0045, SD0047, SD0049, SD0050, SD0053, SD0069, SD0070, SD0080, SD0082, SD0090, 
+	SD0091, SD0092, SD0093, SD0095, SD1003, SD1008, SD1010, SD1013, SD1017, SD1018, 
+	SD1023, SD1026, SD1036, SD1037, SD1038, SD1040, SD1042, SD1045, SD1046, SD1051, 
+	SD1061, SD1062, SD1065, SD1066, SD1067, SD1072, SD1076, SD1079, SD1083, SD1084, 
+	SD1085, SD1087, SD1088, SD1089, SD1091, SD1092, SD1093, SD1095, SD1096, SD1097, 
+	SD1098, SD1099, SD1101, SD1102, SD1103, SD1104, SD1105, SD1114C, SD1116, SD1122, 
+	SD1123, SD1125, SD1128, SD1132, SD1137, SD1147, SD1201, SD1212, SD1215, SD1217, 
+	SD1219, SD1244, SD1245, SD1246, SD1250, SD1265, SD1270, SD1280, SD1282, SD1293, 
+	SD1294, SD1313, SD1315, SD1320, SD1321, SD1322, SD1323, SD1330, SD1331, SD2023, 
+	SD2211, SD2212, SD2216, SD2219, SD2223, SD2228, SD2231, SD2239, SD2241, SD2242, 
+	SD2243, SD2244, SD2245, SD2246, SD2247, SD2248, SD2249, SD2256, SD1121, SD1209, 
+	SD1260, SD1283, SD1284, SD1285, SD2002, SD2004, SD2005, SD2018, SD2021, SD2022, 
+	SD1235, SD1237, SD1247, SD1301, SD1150, SD1151, SD1342, SD1343, SD1353, SD1357, 
+	SD1361, SD1362, SD1368, SD1371, SD1439, SD1440, SD1441, SD1442, SD1443, SD1444, 
+	SD1445, SD2270, SD2271, SD2272
+	Most changes are minor ones about grammar and consistency.
+- Modified Messages for 100 rules (maintenance):
+	SD0009, SD0011, SD0016, SD0023, SD0024, SD0026, SD0027, SD0029, SD0030, SD0031, 
+	SD0032, SD0033, SD0034, SD0035, SD0036, SD0042, SD0043, SD0044, SD0045, SD0047, 
+	SD0049, SD0050, SD0053, SD0061, SD0079, SD0090, SD0091, SD0092, SD0093, SD1003, 
+	SD1008, SD1010, SD1030, SD1031, SD1036, SD1037, SD1061, SD1062, SD1065, SD1066, 
+	SD1067, SD1072, SD1083, SD1087, SD1091, SD1098, SD1099, SD1101, SD1102, SD1103, 
+	SD1104, SD1105, SD1118, SD1119, SD1123, SD1125, SD1137, SD1147, SD1209, SD1244, 
+	SD1245, SD1246, SD1250, SD1261, SD1262, SD1269, SD1270, SD1289, SD1291, SD1292, 
+	SD1298, SD1306, SD1307, SD1308, SD1309, SD1310, SD1311, SD1312, SD1313, SD1314, 
+	SD1315, SD1320, SD1322, SD1339, SD1340, SD1342, SD1343, SD1354, SD1355, SD1356, 
+	SD1360, SD1378, SD1379, SD2004, SD2005, SD2021, SD2022, SD2270, SD2271, SD2272
+	Most changes are minor ones about grammar and consistency.
+- Modified assignments to domains for 7 existing rules (maintenance):
+	SD0029, SD1131, SD1320, SD1355, SD1356, SD1357, SD2239
+- Removed Codelist s from 3 variables (maintenance):
+	RSSTRESC, RSTEST, RSTESTCD
+	COUNTRY
+- Changed Core for 1 variable (maintenance):
+	LBSTREFC to Model Permissible 		(SDTMIG 3.3)
+- Modified Label for 25 variables (bug fix):
+	COVAL1- COVAL10, DEDY, DESTDY, DTDTC, ECOCCUR, PROCCUR, TSVAL1-TSVAL10  
+- Changed Domain Class for 2 domains (bug fix):
+	DI to STUDY REFERENCE
+	DR to RELATIONSHIP
+
+ADaM rules
+- Added initial ADaMIG 1.2 validation for PMDA (new feature).
+    + 300 rules
+- Added initial ADaMIG 1.3 validation for PMDA (new feature).
+    + 324 rules
+- Added 10 rules (maintenance):
+	AD0090, AD0543, AD0544, AD0545, AD0546, AD0552, AD0616, AD0617, SD1082, SD1142
+- Deleted 1 rule (maintenance):
+	AD1012
+- Modified algorithm for 11 rules (bug fix or enhancement):
+	AD0006, AD0007, AD0018, AD0061, AD0061A, AD0196, AD0221, AD0352, AD1011, AD1012A, 
+	AD1231
+- Modified assignments to datasets for 4 existing rules (maintenance):
+	AD0018, AD0047, AD0098, AD0099
+- Rule Type was modified for 10 rules:
+	Error - AD0005, AD0006, AD0176, AD0178, AD0211, AD0212
+	Error with no exceptions - AD0033, AD0034, AD0035, AD0036
+- Modified Descriptions for 245 rules (maintenance):
+	AD0005, AD0006, AD0013, AD0016, AD0018, AD0019, AD0026, AD0037, AD0037B, AD0038, 
+	AD0038B, AD0041, AD0041A, AD0042, AD0042A, AD0043, AD0043A, AD0053, AD0054, AD0058, 
+	AD0059, AD0060, AD0061, AD0061A, AD0075, AD0076, AD0076B, AD0077, AD0077B, AD0078, 
+	AD0079, AD0083, AD0084, AD0092, AD0092B, AD0093, AD0093B, AD0095, AD0095B, AD0096, 
+	AD0096B, AD0097, AD0102, AD0103, AD0104, AD0105, AD0105B, AD0106, AD0106B, AD0109, 
+	AD0109B, AD0110, AD0110B, AD0111, AD0117, AD0117B, AD0118, AD0118B, AD0121, AD0122, 
+	AD0123, AD0124, AD0125, AD0125B, AD0126, AD0126B, AD0129, AD0130, AD0132, AD0132A, 
+	AD0132B, AD0133A, AD0133B, AD0133C, AD0134A, AD0134B, AD0134C, AD0135B, AD0136B, AD0143, 
+	AD0146, AD0146B, AD0147, AD0147B, AD0149B, AD0151, AD0156, AD0157, AD0159, AD0160, 
+	AD0163, AD0164, AD0166, AD0167, AD0169, AD0170, AD0176, AD0196, AD0198, AD0201, 
+	AD0204, AD0205, AD0206, AD0207, AD0208, AD0209, AD0210, AD0211, AD0212, AD0215, 
+	AD0221, AD0223, AD0225, AD0225A, AD0227, AD0227B, AD0228, AD0228B, AD0229, AD0229B, 
+	AD0230, AD0230B, AD0231, AD0232, AD0232B, AD0233, AD0234, AD0235, AD0235B, AD0236, 
+	AD0236B, AD0237, AD0237B, AD0238, AD0238B, AD0239, AD0239A, AD0240, AD0240B, AD0241, 
+	AD0241B, AD0242, AD0242B, AD0243, AD0243B, AD0245, AD0246, AD0247, AD0250, AD0251, 
+	AD0252, AD0253, AD0256, AD0258, AD0263, AD0264, AD0267, AD0269, AD0272, AD0273, 
+	AD0274, AD0275, AD0279, AD0280, AD0280B, AD0281, AD0281B, AD0282A, AD0283, AD0283B, 
+	AD0284, AD0284B, AD0287, AD0287B, AD0288, AD0288B, AD0289, AD0289B, AD0290, AD0290B, 
+	AD0293, AD0293B, AD0294, AD0294B, AD0295, AD0295B, AD0296, AD0296B, AD0299, AD0303, 
+	AD0304, AD0310, AD0310B, AD0311, AD0311B, AD0312, AD0313, AD0314, AD0323, AD0324, 
+	AD0325, AD0326, AD0327, AD0328, AD0329, AD0330, AD0331, AD0332, AD0333, AD0334, 
+	AD0337, AD0338, AD0339, AD0340, AD0341, AD0342, AD0343, AD0344, AD0345, AD0346, 
+	AD0347, AD0348, AD0349, AD0350, AD0351, AD0352, AD0353, AD0355, AD0356, AD0359, 
+	AD0360, AD0361, AD0362, AD0364, AD0366, AD0366A, AD0366B, AD0367, AD1011, AD1012A, 
+	AD1018, AD1019, AD9999, CT2004, CT2005
+	Most changes are minor ones about grammar and consistency.
+- Modified Messages for 67 rules (maintenance):
+	AD0007, AD0012, AD0061, AD0061A, AD0064, AD0066, AD0070, AD0075, AD0078, AD0079, 
+	AD0080, AD0097, AD0111, AD0112, AD0113, AD0127, AD0127A, AD0132A, AD0132B, AD0133A, 
+	AD0133B, AD0133C, AD0134A, AD0134B, AD0134C, AD0137, AD0154, AD0156, AD0157, AD0159, 
+	AD0160, AD0163, AD0164, AD0166, AD0167, AD0170, AD0201, AD0225A, AD0239, AD0239A, 
+	AD0245, AD0246, AD0247, AD0250, AD0251, AD0263, AD0264, AD0274, AD0275, AD0299, 
+	AD0304, AD0312, AD0313, AD0337, AD0338, AD0339, AD0346, AD0349, AD0352, AD0353, 
+	AD0364, AD0366, AD0366A, AD0366B, AD1011, AD1012A, SD0061
+	Most changes are minor ones about grammar and consistency.
+- Added --SEQ variable in OCCDS instead of *SEQ (maintenance).
+- Added definition of *DTF and *TMF variable in all datasets (maintenance).
+Define.xml rules
+- Added support for Define-XML 2.1 (new feature).
+	Updated all relevant rules. 
+- Added 29 rules (maintenance):
+	DD0020B, DD0119 - DD0141, DD0146 - DD0148, DD0150
+- Deleted 1 rule (maintenance):
+	DD0020A
+- Modified algorithm for 9 rules (maintenance):
+	DD0007, DD0021, DD0022, DD0046, DD0049, DD0050, DD0063, DD0114, DD0116
+
+
+Pinnacle 21 Community validation engine FDA 2304.3 (updated 07-Mar-2024)
+
+SDTM rules
+- Added initial SDTMIG 3.4 validation for FDA (new feature)
+    + 504 rules
+- Retired support for SDTMIG 3.1.2 and 3.1.3 (maintenance)
+- Added 3 rules (maintenance):
+	SD1152, SD1454, SD2247A
+- Deleted 2 rules (maintenance):
+	SD1124, SD1439
+- Modified algorithm for 14 rules (bug fix or enhancement):
+	SD0007, SD1029, SD1117, SD1150, SD1151, SD1201, SD1231, SD1355, SD1356, SD1357, 
+	SD1439, SD1445, SD2239, SD2244
+- Modified Descriptions for 173 rules (maintenance):
+	CT2004, CT2005, SD0005, SD0007, SD0011, SD0016, SD0023, SD0024, SD0026, SD0027, 
+	SD0029, SD0030, SD0031, SD0032, SD0033, SD0034, SD0035, SD0036, SD0041, SD0043, 
+	SD0044, SD0045, SD0047, SD0049, SD0050, SD0053, SD0069, SD0070, SD0080, SD0082, 
+	SD0090, SD0091, SD0092, SD0095, SD1008, SD1010, SD1013, SD1017, SD1018, SD1023, 
+	SD1026, SD1036, SD1037, SD1038, SD1040, SD1042, SD1045, SD1046, SD1051, SD1061, 
+	SD1062, SD1065, SD1066, SD1067, SD1072, SD1076, SD1079, SD1083, SD1084, SD1085, 
+	SD1087, SD1088, SD1089, SD1091, SD1092, SD1093, SD1095, SD1096, SD1097, SD1098, 
+	SD1099, SD1101, SD1102, SD1103, SD1104, SD1105, SD1114C, SD1116, SD1121, SD1122, 
+	SD1123, SD1125, SD1128, SD1132, SD1135, SD1137, SD1147, SD1150, SD1151, SD1201, 
+	SD1209, SD1212, SD1215, SD1217, SD1219, SD1235, SD1237, SD1244, SD1245, SD1246, 
+	SD1247, SD1250, SD1260, SD1265, SD1270, SD1280, SD1282, SD1283, SD1284, SD1285, 
+	SD1293, SD1294, SD1301, SD1313, SD1315, SD1320, SD1321, SD1322, SD1323, SD1330, 
+	SD1331, SD1342, SD1343, SD1350, SD1351, SD1353, SD1357, SD1361, SD1362, SD1363, 
+	SD1368, SD1371, SD1375, SD1439, SD1440, SD1441, SD1442, SD1443, SD1444, SD1445, 
+	SD1448, SD1450, SD1451, SD2002, SD2004, SD2005, SD2018, SD2021, SD2022, SD2023, 
+	SD2211, SD2212, SD2216, SD2219, SD2223, SD2228, SD2231, SD2239, SD2240, SD2241, 
+	SD2242, SD2243, SD2244, SD2245, SD2246, SD2247, SD2248, SD2249, SD2256, SD2266, 
+	SD2270, SD2271, SD2272
+	Most changes are minor ones about grammar and consistency.
+- Modified Messages for 104 rules (maintenance):
+	SD0009, SD0011, SD0016, SD0023, SD0024, SD0026, SD0027, SD0029, SD0030, SD0031, 
+	SD0032, SD0033, SD0034, SD0035, SD0036, SD0042, SD0043, SD0044, SD0045, SD0047, 
+	SD0049, SD0050, SD0053, SD0061, SD0079, SD0090, SD0091, SD0092, SD1008, SD1010, 
+	SD1030, SD1031, SD1036, SD1037, SD1061, SD1062, SD1065, SD1066, SD1067, SD1072, 
+	SD1083, SD1087, SD1091, SD1098, SD1099, SD1101, SD1102, SD1103, SD1104, SD1105, 
+	SD1118, SD1119, SD1123, SD1125, SD1137, SD1138, SD1147, SD1209, SD1244, SD1245, 
+	SD1246, SD1250, SD1261, SD1262, SD1269, SD1270, SD1289, SD1291, SD1292, SD1298, 
+	SD1306, SD1307, SD1308, SD1309, SD1310, SD1311, SD1312, SD1313, SD1314, SD1315, 
+	SD1320, SD1322, SD1339, SD1340, SD1342, SD1343, SD1350, SD1351, SD1354, SD1355, 
+	SD1356, SD1357, SD1360, SD1378, SD1379, SD1450, SD1451, SD2004, SD2005, SD2021, 
+	SD2022, SD2270, SD2271, SD2272
+	Most changes are minor ones about grammar and consistency.
+- Modified Publisher ID for 1 rule (maintenance):
+	SD1286
+- Modified assignments to domains for 21 existing rules (maintenance):
+	SD0019, SD0020, SD0029, SD0083, SD1029, SD1069, SD1070, SD1098, SD1099, SD1272,
+	SD1275, SD1320, SD1355, SD1356, SD1357, SD1439, SD1445, SD2239, SD2271, SD2272, 
+	SD2285
+- Removed Codelist s from 3 variables (maintenance):
+	RSSTRESC, RSTEST, RSTESTCD
+	COUNTRY (SDTMIG 3.1.3)
+- Changed Core for 1 variable (maintenance):
+	LBSTREFC to Model Permissible (SDTMIG 3.3)
+- Modified Label for 25 variables (bug fix):
+	COVAL1- COVAL10, DEDY, DESTDY, DTDTC, ECOCCUR, PROCCUR, TSVAL1-TSVAL10  
+- Changed Domain Class for 2 domains (bug fix):
+	DI to STUDY REFERENCE
+	DR to RELATIONSHIP
+
+ADaM rules
+- Added initial ADaMIG 1.2 validation for FDA (new feature)
+    + 301 rules
+- Added initial ADaMIG 1.3 validation for FDA (new feature)
+    + 327 rules
+- Retired support for ADaMIG 1.0 (maintenance)
+In ADaMIG 1.1:
+- Added 1 rule (maintenance):
+	SD1082
+- Deleted 1 rule (maintenance):
+	AD1012
+- Modified algorithm for 5 rules (bug fix or enhancement):
+	AD0018, AD0048, AD0078, AD1011, SD1231
+- Modified Descriptions for 202 rules (maintenance):
+	AD0005, AD0006, AD0013, AD0016, AD0018, AD0019, AD0026, AD0037B, AD0038B, AD0041, 
+	AD0041A, AD0042, AD0042A, AD0043, AD0043A, AD0053, AD0054, AD0058, AD0059, AD0060, 
+	AD0061, AD0061A, AD0075, AD0076B, AD0077B, AD0078, AD0079, AD0084, AD0092B, AD0093B, 
+	AD0095B, AD0096B, AD0097, AD0102, AD0103, AD0104, AD0105B, AD0106B, AD0109B, AD0110B, 
+	AD0111, AD0117B, AD0118B, AD0121, AD0122, AD0123, AD0124, AD0125B, AD0126B, AD0129, 
+	AD0130, AD0132, AD0132A, AD0132B, AD0133A, AD0133B, AD0133C, AD0134A, AD0134B, AD0134C, 
+	AD0135B, AD0136B, AD0143, AD0146B, AD0147B, AD0149B, AD0151, AD0156, AD0157, AD0159, 
+	AD0160, AD0163, AD0164, AD0166, AD0167, AD0169, AD0170, AD0176, AD0196, AD0198, 
+	AD0201, AD0204, AD0205, AD0206, AD0207, AD0208, AD0209, AD0210, AD0211, AD0212, 
+	AD0221, AD0223, AD0225, AD0225A, AD0227B, AD0228B, AD0229B, AD0230B, AD0231, AD0232B, 
+	AD0233, AD0234, AD0235B, AD0236B, AD0237B, AD0238B, AD0239, AD0239A, AD0240B, AD0241B, 
+	AD0242B, AD0243B, AD0245, AD0246, AD0247, AD0250, AD0251, AD0252, AD0253, AD0256, 
+	AD0258, AD0263, AD0264, AD0269, AD0272, AD0273, AD0279, AD0280B, AD0281B, AD0282A, 
+	AD0283B, AD0284B, AD0287B, AD0288B, AD0289B, AD0290B, AD0293B, AD0294B, AD0295B, AD0296B, 
+	AD0299, AD0303, AD0304, AD0310B, AD0311B, AD0312, AD0313, AD0323, AD0324, AD0325, 
+	AD0326, AD0327, AD0328, AD0329, AD0330, AD0331, AD0332, AD0333, AD0334, AD0337, 
+	AD0338, AD0339, AD0340, AD0341, AD0342, AD0343, AD0344, AD0345, AD0346, AD0347, 
+	AD0348, AD0349, AD0350, AD0351, AD0352, AD0353, AD0355, AD0356, AD0359, AD0360, 
+	AD0361, AD0362, AD0364, AD0366, AD0366A, AD0366B, AD0367, AD0543, AD0544, AD0545, 
+	AD0546, AD0552, AD0616, AD0617, AD0618, AD1011, AD1012A, AD1018, AD1019, AD9999, 
+	CT2004, CT2005
+	Most changes are minor ones about grammar and consistency.
+- Modified Messages for 65 rules (maintenance):
+	AD0007, AD0012, AD0061, AD0061A, AD0064, AD0066, AD0070, AD0075, AD0078, AD0079, 
+	AD0080, AD0097, AD0111, AD0112, AD0113, AD0127, AD0127A, AD0132A, AD0132B, AD0133A, 
+	AD0133B, AD0133C, AD0134A, AD0134B, AD0134C, AD0137, AD0154, AD0156, AD0157, AD0159, 
+	AD0160, AD0163, AD0164, AD0166, AD0167, AD0170, AD0201, AD0225A, AD0239, AD0239A, 
+	AD0245, AD0246, AD0247, AD0250, AD0251, AD0263, AD0264, AD0299, AD0304, AD0312, 
+	AD0313, AD0337, AD0338, AD0339, AD0346, AD0349, AD0352, AD0353, AD0364, AD0366, 
+	AD0366A, AD0366B, AD1011, AD1012A, SD0061
+	Most changes are minor ones about grammar and consistency.
+- Modified Publisher ID for 32 rules (maintenance):
+	AD0037B, AD0038B, AD0047, AD0152, AD0168, AD0223, AD0225, AD0252, AD0353, AD1011, 
+	CT2001, CT2002, CT2003, CT2004, CT2005, CT2006, DD0101, SD0001, SD0037, SD0054, 
+	SD0059, SD0060, SD0061, SD0062, SD1063, SD1071, SD1228, SD1229, SD1230, SD1231, 
+	SD1324, SD1325
+- Assigned Codelist s for 2 variables (maintenance):
+	OCCDS.ACN, OCCDS.AESEV
+- Removed Core and Data Type from * (any variable) placeholders (maintenance)
+- Modified Data Type to integer for 14 variables (maintenance):
+	ADAE.RELGR#N, ADAE.SEVGR#N, BDS.AVALCA#N, BDS.BASECA#N, BDS.CHGCAT#N, 
+	BDS.PARCAT#N, BDS.PCHGCA#N, BDS.SHIFT#N, BDS.TRT#AN, BDS.TRT#PN, 
+	BDS.TRTAG#N, BDS.TRTPG#N, OCCDS.RELGR#N, OCCDS.SEVGR#N
+
+SEND rules
+- Added initial SENDIG-GENETOX 1.0 validation for FDA (new feature)
+    + 351 rules
+- Retired support for SENDIG 3.0 (maintenance):
+- Added 30 new rules (maintenance):
+	SD1142, SE2207, SE2283, SE2284, SE2285, SE2286, SE2325A, SE2356, SE2357, SE2358, 
+	SE2359, SE2360, SE2361, SE2362, SE2363, SE2364, SE2365, SE2366, SE2367, SE2368, 
+	SE2369, SE2370, SE2371, SE2372, SE2373, SE2374, SE2375, SE2376, SE2377, SE2378
+- Removed 13 rules (maintenance):
+	SD0084, SD1029, SD1083, SD1087, SD1091, SD1124, SD1131, SD2285, SE2305, SE2306, 
+	SE2307, SE2321, SE2346
+- Modified algorithm for 11 rules (bug fix):
+	SD0007, SD1029, SD1117, SD1201, SD1231, SD1439, SE2229, SD2239, SE2229, SE2308, 
+	SE2338
+- Modified Descriptions for 143 rules (maintenance):
+	CT2004, CT2005, SD0005, SD0007, SD0016, SD0023, SD0024, SD0026, SD0027, SD0029, 
+	SD0030, SD0031, SD0032, SD0033, SD0034, SD0035, SD0036, SD0043, SD0044, SD0045, 
+	SD0047, SD0049, SD0050, SD0069, SD0082, SD0092, SD0095, SD1010, SD1023, SD1026, 
+	SD1038, SD1040, SD1042, SD1051, SD1065, SD1066, SD1067, SD1072, SD1076, SD1079, 
+	SD1083, SD1084, SD1085, SD1087, SD1088, SD1089, SD1091, SD1092, SD1093, SD1095, 
+	SD1096, SD1098, SD1099, SD1101, SD1102, SD1103, SD1104, SD1114C, SD1116, SD1121, 
+	SD1122, SD1123, SD1124, SD1125, SD1128, SD1135, SD1137, SD1147, SD1201, SD1209, 
+	SD1212, SD1244, SD1245, SD1246, SD1250, SD1280, SD1282, SD1284, SD1285, SD1293, 
+	SD1294, SD1320, SD1330, SD1331, SD1342, SD1343, SD1350, SD1351, SD1353, SD1387, 
+	SD1388, SD1389, SD1390, SD1391, SD1392, SD1393, SD1394, SD1395, SD1396, SD1397, 
+	SD1398, SD1404, SD1405, SD1439, SD1448, SD1450, SD1451, SD2018, SD2021, SD2022, 
+	SD2023, SD2239, SD2270, SD2271, SD2272, SE0011, SE2228, SE2229, SE2233, SE2238, 
+	SE2250, SE2251, SE2264, SE2268, SE2305, SE2307, SE2308, SE2310, SE2316, SE2320, 
+	SE2325, SE2326, SE2336, SE2337, SE2340, SE2341, SE2342, SE2343, SE2344, SE2345, 
+	SE2352, SE2354, SE2355
+	Most changes are minor ones about grammar and consistency.
+- Modified assignments to datasets for 89 rules (maintenance):
+	SD0016, SD0023, SD0024, SD0026, SD0027, SD0029, SD0030, SD0031, SD0032, SD0033, 
+	SD0034, SD0035, SD0036, SD0042, SD0043, SD0044, SD0045, SD0047, SD0049, SD0050, 
+	SD0061, SD0092, SD1010, SD1030, SD1031, SD1065, SD1066, SD1067, SD1072, SD1083, 
+	SD1087, SD1091, SD1098, SD1099, SD1101, SD1102, SD1103, SD1104, SD1118, SD1119, 
+	SD1123, SD1124, SD1125, SD1137, SD1147, SD1209, SD1244, SD1245, SD1246, SD1250, 
+	SD1289, SD1291, SD1292, SD1320, SD1339, SD1342, SD1343, SD1350, SD1351, SD1354, 
+	SD1378, SD1379, SD1404, SD1405, SD1450, SD1451, SD2021, SD2022, SD2270, SD2271, 
+	SD2272, SE0011, SE1125, SE1157, SE1158, SE2228, SE2229, SE2233, SE2242, SE2243, 
+	SE2250, SE2251, SE2306, SE2310, SE2347, SE2350, SE2352, SE2353, SE2354
+	Most changes are minor ones about grammar and consistency.
+- Modified Publisher ID for 1 rule (maintenance):
+	SD1079
+- Removed Codelist from 1 variable (maintenance):
+	COUNTRY
+
+Define.xml rules
+- Added 2 rules (maintenance):
+	DD0148, DD0149
+- Modified algorithm for 10 rules (maintenance):
+	DD0006, DD0007, DD0020, DD0021, DD0022, DD0050, DD0114, DD0116, DD0124, DD0136
+- Modified Description for 4 rules (maintenance and bug fix):
+	DD0021, DD0022, DD0114, DD0127
+
+
+Pinnacle 21 Community validation engine NMPA 2304.2 (updated 13-Nov-2023)
+
+SDTM rules 
+- Added initial SDTMIG 3.3 validation for NMPA (new feature)
+    + 381 rules
+- Retired support for SDTMIG 3.1.3 (maintenance)
+- Added 1 rule (maintenance):
+	SD2247A
+- Deleted 1 rules (maintenance):
+	SD1124
+- Modified algorithm for 9 rules (bug fix or enhancement):
+	SD0007, SD1117, SD1150, SD1151, SD1201, SD1231, SD1240, SD1439, SD2239
+- Modified Descriptions for 10 rules (maintenance):
+	SD0005, SD1128, SD1135, SD1150, SD1151, SD1201, SD1240, SD1322,S D1352, SD1439
+- Modified Messages for 1 rule (maintenance):
+	SD1322
+- Modified Publisher ID for 1 rule (maintenance):
+	SD1286
+- Modified assignments to domains for 12 existing rules (maintenance):
+	SD0029, SD0083, SD1098, SD1099, SD1272, SD1275, SD1320, SD1439, SD2239, SD2271, 
+	SD2272, SD2285
+- Removed Codelist s from 3 variables (maintenance):
+	RSSTRESC, RSTEST, RSTESTCD
+
+ADaM rules
+- Deleted 1 rule (maintenance):
+	AD1012
+- Modified algorithm for 4 rules (bug fix or enhancement):
+	AD0048, AD0078, AD1011, SD1231
+- Modified Descriptions for 5 rules (maintenance):
+	AD0006, AD0196, AD0364, AD1011, AD9999
+- Modified Messages for 2 rules (maintenance):
+	AD0061, AD0061A
+- Modified Publisher ID for 10 rules (maintenance):
+	AD0037B, AD0038B, AD0047, AD0152, AD0168, AD0223, AD0225, AD0252, AD0353, AD1011
+- Assigned Codelist s for 2 variables (maintenance):
+	OCCDS.ACN, OCCDS.AESEV
+- Removed Core and Data Type from * (any variable) placeholders (maintenance)
+- Modified Data Type to integer for 14 variables (maintenance):
+	ADAE.RELGR#N, ADAE.SEVGR#N, BDS.AVALCA#N, BDS.BASECA#N, BDS.CHGCAT#N, 
+	BDS.PARCAT#N, BDS.PCHGCA#N, BDS.SHIFT#N, BDS.TRT#AN, BDS.TRT#PN, 
+	BDS.TRTAG#N, BDS.TRTPG#N, OCCDS.RELGR#N, OCCDS.SEVGR#N
+
+Define.xml rules
+- Added 2 rules (maintenance):
+	DD0148, DD0149
+- Modified algorithm for 10 rules (maintenance):
+	DD0006, DD0007, DD0020, DD0021, DD0022, DD0050, DD0114, DD0116, DD0124, DD0136
+- Modified Description for 1 rule (maintenance and bug fix):
+	DD0021
+
+
+Pinnacle 21 Community validation engine PMDA 2211.0 (updated 28-Feb-2023)
+
+SDTM rules
+- Added initial SDTM-IG 3.3 validation for PMDA:
+    + 466 rules
+- Modified algorithm for 11 rules (bug fix or enhancement):
+	SD0005, SD0007, SD0026, SD0029, SD0095, SD1117, SD1201, SD1230, SD1234, SD2003, 
+	SD2244 
+- Modified Descriptions for 12 rules (maintenance):
+	SD0005, SD0007, SD0026, SD0029, SD0095, SD1021, SD1135, SD1201, SD1234, SD1322, 
+	SD1323, SD2244 
+- Modified Messages for 2 rules (maintenance):
+	SD1234, SD1322
+- Modified assignments to domains for 14 existing rules (maintenance):
+	SD0002, SD0040, SD0051, SD0083, SD1029, SD1043, SD1098, SD1099, SD1142, SD1272,
+	SD1275, SD1283, SD1299, SD1300
+- Removed DXMETHOD variable from DX domain in SDTM-IG 3.2
+- Added Codelist COUNTRTY to DM.COUNTRY variable in SDTM-IG 3.1.2, 3.1.3
+- Added Codelist DOMAIN to DOMAIN variable for Device domains in SDTM-IG 3.2
+
+ADaM rules
+- No changes
+
+Define.xml rules
+- Added 1 rule (maintenance):
+	DD0020A
+- Removed 1 rule (maintenance):
+	DD0020
+
+
+Pinnacle 21 Community validation engine FDA 2204.1 (updated 10-Oct-2022)
+
+SDTM rules 
+- Modified algorithm for 3 rules (bug fix or enhancement):
+	SD1117, SD1352, SD1003	
+- Modified assignments to domains for 1 existing rule (maintenance):
+	SD1149
+
+ADaM rules
+- Modified algorithm for 5 rules (bug fix):
+	AD0006, AD0007, AD0061, AD0061A, AD0196
+- Modified Descriptions for 1 rule (maintenance):
+	AD9999
+
+SEND rules
+- Removed 1 rule in SEND-AR (maintenance):
+	SD1142
+- Modified algorithm for 3 rules (bug fix or enhancement):
+	SD1117, SD1352, SE2241
+- Modified assignments to domains for 1 existing rule (maintenance):
+	SD1149
+
+
+Pinnacle 21 Community validation engine NMPA 2204.1 (updated 10-Oct-2022)
+
+SDTM rules 
+- Modified algorithm for 2 rules (bug fix or enhancement):
+	SD1117, SD1352	
+- Modified assignments to domains for 1 existing rule (maintenance):
+	SD1149
+
+ADaM rules
+- Modified algorithm for 5 rules (bug fix):
+	AD0006, AD0007, AD0061, AD0061A, AD0196
+
+
+Pinnacle 21 Community validation engine FDA 2204.0 (updated 25-Apr-2022)
+
+All data standards
+- Added initial support for Define-XML 2.1 (enhancement)
+	Study data may include multiple standards and multiple versions 
+	specified in define.xml and utilized for validation 
+
+SDTM rules 
+- Added 11 rules (maintenance):
+	SD1138, SD1233, SD1234, SD1237, SD1446, SD1448, SD1449, SD1450, SD1451, SD1452, 
+	SD1453
+- Removed 2 rules (maintenance):
+	SD0063, SD0063A
+- Modified algorithm for 13 rules (bug fix or enhancement):
+	SD0005, SD0007, SD0026, SD0029, SD0095, SD1117, SD1234, SD1348, SD1355, SD1356, 
+	SD1357, SD1439, SD1445 	
+- Modified Descriptions for 13 rules (maintenance):
+	SD0005, SD0007, SD0026, SD0029, SD0095, SD1021, SD1105, SD1201, SD1348, SD1364, 
+	SD1439, SD1442, SD1445 
+- Modified Messages for 3 rules (maintenance):
+	SD1105, SSD1358, SD1359
+- Modified assignments to domains for 18 existing rules (maintenance):
+	SD0051, SD1036, SD1037, SD1071, SD1073, SD1074, SD1075, SD1076, SD1078, SD1079, 
+	SD1082, SD1149, SD1228, SD1229, SD1230, SD1231, SD1300, SD1367
+- Removed assigned old CDISC CT Codelist (COUNTRY) from DM.COUNTRY variable (SDTM-IG 3.2 and 3.3) (maintenance)
+- Limited MSACPTFL and OEACPTFL to a single term 'Y' of CDISC SDTM Codelist (NY) (SDTM-IG 3.3) (maintenance)
+- Removed DXMETHOD variable from DX domain (SDTM-IG 3.3) (maintenance)
+- Corrected CORE values for 5 variables in SDTM-IG 3.3 (maintenance)
+	DSDY, MIBLFL, MILOBXFL, MOBLFL, MOLOBXFL
+- Modified Publisher ID for 10 rules (maintenance)
+	CT2001, SD0041, SD1018, SD1074, SD1079, SD1297, SD1348, SD1350, SD1351, SD2017
+
+ADaM rules
+- Added 18 new rules (maintenance):
+	AD0090, AD0170, AD0245, AD0246, AD0247, AD0250, AD0273, AD0282A, AD0299, AD0303, 
+	AD0543, AD0544, AD0545, AD0546, AD0552, AD0616, AD0617, AD0618
+- Removed 36 rules (maintenance):
+	AD0039, AD0040, AD0062, AD0063, AD0065, AD0068, AD0073, AD0074, AD0094, AD0100, 
+	AD0101, AD0107, AD0108, AD0115, AD0153, AD0158, AD0161, AD0162, AD0171, AD0172, 
+	AD0173, AD0174, AD0175, AD0179, AD0185, AD0186, AD0187, AD0188, AD0189, AD0190, 
+	AD0191, AD0192, AD0193, AD0202, AD0203, AD0213
+- Modified algorithm for 7 rules (bug fix):
+	AD0059, AD0064, AD0221, AD0269, AD0352, AD1012, AD1012A
+- Modified Descriptions for 26 rules (maintenance):
+	AD0018, AD0037B, AD0038B, AD0041, AD0042, AD0043, AD0061A, AD0084, AD0102, AD0103, 
+	AD0104, AD0127A, AD0129, AD0130, AD0154, AD0176, AD0178, AD0211, AD0221, AD0239A, 
+	AD0269, AD0339, AD1018, AD1024, AD1025, AD1026
+- Modified Messages for 3 rules (maintenance):
+	AD0102, AD0103, AD0104
+- Modified assignments to datasets for 60 rules (maintenance)
+	AD0005, AD0013,	AD0016, AD0019, AD0026, AD0045, AD0046, AD0053, AD0064, AD0075, 
+	AD0076, AD0076B, AD0077, AD0077B, AD0102, AD0103, AD0104, AD0178, AD0196, AD0212, 
+	AD0227, AD0227B, AD0228, AD0228B, AD0229, AD0229B, AD0230, AD0230B, AD0231, AD0232, 
+	AD0232B, AD0233, AD0234, AD0235, AD0235B, AD0236, AD0236B, AD0239, AD0239A, AD0242, 
+	AD0243, AD0256, AD0263, AD0264, AD0269, AD0274, AD0275, AD0287, AD0325, AD0326,
+	AD0337, AD0340, AD0341, AD0362, AD1012, AD1012A, CT2001, CT2002, SD0060, SD1063
+- Modified definition of OCCDS in ADaM-IG 1.1 by adding new condition "any AD* dataset" (bug fix)
+- Modified Publisher ID for 4 rules (maintenance)
+	AD0239A, AD0263, AD0264, AD0269
+
+SEND rules
+- Added initial SEND-IG 3.1.1 validation for FDA (enhancement)
+	+ 337 rules
+- Added initial SEND-IG-AR 1.0 validation for FDA (enhancement)
+	+ 469 rules
+- Added initial SEND-IG-DART 1.1 validation for FDA (enhancement)
+	+ 352 rules
+- Added 29 new rules (maintenance):
+	SD1118, SD1446, SD1448, SD1450, SD1451, SD1452, SE0070, SE2239, SE2240, SE2241, 
+	SE2242, SE2243, SE2244, SE2245, SE2265, SE2266, SE2267, SE2268, SE2269, SE2270, 
+	SE2271, SE2272, SE2273, SE2274, SE2275, SE2276, SE2277, SE2282, SE2355
+- Removed 1 rule (maintenance):
+	SD1138
+- Modified algorithm for 7 rules (bug fix):
+	AD0059, AD0064, AD0221, AD0269, AD0352, AD1012, AD1012A
+- Modified Descriptions for 9 rules (maintenance):
+	SD0005, SD0007, SD0026, SD0029, SD0095, SD1021, SD1201, SD1348, SD1439
+- Modified assignments to datasets for 3 rules (maintenance)
+	SD1117, SD1149, SE2349
+- Modified Publisher ID for 31 rules (maintenance)
+	SD0005, SD0026, SD0027, SD0030, SD0035, SD0043, SD0044, SD0045, SD0088, SD0095, 
+	SD1030, SD1031, SD1042, SD1051, SD1095, SD1098, SD1099, SD1101, SD1102, SD1103, 
+	SD1104, SD1111, SD1117, SD1119, SD1251, SE0055, SE2228, SE2233, SE2235, SE2236, 
+	SE2350
+
+Define.xml rules
+- Added Define-XML 2.1 validation for FDA (enhancement) 
+- Modified algorithm for 1 rule (maintenance):
+	DD0020
+- Enhanced diagnostics for 1 rule (enhancement)
+	DD0132
+- Modified Description for 3 rules (maintenance and bug fix):
+	DD0017, DD0099, DD0100
+- Added Publisher ID for 39 rules (maintenance)
+
+
+Pinnacle 21 Community validation engine NMPA 2204.0 (updated 25-Apr-2022)
+
+All data standards
+- Added initial support for Define-XML 2.1 (enhancement)
+	Study data may include multiple standards and multiple versions 
+	specified in define.xml and utilized for validation 
+
+SDTM rules 
+- Added 9 rules (maintenance):
+	SD1138, SD1150, SD1151, SD1446, SD1448, SD1449, SD1450, SD1451, SD1452
+- Removed 4 rules (maintenance):
+	SD0051, SD1149, SD1299, SD1300
+- Modified algorithm for 9 rules (bug fix or enhancement):
+	SD0005, SD0007, SD0026, SD0029, SD0095, SD1117, SD1234, SD1348, SD1439 	
+- Modified Descriptions for 18 rules (maintenance):
+	DD0101, SD0026, SD0029, SD0065, SD0095, SD1021, SD1105, SD1201, SD1234, SD1251, 
+	SD1316, SD1319, SD1348, SD1351, SD1442, SD2017, SD2018, SD2285
+ - Modified Messages for 6 rules (maintenance):
+	SD1316, SD1440, SD1441, SD1442, SD1443, SD1444
+- Modified assignments to domains for 4 existing rules (maintenance):
+	SD0051, SD1149, SD1229, SD1300
+- Limited MSACPTFL and OEACPTFL to a single term 'Y' of CDISC SDTM Codelist (NY) (SDTM-IG 3.3) (maintenance)
+- Removed DXMETHOD variable from DX domain (SDTM-IG 3.2) (maintenance)
+- Modified Publisher ID for 6 rules (maintenance)
+	SD0041, SD1018, SD1074, SD1079, SD1297, SD2017
+
+ADaM rules
+- Added 17 new rules (maintenance):
+	AD0170, AD0245, AD0246, AD0247, AD0250, AD0273, AD0282A, AD0299, AD0303, AD0543, 
+	AD0544, AD0545, AD0546, AD0552, AD0616, AD0617, AD0618
+- Removed 25 rules (maintenance):
+	AD0039, AD0040, AD0077, AD0100, AD0101, AD0107, AD0108, AD0115, AD0146, AD0158, 
+	AD0161, AD0162, AD0171, AD0172, AD0173, AD0174, AD0175, AD0179, AD0202, AD0203, 
+	AD0213, AD0215, AD0267, AD0274, AD0275
+- Modified algorithm for 8 rules (bug fix):
+	AD0059, AD0064, AD0221, AD0269, AD0320, AD0352, AD1012, AD1012A
+- Modified Descriptions for 22 rules (maintenance):
+	AD0041, AD0042, AD0043, AD0061A, AD0102, AD0103, AD0104, AD0127A, AD0129, AD0130, 
+	AD0154, AD0176, AD0178, AD0211, AD0221, AD0239A, AD0269, AD0320, AD0339, AD01011, 
+	AD1018, DD0101
+- Modified Messages for 3 rules (maintenance):
+	AD0102, AD0103, AD0104
+- Modified assignments to datasets for 33 rules (maintenance)
+	AD0026, AD0053, AD0075, AD0076B, AD0077B, AD0102, AD0103, AD0104, AD0178, AD0227B, 
+	AD0228B, AD0229B, AD0230B, AD0231, AD0232B, AD0233, AD0234, AD0235B, AD0236B, AD0256, 
+	AD0263, AD0264, AD0269, AD0325, AD0326, AD0337, AD0340, AD0341, AD0362, AD1012, 
+	AD1012A, SD0060, SD1063
+- Modified definition of OCCDS in ADaM-IG 1.1 by adding new condition "any AD* dataset" (bug fix)
+- Modified Publisher ID for 4 rules (maintenance)
+	AD0239A, AD0263, AD0264, AD0269
+
+Define.xml rules
+- Added Define-XML 2.1 validation for FDA (enhancement) 
+- Modified algorithm for 1 rule (maintenance):
+	DD0020
+- Enhanced diagnostics for 1 rule (enhancement)
+	DD0132
+- Modified Description for 3 rules (maintenance and bug fix):
+	DD0017, DD0099, DD0100
+- Added Publisher ID for 39 rules (maintenance)
+
+
+Pinnacle 21 Community validation engine CDISC 0000.1 (updated 25-Apr-2022)
+
+SDTM rules
+- Added initial SDTM-IG 3.4 validation from CDISC CORE (new)
+	+ 206 rules
+
+
+Pinnacle 21 Community validation engine PMDA 2010.2 (updated 15-Dec-2021)
+
+SDTM rules
+- Removed 10 rules (maintenance):
+	SD1145, SD1259, SD2240, SD2257, SD2258, SD2259, SD2266, SD2267, SD2268, SD2269 
+- Modified algorithm for 24 rules (bug fix or enhancement):
+	SD0069, SD0080, SD0082, SD0084, SD1034, SD1117, SD1121, SD1122, SD1126, SD1127,
+	SD1201, SD1233, SD1236, SD1247, SD1258, SD1262, SD1278, SD1279, SD1318, SD2006, 
+	SD2017, SD2018, SD2024, SD2237	
+- Modified Descriptions for 27 rules (maintenance):
+	DD0101, SD0065, SD0069, SD0079, SD0084, SD0087, SD0088, SD1079, SD1097, SD1105,
+	SD1119, SD1121, SD1126, SD1127, SD1201, SD1213, SD1247, SD1251, SD1258, SD1279,
+	SD1318, SD1319, SD1321, SD2017, SD2018, SD2024, SD2243
+- Modified Messages for 8 rules (maintenance):
+	SD0084, SD1105, SD1119, SD1126, SD1127, SD2017, SD2018, SD2024 
+- Added assignments for 5 existing rules to additional domains (maintenance):
+	SD0012, SD0058, SD1005, SD1236, SD1299	
+- Removed assignments for 1 existing rule from some existing domains (maintenance):
+	SD0005
+- Removed assigned CDISC CT Codelist from TSVALNF variable
+
+ADaM rules
+- Added initial ADaM-IG 1.1 validation for PMDA:
+	+ 253 rules
+- Added 8 new rules to ADaM-IG 1.0 (maintenance):
+	AD0041A, AD0042A, AD0043A, AD0251, AD0320, AD1024, AD1025, AD1026
+- Removed 34 rules (maintenance):
+	AD0062, AD0063, AD0165, AD0068, AD0073, AD0074, AD0094, AD0100, AD0101, AD0107, 
+	AD0108, AD0115, AD0153, AD0158, AD0161, AD0162, AD0171, AD0172, AD0173, AD0174, 
+	AD0175, AD0179, AD0185, AD0186, AD0187, AD0188, AD0189, AD0190, AD0191, AD0192, 
+	AD0193, AD0202, AD0203, AD0213
+- PMDA Severity of 4 rules was downgraded from Reject to Error (with exceptions for some
+	variables) (maintenance):
+	AD0033 (ITTRFL, SAFRFL, FASRFL, PPTOTRFL, COMPLRFL), 
+	AD0034 (ITTPFL, SAFPFL, FASPFL, PPTOTPFL, COMPLPFL),
+	AD0035 (ITTRFN, SAFRFN, FASRFN, PPTOTRFN, COMPLRFN),
+	AD0036 (ITTPFN, SAFPFN, FASPFN, PPTOTPFN, COMPLPFN)  
+- Modified algorithm for 8 rules (bug fix):
+	AD0059, AD0127, AD0221, AD0269, AD1011, AD1012, AD1012A, AD1230    
+- Modified Descriptions for 22 rules (maintenance):
+	AD0018, AD0041, AD0042, AD0043, AD0061A, AD0084, AD0102, AD0103, AD0104, AD0127A, 
+	AD0129, AD0130, AD0154, AD0176, AD0178, AD0211, AD221, AD0239A, AD0269, AD1011, 
+	AD1018, DD0101
+- Modified Messages for 3 rules (maintenance):
+	AD0102, AD0103, AD0104
+- Added assignments for 16 rules to additional datasets (maintenance)
+	AD0005, AD0013, AD0016, AD0018, AD0019, AD0045, AD0046, AD0102, AD0103, AD0104,
+	AD0256, AD0269, AD0274, AD0275, AD0287, SD0062 
+- Removed assignments for 22 existing rules from some existing datasets (maintenance):
+	AD0026, AD0053, AD0064, AD0075, AD0076, AD0077, AD0196, AD0212, AD0227, AD0228, 
+	AD0229, AD0230, AD0231, AD0232, AD0233, AD0234, AD0235, AD0236, AD0239, AD0239A,
+	AD0242, AD0243
+
+Define.xml rules
+- Modified algorithm for 2 rules (maintenance):
+	DD0021, DD0022
+- Modified Description for 1 rule (maintenance):
+	DD0102
+- Modified Messages for 2 rules (maintenance):
+	DD0099, DD0100
+
+
+Pinnacle 21 Community validation engine FDA 2010.1 (updated 07-Apr-2021)
+
+SDTM rules
+- Added 44 new rules (enhancement):
+	SD1149, SD1150, SD1151, SD1259, SD1348, SD1349, SD1350, SD1351, SD1352, SD1353, 
+	SD1354, SD1355, SD1356, SD1357, SD1358, SD1359, SD1360, SD1361, SD1362, SD1363, 
+	SD1364, SD1365, SD1366, SD1367, SD1368, SD1369, SD1370, SD1371, SD1372, SD1373, 
+	SD1374, SD1377, SD1378, SD1379, SD1380, SD1439, SD1440, SD1441, SD1442, SD1443, 
+	SD1444, SD1445, SD1375, SD1376
+- Removed 3 rules (maintenance):
+    SD1233, SD1234, SD1237
+- Modified algorithm for 19 rules (bug fix or enhancement):
+	SD0069, SD1034, SD1117, SD1121, SD1122, SD1126, SD1127, SD1201, SD1230, SD1247, 
+	SD1258, SD1262, SD1278, SD1279, SD1333, SD2006, SD2017, SD2018, SD2024
+- Modified Descriptions for 21 rules (maintenance):
+	DD0101, SD0065, SD0069, SD0079, SD0087, SD0088, SD1119, SD1121, SD1126, SD1127, 
+	SD1213, SD1247, SD1251, SD1258, SD1279, SD1319, SD1333, SD1340, SD2017, SD2018, 
+	SD2024
+- Modified Messages for 7 rules (maintenance):
+    SD1119, SD1126, SD1127, SD1333, SD2017, SD2018, SD2024
+- Added assignments for 13 existing rules to additional domains (maintenance):
+	SD0002, SD0012, SD0051, SD0058, SD0059, SD0060, SD1005, SD1015, SD1063, SD1283,
+	SD1299, SD1324, SD1325
+- Removed assignments for 5 existing rules from some existing domains (maintenance):
+	SD0040, SD0051, SD1043, SD1283, SD1015
+- Modified Publisher ID for 46 rules (maintenance):
+	CT2001, SD0002, SD0006, SD0026, SD0029, SD0035, SD0036, SD0037, SD0044, SD0054, 
+	SD0056, SD0057, SD0058, SD0059, SD0060, SD0061, SD0062, SD0071, SD0087, SD0088,
+	SD0090, SD0091, SD1029, SD1032, SD1036, SD1037, SD1044, SD1063, SD1117, SD1126, 
+	SD1127, SD1132, SD1201, SD1228, SD1229, SD1230, SD1231, SD1235, SD1320, SD1324, 
+	SD1325, SD2002, SD2003, SD2019, SD2021, SD2022 
+- Added Codelist LOINC to --LOINC variables (maintenance)
+- In SDTM-IG 3.2, Core value was modified for EGLOC and EGLOINC variables (bug fix)
+- In SDTM-IG 3.2, order of variables was modified in SE domain by moving SEUPDES after all timing variables (bug fix)
+
+ADaM rules
+- Modified algorithm for 3 rules (bug fix):
+    AD1011, AD1012, AD1012A, SD1230
+- Modified Descriptions for 5 rules (maintenance):
+    AD1011, AD1024, AD1025, AD1026, DD0101
+- Added assignments for 5 rules to additional datasets (maintenance)
+    SD0037, SD0059, SD0062, SD1230, SD1231
+- Modified Publisher ID for 24 rules (maintenance):
+	AD0001, AD1011, AD1012, AD1012A, CT2001, CT2002, CT2003, CT2004, CT2005, CT2006, 
+	SD0001, SD0037, SD0054, SD0059, SD0060, SD0061, SD0062, SD1063, SD1228, SD1229, 
+	SD1230, SD1231, SD1324, SD1325, 
+
+SEND rules
+- Added 43 new rules (enhancement):
+	SD1149, SD1266, SD1271, SD1299, SD1348, SD1349, SD1350, SD1351, SD1352, SD1353, 
+	SD1354, SD1378, SD1379, SD1439, SD2017, SE0083, SE1149, SE1150, SE1151, SE1152, 
+	SE1153, SE1154, SE2233, SE2234, SE2235, SE2236, SE2237, SE2238, SE2340, SE2341, 
+	SE2342, SE2343, SE2344, SE2345, SE2346, SE2347, SE2348, SE2349, SE2350, SE2351, 
+	SE2352, SE2353, SE2354
+- Removed 3 rules (maintenance):
+    SD1015, SE1323, SE2339
+- Modified algorithm for 13 rules (bug fix or enhancement):
+	SD0069, SD1034, SD1117, SD1121, SD1122, SD1201, SD1230, SD2017, SD2018, SD2024, 
+	SE0009, SE0057, SE1148
+- Modified Descriptions for 10 rules (maintenance):
+	DD0101, SD0069, SD0087, SD0088, SD1119, SD1121, SD1251, SD2017, SD2018, SD2024
+- Modified Messages for 6 rules (maintenance):
+    SD1119, SD2017, SD2018, SD2024, SE0011, SE0057
+- Added assignments for 19 existing rules to additional domains (maintenance):
+	SD0001, SD0002, SD0012, SD0013, SD0037, SD0054, SD0058, SD0059, SD0060, SD0062, 
+	SD0077, SD1004, SD1005, SD1063, SD1122, SD1230, SD1231, SD1324, SD1325
+- Removed assignments for 19 existing rules from some existing domains (maintenance):
+	SD0012, SD0013, SD0060, SD1072
+- Modified Rule Type from Error to Warning for 2 rules (maintenance):
+	SD0001, SD0002
+- Modified Publisher ID for 193 rules (maintenance):
+	CT2001, CT2002, CT2004, CT2005, SD0001, SD0002, SD0003, SD0004, SD0005, SD0007, 
+	SD0016, SD0017, SD0018, SD0019, SD0020, SD0023, SD0025, SD0026, SD0027, SD0029, 
+	SD0030, SD0032, SD0033, SD0034, SD0035, SD0036, SD0037, SD0038, SD0043, SD0044, 
+	SD0045, SD0047, SD0054, SD0058, SD0059, SD0060, SD0061, SD0062, SD0064, SD0066, 
+	SD0067, SD0069, SD0071, SD0072, SD0075, SD0077, SD0083, SD0086, SD0087, SD0088, 
+	SD0089, SD0092, SD0095, SD1001, SD1004, SD1005, SD1008, SD1009, SD1010, SD1011, 
+	SD1012, SD1014, SD1022, SD1026, SD1027, SD1029, SD1038, SD1039, SD1040, SD1041, 
+	SD1047, SD1049, SD1050, SD1051, SD1052, SD1063, SD1064, SD1065, SD1066, SD1067, 
+	SD1068, SD1072, SD1073, SD1075, SD1076, SD1079, SD1084, SD1085, SD1086, SD1088, 
+	SD1089, SD1090, SD1092, SD1093, SD1094, SD1095, SD1096, SD1098, SD1099, SD1101, 
+	SD1102, SD1103, SD1104, SD1111, SD1117, SD1119, SD1120, SD1121, SD1122, SD1123, 
+	SD1124, SD1128, SD1129, SD1201, SD1212, SD1228, SD1229, SD1230, SD1231, SD1244, 
+	SD1245, SD1246, SD1250, SD1251, SD1259, SD1320, SD1324, SD1325, SD2019, SD2020, 
+	SD2021, SD2022, SD2023, SD2024, SD9999, SE0011, SE0055, SE0056, SE0057, SE0063, 
+	SE1125, SE2201, SE2202, SE2203, SE2204, SE2205, SE2206, SE2207, SE2208, SE2209, 
+	SE2210, SE2211, SE2212, SE2213, SE2214, SE2215, SE2216, SE2217, SE2218, SE2219, 
+	SE2220, SE2221, SE2222, SE2223, SE2224, SE2225, SE2226, SE2227, SE2230, SE2231, 
+	SE2300, SE2301, SE2302, SE2303, SE2304, SE2307, SE2311, SE2312, SE2316, SE2317, 
+	SE2319, SE2320, SE2325, SE2326, SE2336, SE2337, SE2338, SD1030, SD1031, SD1042, 
+	SD1138, SD2017, SD2018
+- In SEND-IG 3.0, modified Codelist for --SPCUFL variables to (N only) (bug fix)
+
+
+Pinnacle 21 Community validation engine NMPA 2010.1 (updated 07-Apr-2021)
+
+SDTM rules
+- Added 17 new rules (enhancement):
+	SD1149, SD1348, SD1349, SD1350, SD1351, SD1352, SD1353, SD1354, SD1378, SD1379, 
+	SD1380, SD1439, SD1440, SD1441, SD1442, SD1443, SD1444
+- Modified algorithm for 17 rules (bug fix or enhancement):
+	SD0069, SD1034, SD1117, SD1121, SD1122, SD1126, SD1127, SD1201, SD1230, SD1233, 
+	SD1258, SD1278, SD1279, SD2006, SD2017, SD2018, SD2024
+- Added assignments for 7 existing rules to additional domains (maintenance):
+	SD0002, SD0012, SD0051, SD0058, SD1005, SD1283, SD1299
+- Removed assignments for 4 existing rules from some existing domains (maintenance):
+	SD0040, SD0051, SD1043, SD1283
+- Modified Publisher ID for 9 rules (maintenance):
+	SD0026, SD0044, SD0090, SD0091, SD1117, SD1201, SD1235, SD1320, SD2019
+- Modified Rule Type from Warning to Error for 45 rules (maintenance):
+	SD0043, SD0046, SD0049, SD0050, SD0054, SD0057, SD0061, SD0085, SD0089, SD0092, 
+	SD1004, SD1009, SD1010, SD1013, SD1019, SD1021, SD1023, SD1036, SD1051, SD1060, 
+	SD1066, SD1067, SD1069, SD1070, SD1079, SD1084, SD1085, SD1086, SD1099, SD1116, 
+	SD1119, SD1121, SD1125, SD1126, SD1127, SD1131, SD1237, SD1278, SD1289, SD1315, 
+	SD1334, SD2014, SD2019, SD2020, SD2270 
+- Modified Rule Type from Error to Warning for 9 rules (maintenance):
+	SD0090, SD1205, SD1206, SD1207, SD1208, SD1209, SD1212, SD1290, SD1317
+
+ADaM rules
+- Removed 1 rule (bug fix):
+	AD0018
+- Modified algorithm for 1 rule (bug fix):	
+	SD1230
+- Modified Rule Type from Warning to Error for 2 rules (maintenance):
+	SD0054, SD0061
+
+Pinnacle 21 Community validation engine FDA 1907.2 (updated 30-Oct-2020)
+
+SDTM rules
+- Added initial SDTM-IG 3.3 validation for FDA:
+    + 462 rules
+
+
+Pinnacle 21 Community validation engine NMPA 1907.5 (released 30-Oct-2020)
+
+ADaM rules
+- Added initial ADaM validation for NMPA to support Chinese language data:
+    + Configuration for ADaM-IG 1.1 (NMPA)
+    + 262 rules
+    + Messages and Descriptions in simplified Chinese
+
+
+Pinnacle 21 Community validation engine NMPA 1907.4 (released 27-Sep-2020)
+
+SDTM rules
+- Added 52 new rules (enhancement):
+    SD0009, SD0011, SD0016, SD0042, SD0053, SD0090, SD0091, SD1010, SD1013, SD1021, 
+    SD1053, SD1062, SD1105, SD1123, SD1124, SD1132, SD1137, SD1143, SD1247, SD1248, 
+    SD1249, SD1252, SD1253, SD1254, SD1255, SD1256, SD1260, SD1261, SD1262, SD1263, 
+    SD1265, SD1266, SD1272, SD1273, SD1274, SD1275, SD1276, SD1277, SD1279, SD1295, 
+    SD1296, SD1297, SD1298, SD1313,  SD1315, SD1316, SD1317, SD1318, SD1332, SD1333, 
+    SD1340, SD1347
+
+Define.xml rules
+- Added initial Define.xml validation for NMPA to support Chinese language metadata:
+    + 135 rules
+    + Messages and Descriptions in simplified Chinese
+- Chinese stylesheet for Define.xml file
+
+
+Pinnacle 21 Community validation engine NMPA 1907.3 (released 24-Aug-2020)
+
+SDTM rules
+- Added initial beta SDTM configs for NMPA to support Chinese language data:
+    + Support for UTF-8 encoding
+    + Configurations for SDTM-IG 3.1.3 (NMPA) and SDTM-IG 3.2 (NMPA)
+    + 288 rules
+    + Messages and Descriptions in simplified Chinese
+
+
+Pinnacle 21 Community validation engine FDA 1907.2 (released 24-Aug-2020)
+
+SDTM rules
+- Added 15 new rules (enhancement):
+    SD1344, SD1345, SD1346, SD1347, SD2273, SD2274, SD2275, SD2276, SD2277, SD2278,
+    SD2279, SD2280, SD2281, SD2282, SD2285
+- Removed 3 rules (maintenance):
+    SD1145, SD1259, SD1281
+- Modified algorithm for 9 rules (bug fix or enhancement):
+    SD0080, SD0082, SD0084, SD1117, SD1201, SD1236, SD1260, SD1318, SD2237
+- Modified Descriptions for 10 rules (maintenance):
+    SD0084, SD1079, SD1097, SD1318, SD1321, SD2018, SD2243, SD2263, SD2264, SD2265
+- Modified Messages for 3 rules (maintenance):
+    SD0084, SD2017, SD2018
+- Added assignments for 1 existing rule SD1236 to additional domains (maintenance)
+- Removed assignments for 1 existing rule SD0005 from some existing domains (maintenance)
+- Removed Codelist assignment from TSVALNF variable (bug fix)
+- Corrected order number in CO domain in SDTM-IG 3.2 (bug fix)
+
+ADaM rules
+- Added 3 new rules (enhancement):
+    AD0142, AD0320, SD1071
+- Modified algorithm for 1 rule (bug fix):
+    AD017
+- Modified Rule Type for 2 rules (maintenance):
+    AD1012, AD9999
+- Modified Descriptions for 4 rules (maintenance):
+    AD1012, AD1024, AD1025, AD1026
+- Added assignments for 2 existing rules additional datasets (maintenance)
+    AD0018, AD0258
+
+SEND rules
+- Added 22 new rules (enhancement):
+    SD1111, SD1201, SD1245, SD1246, SD1250, SE1148, SE2228, SE2229, SE2230, SE2231, 
+    SE2232, SE2329, SE2330, SE2331, SE2332, SE2333, SE2334, SE2335, SE2336, SE2337, 
+    SE2338, SE2339
+- Removed 2 rules (maintenance):
+    SD1013, SD1148
+- Modified algorithm for 9 rules (bug fix or enhancement):
+    SD0082, SD0084, SD1117, SD1201, SE2310, SE2320, SE2322, SE2323, SE2324
+- Modified Descriptions for 10 rules (maintenance):
+    SD0084, SD1079, SD2018, SE0009, SE2319, SE2320, SE2322, SE2323, SE2324
+- Modified Messages for 7 rules (maintenance):
+    SD0084, SD2017, SD2018, SE2320, SE2322, SE2323, SE2324
+- Added assignments for 15 existing rules to additional domains (maintenance):
+    SD0001, SD0005, SD0037, SD0062, SD1063, SD1228, SD1229, SD1230, SD1231, SD1324, 
+    SD1325, SE2320, SE2322, SE2323, SE2324
+- Corrected CDISC CT Codelist assignments for 4 variables (bug fix):
+    VSTEST, VSTESTCD, VSORRESU, VSSTRESU
+- Removed CDISC CT Codelist assignments for 1 variables EGSTRESC (bug fix)
+- Added TUMOR dataset in SEDN-IG 3.0 (enhancement)
+- Removed Codelist assignment from TSVALNF variable in SEND-IG 3.1 (bug fix)
+- Corrected order number in CO domain in SDTM-IG 3.2 (bug fix)
+
+Define.xml
+- Updated DD0055 rule logic to be ADaM version specific (enhancement)
+- Updated DD0177 rule message and description (enhancement)
+
+
+Pinnacle 21 Community validation engine 1810.3 (released 20-Nov-2019)
+
+SDTM rules
+- Added 60 new rules (enhancement):
+    SD1071, SD1332, SD1333, SD1334, SD1335, SD1336, SD1337, SD1338, SD1339, SD1340,
+    SD1342, SD1343, SD1344, SD1345, SD1346, SD1347, SD2270, SD2271, SD2272, SD2273,
+    SD2274, SD2275, SD2276, SD2277, SD2278, SD2279, SD2280, SD2281, SD2282, SD2283,
+    TS0001, TS0006, TS0007, TS0008, TS0009, TS0014, TS0015, TS0016, TS0017, TS0019,
+    TS0020, TS0021, TS0022, TS0023, TS0024, TS0039, TS0040, TS0041, TS0042, TS0043,
+    TS0044, TS0047, TS0048, TS0049, TS0050, TS0051, TS0052, TS0055, TS0056, TS0057
+- Removed 2 rules as redundant (maintenance):
+    SD1142, SD1145
+- Modified algorithm for 38 rules (bug fix or enhancement):
+    SD0005, SD0006, SD0021, SD0022, SD0038, SD0042, SD0047, SD0056, SD0064, SD0065,
+    SD0069, SD0070, SD0079, SD0087, SD0088, SD0090, SD1076, SD1011, SD1083, SD1085,
+    SD1087, SD1089, SD1091, SD1093, SD1096, SD1117, SD1125, SD1201, SD1212, SD1213,
+    SD2240, SD2241, SD2242, SD2243, SD2245, SD2247, SD2248, SD2256
+- Modified Descriptions for 22 rules (maintenance):
+    SD0005, SD0007, SD0009, SD0021, SD0022, SD0059, SD0070, SD0079, SD0083, SD0090,
+    SD0091, SD1011, SD1079, SD1094, SD1117, SD1125, SD1201, SD2208, SD2243, SD2263,
+    SD2264, SD2265
+- Modified Messages for 7 rules (maintenance):
+    SD0006, SD0083, SD1032, SD1039, SD1040, SD1114C, SD1125
+- Added assignments for 76 existing rules to additional domains (maintenance)
+- Removed assignments for 4 existing rules from existing domains (maintenance)
+- Added support for SDTM Medical Devices domains in SDTM-IG 3.2 configuration (enhancement)
+- Fixed variable labels for TAETORD and EXCAT in SDTM-IG 3.1.2 (bug fix)
+- Removed CDISC CT Codelist (OUT) from all Events domains except AE (bug fix)
+- Removed CDISC CT Codelist from FATEST and FATESTCD variables (maintenance)
+- Corrected CDISC CT Codelist for MITEST and MITESTCD variables (bug fix)
+- Fixed order of variables in SE domain in SDTM-IG 3.2 (bug fix)
+
+ADaM rules
+- Added 15 new rules (enhancement):
+    AD0253, AD0361, AD0362, AD0366, AD0366A, AD0366B, AD0367, AD1012A, DD0101, SD1228,
+    SD1229, SD1230, SD1231, SD1324, SD1325 (enhancement)
+- Removed 2 rules ((maintenance):
+    AD1015, TS0026
+- Modified algorithm for 9 rules (bug fix or enhancement):
+    AD0013, AD0034, AD0041, AD0042, AD0043, AD0161, AD0162, AD1012
+- Added validation for ADAM OTHER (enhancement)
+- Added validation for custom ADaM variables (enhancement)
+- Modified Descriptions for 4 rules (maintenance):
+    AD0053, AD0161, AD1012, SD0069
+- Modified Messages for 2 rules (maintenance):
+    AD0053, AD1012
+- Added 2 rules to BDS (maintenance):
+    AD0037, AD0038
+- Removed 3 rules from BDS (maintenance):
+    AD0076, AD0242, AD0243
+- Added 2 rules to ADAE (maintenance):
+    AD0105, AD0106
+- Added a new placeholder ‘#’ which represents any number in variable names and labels according ADaM standard (bug fix)
+- Fixed Data Type for 2 variables in BDS (bug fix):
+    ATPTN, AVISITN
+
+Define-XML rules
+- Added 33 new rules (enhancement):
+    DD0008, DD0009, DD0087, DD0088, DD0089, DD0090, DD0091, DD0092, DD0093, DD0094,
+    DD0095, DD0096, DD0097, DD0098, DD0099, DD0100, DD0102, DD0103, DD0104, DD0105,
+    DD0106, DD0107, DD0108, DD0109, DD0110, DD0111, DD0112, DD0113, DD0114, DD0115,
+    DD0116, DD0117, DD0118
+- Removed 4 rules (maintenance):
+    DD0000, DD0039, DD0059, DD0060
+- Modified Descriptions for 10 rules (maintenance):
+    DD0002, DD0021, DD0022, DD0024, DD0045, DD0049, DD0053, DD0055, DD0072, DD0073
+
+
+Pinnacle 21 Community validation engine 1511.6 (released 03-Oct-2019)
+
+Define-XML rules
+- Fixed issue where DD0001 and OD0079 were firing for repeating values with unique attributes; now only OD0079 will fire (bug fix)
+
+
+Pinnacle 21 Community validation engine 1903.1 (released 8-May-2019)
+
+SDTM rules
+- Added support for SDTM Medical Devices domains in SDTM-IG 3.2 configuration instead of a separate configuration for Medical Devices (enhancement)
+- Added partial support for SDTM Associate Person domains in SDTM-IG 3.2 (enhancement)
+- Retired support for SDTM IG 3.1.1 (maintenance)
+- Added new rules from CDISC and FDA: SDTM-IG 3.1.2 - 80 rules, SDTM-IG 3.1.3 – 125 rules, SDTM-IG 3.2 – 142 rules (enhancement)
+- Removed rules SD0048 and SD1126 (enhancement)
+- Revised rules assignments. For example, SD1117 (Duplicate records) were removed from DA, MB, MS, RS, TR and TU domains (maintenance)
+- Updated Description for 19 rules and Message for 8 rules (maintenance)
+- Updated Publisher IDs for 308 rules (maintenance)
+- Updated rule Type for 5 rules. Rules SD1020, SD1115, SD2232, SD2247 were promoted to Reject (maintenance)
+- Fix algorithms for 28 rules (bug fix)
+- Removed assignment of CT (OUT) Codelist from Events domains except AE (bug fix)
+- Fixed Label for TAETORD and EXCAT variables (bug fix)
+- Assigned Decoded Variable attribute for ARMCD, IETESTCD and ETCD variables in all applicable domains (enhancement)
+- Fixed Core value for USUBJID in POOLDEF as Permissible instead of Required (bug fix)
+- Fixed Data Type for MDSTINT and DMENINT variables to datetime (bug fix)
+- Fixed Order of variables in HO and SU domains in SDTM-IG 3.2 (bug fix)
+- Fixed Role for 73 variables in SDTM-IG 3.2 (bug fix)
+
+SEND rules
+- Introduced support for SEND-IG 3.1 (enhancement)
+In SEND-IG 3.0
+- Added 49 new rules (enhancement)
+- Removed 17 rules (maintenance)
+- Revised assignments for 16 rules. For example, SD1117 (Duplicate records) were added to BG, BW and CL domains (maintenance)
+- Updated Description for 21 rules and Message for 14 rules (maintenance)
+- Updated Publisher IDs for 188 rules (maintenance)
+- Updated rule Type for 5 rules. Rules SD1020, SD1115, and SE2218 were promoted to Reject (maintenance)
+- Fix algorithms for 24 rules (bug fix)
+- Added SESTDY and SEENDY variables as Model Permissible variables (bug fix)
+- Removed TSVALCD, TSVALNF, TSVCDREF, TSVCDVER variables as SDTM only (bug fix)
+- Changed Core for 37 variables which are not in SEND IG (bug fix)
+- Fixed Data Type for BGSEQ variable as ‘float’ (bug fix)
+- Fixed order of variables in SE domain (bug fix)
+- Added and changed Role for 518 variables (enhancement)
+- Fixed Label for 59 model permissible variables (bug fix)
+- Assigned Decoded Variable for all --BDSYCD, --TPTNUM, ARMCD, ETCD, PARMCD, SETCD variables (enhancement)
+
+ADaM rules
+- Introduced support for ADaM-IG 1.1 (enhancement)
+In ADaM-IG 1.0
+- Introduced validation for ADAMOTHER which also covers Occurrence Data Structure datasets (enhancement)
+- Added 20 new rules in SEND-IG 3.0 (enhancement)
+- Revised assignments for 7 rules (maintenance)
+- Updated Description for 7 rules and Message for 2 rules (maintenance)
+- Updated Publisher IDs for 17 rules (maintenance)
+- Updated rule Type for 4 rules. Rule AD0001 was promoted to Reject (maintenance)
+- Fixed algorithms for 7 rules (bug fix)
+- Fixed a placeholder in variable Name and Label to represent a numeric value instead of any value (enhancement)
+- Fixed Data Type for ATPTN and AVISITN variables as ‘float’ (bug fix)
+
+Define.xml
+- Removed 4 rules: DD0000, DD0039, DD0059, DD0060 (maintenance)
+- Added 17 rules: DD0102 - DD0118 (enhancement)
+- Updated 11 rule messages and/or rule descriptions: DD0002, DD0021, DD0022, DD0024, DD0045, DD0049, DD0053, DD0055, DD0072, DD0073, DD0087 (maintenance)
+- Updated 1 rule category and rule type: DD0001 (updated category from Presence to Structure and updated type from Notice to Error) (maintenance)
+- Added Publisher IDs for all rules (maintenance)
+
+Dictionaries
+- 5 recent versions of CDSIC CT planned to be uploaded during installation process
+
+
+Pinnacle 21 Community version 2.2.0 (released 27-Sep-2016)
+
+SDTM rules
+- Added new configuration for SDTM Medical Devices 1.0 standard (enhancement)
+- Changed SD0005 and SD1117 rules to support Medical Devices standard (enhancement)
+- Removed rule SD1123 as it was a duplicate of SD0048 (enhancement)
+- Updated description for rule SD2208 to be consistent with other TS rules (enhancement)
+- Updated SD2240, SD2241, SD2242, SD2243, SD2245, and SD2256 rules not fire when TSVALNF is populated (bug fix)
+- Corrected variable labels in SDTM 3.2 config for FALAT, TI.IETESTCD, and LBSTDY variables (bug fix)
+- Added missing variable definitions in SDTM 3.2 including SEEVINTX, SVDETECT, SVENINT, SVEVINTX, SVEVLINT, and SVSTINT (bug fix)
+- Added missing rule references in SDTM 3.2 mostly for new standard domains added since 3.1.3 (bug fix)
+
+SEND rules
+- Removed rule SD1123 as it was a duplicate of SD0048 (enhancement)
+
+Define.xml rules
+- Added rules DD0087 through DD0100 for Analysis Result Metadata (enhancement)
+- Disabled DD0042, DD0072, DD0073, and D00074 rules for Define.xml v1.0 (enhancement)
+- Changed DD0053 not to fire if the Standard Name cannot be identified (enhancement)
+
+Dictionaries
+- Changed SDTM 2016-03-25 controlled terminology to 2016-03-27 (bug fix)
+- Added 2016-09-08 release of NDF-RT (enhancement)
+- Added 2016-08-08 and 2016-09-06 releases of UNII (enhancement)
+
+
+Pinnacle 21 Community version 2.1.3 (released 31-Aug-2016)
+
+SDTM rules
+- Changed ECPRESP label from “Pre-specified” to “Pre-Specified” (bug fix)
+- Changed FALAT label from “Laterality of Location of Finding About” to “Laterality of Location of the Finding About” (bug fix)
+- Changed QS description from "Questionnaires" to "Questionnaire" (bug fix)
+- Changed EXFAST core from "Model Permissible" to "Permissible" (bug fix)
+- Changed VSLAT core from "Model Permissible" to "Permissible" (bug fix)
+- Changed MHPRESP role to "Variable Qualifier of --TERM" (bug fix)
+- Changed Repeating flag on TS to "No" (bug fix)
+
+SEND rules
+- Changed Repeating flag on TS to "No" (bug fix)
+- Reverted change to SD0064 rule that caused it to fail in every domain (bug fix)
+
+Dictionaries
+- Corrected CDISC SDTM CT version name from 2016-06-26 to 2016-06-24 (bug fix)
+- Fixed incorrect Codelist reference for TSVALCD where TSPARAMCD=RANDOM on CTs before 2016-06-24 (bug fix)
+
+
+Pinnacle 21 Community version 2.1.2 (released 25-Jul-2016)
+
+SDTM rules
+- Removed SD1076 and SD1078 rules from custom domains (bug fix)
+- Removed SD0063 and SD0063A rules from DA domain in SDTM 3.1.1 (bug fix)
+- Changed SD0064 rules to always treat USUBJID as text (bug fix)
+- Fixed SD2257-59 rules to correctly parse SNOMED files (bug fix)
+- Changed SD1201 rule message to be more generic (enhancement)
+- Changed SD1071 rule check for datasets larger than 5 GB per latest FDA guidance (enhancement)
+
+SEND rules
+- Fixed order of variables in EX domain (bug fix)
+- Changed LBORNRLO and LBORNRHI to text (bug fix)
+- Changed SD1071 rule check for datasets larger than 5 GB per latest FDA guidance (enhancement)
+
+Define.xml rules
+- Fixed DD0015 and DD0078 rules to prevent incorrect reporting of missing document references (bug fix)
+- Updated to latest CDISC XML Schema that supports Analysis Results Metadata (enhancement)
+- Added DD0000 notice to indicate that ARM was included in Define.xml (enhancement)
+
+Dictionaries
+- Fixed incorrect Codelist reference for TSVALCD where TSPARAMCD=RANDOM (bug fix)
+- Added automatic creation of MedDRA and SNOMED dictionary folders (enhancement)
+- Added 2016-06-26 releases of CDISC SDTM and SEND controlled terminologies (enhancement)
+- Added 2016-05-02, 2016-06-06, and 2016-07-05 releases of NDF-RT (enhancement)
+- Added 2016-05-20 and 2016-07-06 release of UNII (enhancement)
+
+
+Pinnacle 21 Community version 2.1.1 (released 25-Mar-2016)
+
+SDTM rules
+- Downgrade FINDINGS --STDTC to “Not Recommended" (bug fix)
+- QSMETHOD should be "Model Permissible" (bug fix)
+- SD1215, SD1217, and SD1219 rules cause validation to crash on 32-bit machines (bug fix)
+- DSENDTC should be “Prohibited" in all versions (bug fix)
+- Missing Codelist for DSDECOD in configs (bug fix)
+- USUBJID on RELREC was incorrectly set to Required (bug fix)
+- Fixed incorrect variable labels in SDTM 3.1.2 (bug fix)
+- Added rule SD9999 to catch unrecognized datasets (enhancement)
+
+SEND rules
+- Downgrade FINDINGS --STDTC to “Not Recommended" (bug fix)
+- Change severity from "Notice" to "Warning" for FDAN031 and FDAN055 in SEND (FDA) config (bug fix)
+- Change SD0001 in SEND (FDA) config so that issues with TS, TX, DM are reported as "Error" (bug fix)
+- Change SD0002 in SEND (FDA) config so that issues with TS are reported as "Error" (bug fix)
+- Added rule SD9999 to catch unrecognized datasets (enhancement)
+
+ADaM rules
+- For all ADaM variables that end with "N" set Decoded Variable to its descriptive variable (bug fix)
+- Added rule AD9999 to catch unrecognized datasets (enhancement)
+
+Define.xml rules
+- Invalid integer data type issues are being incorrectly reported as DD0003 (bug fix)
+- DD0060 tries to match against the wrong instance of a variable (bug fix)
+- OD0021 should not fire when xml:lang is missing (bug fix)
+- DD0010, DD0011, and DD0086 do not catch every case (bug fix)
+- DD0008, DD0009, and DD0086 rules should not be included in Define.xml (PMDA) config (bug fix)
+- DD0050 message is incorrect (bug fix)
+- Correct severities for PMDA Define.xml rules (bug fix)
+- Fix DD0049 and update description (bug fix)
+- Rule OD0012 generated false positives when define.xml had too many comments at the top of the file (bug fix)
+- Rule DD0082 did not take into account RoleCodelistOID when checking for unreferenced Codelists (bug fix)
+- Rule DD0052 caused false positives when subfolder names were used in def:ArchiveLocationID leaf href (bug fix)
+- Rule DD0015 was only allowing variables to reference Annotated CRF (bug fix)
+- Rule DD0038 would fail if more than one ValueList was assigned to a SUPPQUAL dataset and one of the ValueLists didn’t have QVAL (bug fix)
+- Define validation for Codelist-refs is incomplete (bug fix)
+
+Dictionaries
+- CDISC CT has incorrect Decode values for CL.TSVALNF (bug fix)
+- Renamed CDISC CT Codelist across all versions to be consistent with the latest version (bug fix)
+- Added 2015-12-18 and 2016-03-25 releases of CDISC SDTM, ADaM, and SEND controlled terminologies (enhancement)
+- Added 2016-01-04 and 2016-03-27 releases of NDF-RT (enhancement)
+- Added 2016-01-24 release of UNII (enhancement)
+
+General Rule updates in Pinnacle 21 Community version 2.1.0 (released 07-Dec-2015)
+
+- Added PMDA validation rule configs for SDTM 3.1.2, 3.1.3, 3.2, ADaM 1.0, and Define.xml (enhancement)
+- Updated rule messages and descriptions to correct spelling/grammar and make them consistent across FDA and PMDA (enhancement)
+
+Dictionary updates in Pinnacle 21 Community version 2.1.0 (released 07-Dec-2015)
+
+- Added 2015-07-06, 2015-09-07, 2015-10-05, and 2015-11-02 releases of NDF-RT (enhancement)
+- Added 2015-09-01 and 2015-11-12 releases of UNII (enhancement)
+- Added 2015-09-25 releases of SDTM and SEND controlled terminologies (enhancement)
+
+ADaM 1.0 version 1.6 in Pinnacle 21 Community version 2.1.0 (released 07-Dec-2015)
+
+- Added 73 of 75 CDISC ADaM Validation Checks v1.3 primarily for ADTTE and ADAE, covered by ~42 new ADaM rules (enhancement)
+- Added 4 flag N variables to BDS:  CHGCATyN, PCHGCAyN, AVALCAyN, BASECAy (enhancement)
+- Added 4 treatment variables (ADSL copies) of TRT*P, TRT*PN, TRT*A, TRT*AN since these are listed in BDS-TTE IG 1.0 (enhancement)
+- Added CNSR, CNSDTDSC, EVNTDESC variables to BDS prototype (enhancement)
+- Added "UNRECOGNIZED" prototype to account for ADaM datasets that are not ADSL, BDS, ADAE (enhancement)
+- Added 16 "no-logic/not implemented" rule placeholders for book-keeping traceability to CDISC ADaM Validation rules (enhancement)
+- Removed AD1014 as this was not a valid rule (bug fix)
+- Removed ADTTE and TTE datasets as these are subsets of BDS.  Move any TTE specific variables part of ADaM 1.1 to BDS. (enhancement)
+- Assigned SD0001 to all domains - No records in data source (enhancement)
+- Enhanced all val:Core values of "Conditionally required" to "Conditional" for consistency (enhancement)
+- Enhanced variable roles to remove redundant " Variables" phrase as in "Treatment Variables" (enhancement)
+- Enhanced rule message and descriptions to be more consistent and inline with PMDA requirements (enhancement)
+- Enhanced AD0196 to ensure ASEVN is populated when present. (enhancement)
+- Enhanced AD0159 to include ADY and ARELTM to fire if all 3 variables are not present (enhancement)
+- Enhanced AD0158 description to relate it to AD0159 (enhancement)
+- Fixed ADAE class from OTHER to ADAE as prescribed by ADaM ADAE IG (bug fix)
+- Fixed ADAE labels that included a ZZ and XX to $1 so that they are evaluated at runtime appropriately (bug fix)
+- Fixed AD0245 by splitting it into AD0245 and AD0246 so that onlyl ADT or ADTM is required when CNSR is present (bug fix)
+- Fixed AD0247 to use OR clause AVAL != '' and STARTDT != '' and (ADT != '' or ADTM != '') (bug fix)
+- Fixed non-ADAE unique/consistency rules to include STUDYID when checking for consistency.  This prevents IDB (integrated DBs) false positives (bug fix)
+- Fixed AD0221 to only execute when *CATy variables are not null (bug fix)
+- Fixed AD1012 to exclude CNSDTDSC variable (bug fix)
+- Fixed AD1013 to check BASEC as well (bug fix)
+- Fixed AD0188 to allow the N version of the variable: CHGCATy(N) - ADaM IG 1.1 preview (bug fix)
+- Fixed AD0042 to exclude ARELTM variable from being evaluated since that is not a SAS time variable (bug fix)
+- Fixed SD0054, SD0061 to have attribute set as MatchExact=No (no affect to validation, explicit syntax display) (bug fix)
+- Renamed rule codes to be consistent with their source CDISC ADaM Validation checks (and in anticipation of FDA rule IDs).  These checks cover multiple CDISC ADaM rules. (maintenance)
+  ----------------------remapped
+  - AD1006 -> AD0013
+  - AD1003 -> AD0019
+  - AD1004 -> AD0026
+  - AD1001 -> AD0047
+  - AD1010 -> AD0061A
+  - AD1013 -> AD0127A
+  - AD1023 -> AD0132A
+  - AD1020 -> AD0132B
+  - AD1016 -> AD0133A
+  - AD1025 -> AD0133B
+  - AD1027 -> AD0133C
+  - AD1017 -> AD0134A
+  - AD1026 -> AD0134B
+  - AD1028 -> AD0134C
+  - AD1007 -> AD0143
+  - AD0177 -> AD0154
+  - AD1008 -> AD0196
+  - AD1022 -> AD0225A
+  - AD1021 -> AD0239A
+  - AD1024 -> AD0282A
+  ---------------------collapsed for efficiency
+  - AD0114 -> AD0112
+  - AD0116 -> AD0115
+  - AD0251 -> AD0250
+  - AD0254 -> AD0252
+  - AD0285, AD0291, AD0297 -> AD0038
+  - AD0286, AD0292, AD0298 -> AD0037
+  - AD0039, AD0040        -> CT2001
+
+Define.xml and Define.xml (PMDA) version 1.0 in Pinnacle 21 Community version 2.1.0 (released 07-Dec-2015)
+
+- Initial release
+- Replaced Define.xml 1.0 and Define.xml 2.0, which were combined into a single config to ease maintenance (enhancement)
+- Removed ODxxxx Validation Rules: OD0015, OD0016, OD0018, and OD0020 (maintenance)
+- Replaced ODxxxx Validation Rules (maintenance)
+	- OD0002 with DD0002
+	- OD0003 with DD0003
+	- OD0006 with DD0006
+	- OD0009 with DD0009
+	- OD0014 with OD0077
+- Added 57 new DDxxxx Validation Rules: DD0001, DD0031-86 (enhancement)
+- Removed DDxxxx Validation Rules: DD0005, DD0023 (maintenance)
+- Replaced DDxxxx Validation Rules (maintenance)
+	- DD0026 with DD0006
+	- DD0027 with DD0031-34
+
+Rule and Dictionary updates in OpenCDISC Community version 2.0.2 (released 23-Jul-2015)
+
+- Added 2015-04-06, 2015-05-04, and 2015-06-01 releases of NDF-RT (enhancement)
+- Added 2015-03-27 and 2015-07-02 releases of UNII (enhancement)
+- Added 2015-03-27 and 2015-06-26 releases of SDTM and SEND controlled terminologies (enhancement)
+
+ADaM 1.0 version 1.5 in OpenCDISC Community version 2.0.1 (released 12-Mar-2015)
+
+- Rules AD0245,246,250,251 added (ADaM VC 1.3 preview )
+- Add Prohibited variables to ADAE (AVAL, AVALC, PARAM, PARAMCD, PARAMN, PARTMTYP, PARCATY, PARCATYN)
+- Add 6 define.xml checks and AD1001 to domains that did not have them
+- include Publisher ID
+- Variables (itemDef elements) reordered
+- Rule AD0255 do not validate calculation rules when BASE = 0 (division by zero)
+- Rule AD1022,1023 added for checking when a divisor is zero and a variable (PCHG, R2BASE) is populated which uses it as the divisor.
+
+Rule and Dictionary updates in OpenCDISC Community version 2.0.1 (released 12-Mar-2015)
+
+- Created missing Codelist items for all TSVALCD ValueList items (bug fix)
+- Reassigned all serious AE qualifier variables to use NY Codelist instead of Y (bug fix)
+- Fixed rules SD2250-SD2264 not to fire when TSVAL is blank (bug fix)
+- Fixed CT mapping for TSPARMCD = TRT, it was incorrectly being assigned a Codelist of TRTESTCD (bug fix)
+- Change RACE and ETHNICITY Codelist to Extensible = "Yes" (bug fix)
+- Updated logic for paired variable mismatch rules CT2003 and CT2006 to fire when at least one variable is valid (bug fix)
+- Added 2014-12-19 release of SDTM and SEND controlled terminologies (enhancement)
+- Added 2015-01-05, 2015-02-02, and 2015-03-02 releases of NDF-RT (enhancement)
+- Added 2015-02-18 release of UNII (enhancement)
+
+Global Changes (released 11-Dec-2014)
+
+- Rule SD0026 and SD0029 modified to skip values like "+1", "+2" which are categorical, do not have units and responsible for most false-positive messages to date
+- Rule SD1081 "variable length is too long for actual data" removed which fired when variable length was 6 characters greater than max size
+- Rule SD1082 "Variable length is too long for actual data" modified limit to 1 character which will catch more size issues.
+- Rule SD1082 "Variable length is too long for actual data" message was changed to have 1 per dataset (instead of 1 message per variable)
+- Rule SD0065 modified to not fire when --STAT is present and 'NOT DONE'
+- Rule SD0095 message changed to align with FDA message requirement
+- Rule SD0063A changed from Notice to Warning per FDA requirement
+- Rule SD1118 changed to add --DTC variable in algorithm
+- Rule SD1201 changed to use --TERM instead of --LLT when searching for Duplicates since LLT is only introduced in 3.1.3
+- Modify FA domain class from FINDINGS to FINDINGS ABOUT
+- Updated to Define.xml 2.0 format
+- Added ability to drive Controlled Terminology Rules for Codelists and Valuelists by
+  - Adding child elements to ItemDef (variables) of CodelistRef, def:ValueListRef, TerminologyRef, val:DecodedVariable
+  - Upgrade to modified version of NCI CDISC ODM controlled terminology files
+  - Remove/retire all 349 Controlled Terminology rules ranging from CT0001 to CT1070
+  - Add rules CT2001, CT2002, CT2003, CT2004, CT2005, CT2006 to replace prior CT rules
+
+SDTM 3.2 version 1.1 (released 11-Dec-2014)
+
+- Add FINDINGS ABOUT prototype to identify custom FA domains with the --OBJ variable.
+- Add rule references SD0055, SD0063, SD0063A to SR domain
+- Change SR class to FINDINGS ABOUT
+- 17 rules added to support validation against external dictionaries of SNOMED, NDF-RT, UNII
+- Removed 16 rules, which may be re-introduced in future: SD1132, SD1202, SD1203, SD1204, SD1205, SD1206, SD1207, SD1208, SD1209, SD1210, SD1212, SD1213, SD1223, SD2237, SD2238, SD2239
+
+SDTM 3.1.3 (FDA) version 1.0 (released 11-Dec-2014)
+
+- Initial Release with traceability to FDA rule ID, building on and replacing config-sdtm-3.1.3.xml.  All Global changes above incorporated
+- Rule SD2022 modified Added AGETXT as optional so that the check is not thrown out when AGETXT is not present, such as SDTM 3.1.2
+- updated TSVAL9 variable label
+- 17 rules added to support validation against external dictionaries of SNOMED, NDF-RT, UNII
+- Removed 16 rules, which may be re-introduced in future: SD1132, SD1202, SD1203, SD1204, SD1205, SD1206, SD1207, SD1208, SD1209, SD1210, SD1212, SD1213, SD1223, SD2237, SD2238, SD2239
+
+SDTM 3.1.2 (FDA) version 1.0 (released 11-Dec-2014)
+
+- Initial Release with traceability to FDA rule ID, building on and replacing config-sdtm-3.1.2.xml.  All Global changes above incorporated
+- updated TSVAL9 variable label
+- 17 rules added to support validation against external dictionaries of SNOMED NDF-RT, UNII
+- Removed 16 rules, which may be re-introduced in future: SD1132, SD1202, SD1203, SD1204, SD1205, SD1206, SD1207, SD1208, SD1209, SD1210, SD1212, SD1213, SD1223, SD2237, SD2238, SD2239
+
+SDTM 3.1.1 (FDA) version 1.0 (released 11-Dec-2014)
+
+- Initial Release with traceability to FDA rule ID, building on and replacing config-sdtm-3.1.1.xml.  All Global changes above incorporated
+- updated 32 variable labels
+- Removed 16 rules, which may be re-introduced in future: SD1132, SD1202, SD1203, SD1204, SD1205, SD1206, SD1207, SD1208, SD1209, SD1210, SD1212, SD1213, SD1223, SD2237, SD2238, SD2239
+
+SEND 3.0 (FDA) version 1.0 (released 11-Dec-2014)
+
+- Initial Release with traceability to FDA rule ID, building on and replacing config-send-3.0.xml.  All Global changes above incorporated
+- Rule SE0063A changed from Notice to Warning per FDA requirement
+
+ADaM 1.0 version 1.4 (released 11-Dec-2014)
+
+- All non SDTM specific Global changes above incorporated.
+- updated 20 variables in ADSL and BDS from "Expected" to "Conditionally Required"
+- Add ADTTE domain definition
+- Add ADAE domain definition
+- Add 4 SDTM metadata rules to all domains (SD0037, SD0054, SD0059, SD0060)
+- Add 2 SDTM metadata rules to GLOBAL (SD0061, SD1063)
+- Add 6 SDTM CT rules to all domains (CT2001, CT2002, CT2003, CT2004, CT2005, CT2006)
+
+Define.xml 2.0 version 1.0 (released 07-Apr-2014)
+
+- Initial release
+
+SDTM 3.2 version 1.0 (released 07-Apr-2014)
+
+- Initial release
+
+SDTM 3.1.3 version 1.2 (released 07-Apr-2014)
+
+- Removed rule SD0081 (maintenance)
+- Added rules SD1118, SD1131, SD1202-SD1210 and SD2237 (enhancement)
+- Changed messages for rules SD0038, SD1078, SD1096, SD1116, SD1126, SD1127, SD1201 (maintenance)
+- Changed descriptions for rule SD1201 (maintenance)
+- Severity was changes from Warning to Information for CT0051 (maintenance)
+- There were changes in domain assignments of the following 8 checks: CT0050, CT0051, SD0037, SD0054, SD0058, SD0059, SD0060, SD1042 (maintenance)
+- Rule SD1011 was modified to include new datetime interval variables *PAI and TDSTOFF (maintenance)
+- Rule SD1117 was modified to include additional *LOC variable when identifying duplicate records (maintenance)
+- Rule SD1201 was modified to include additional *SEV and *TOXGR variables when identifying duplicate records (maintenance)
+- Rule CT0158 was fixed by referring to correct CDISC CT Codelist (bug fix)
+
+SDTM 3.1.2 version 1.6 (released 07-Apr-2014)
+
+- Removed rule SD0081 and SD1121 (maintenance)
+- Added rules SD1131 and SD2023 (enhancement)
+- Changed messages for rules SD0038, SD1078, SD1096, SD1116, SD1126, SD1127, SD1201 (maintenance)
+- Changed descriptions for rule SD1201 (maintenance)
+- Severity was changes from Warning to Information for CT0051 (maintenance)
+- There were changes in domain assignments of the following 6 checks: CT0050, CT0051, SD1042, SD1085, SD1087 and SD1088 (maintenance)
+- Rule SD1011 was modified to include new datetime interval variables *PAI and TDSTOFF (maintenance)
+- Rule SD1117 was modified to include additional *LOC variable when identifying duplicate records (maintenance)
+- Rule SD1201 was modified to include additional *SEV and *TOXGR variables when identifying duplicate records (maintenance)
+- Rule CT0158 was fixed by referring to correct CDISC CT Codelist (bug fix)
+
+SDTM 3.1.1 version 1.6 (released 07-Apr-2014)
+
+- Removed rule SD0081 and SD1121 (maintenance)
+- Added rules 75 Control Terminology rules CT002 – CT1055 (enhancement)
+- Added rules SD1118, SD1131 and SD2023 (enhancement)
+- Changed messages for rules SD0038, SD1078, SD1096, SD1116, SD1126, SD1127, SD1201 (maintenance)
+- Changed descriptions for rule SD1201 (maintenance)
+- Severity was changes from Warning to Information for CT0051 (maintenance)
+- There were changes in domain assignments of the following 17 checks CT0020, CT0038, CT0039, CT0050, CT0051, SD0012, SD0038, SD1042, SD1077, SD1082, SD00183, SD0087, SD0088, SD1091-1093, SD1116 (maintenance)
+- Rule SD1011 was modified to include new datetime interval variables *PAI and TDSTOFF (maintenance)
+- Rule SD1117 was modified to include additional *LOC variable when identifying duplicate records (maintenance)
+- Rule SD1201 was modified to include additional *SEV and *TOXGR variables when identifying duplicate records (maintenance)
+- Rule CT0158 was fixed by referring to correct CDISC CT Codelist (bug fix)
+
+SEND 3.0 version 1.3 (released 07-Apr-2014)
+
+- Added rules CT1070, SD1131, SE2300 – SE2304 (enhancement)
+- Changed messages for rules SD0038, SD1078, SD1096, SD1116, SD1126, SD1127, SD1201 (maintenance)
+- There were changes in domain assignments of SD0012 and SE0058 checks   (maintenance)
+- Rule SD1011 was modified to include new datetime interval variables *PAI and TDSTOFF (maintenance)
+- Rule SD1117 was modified to include additional *LOC variable when identifying duplicate records (maintenance)
+- added rules S32305 to 2317.
+- updated rules 2300 to 2304 to use TXPARMCD, not SETCD
+- remove assignment of CT0086 from PC domain
+- remove carriage returns in some descriptions
+
+Define.xml 1.0 version 1.4 (released 12-Sep-2013)
+
+- Downgraded severity for rules DD0010 and DD0011 to Information
+- Updated rule DD0022 to support SDTM v3.1.3 and v3.1.4
+
+SDTM 3.1.3 version 1.1 (released 12-Sep-2013)
+
+- Removed rules SD1054 - SD1059, SD1080 (maintenance)
+- Added rules CT0081R, CT0082R, CT0084R, CT0086 – CT0255, CT1041R, CT1051R, CT1054R, CT1055, SD0063A, SD0067, and SD1117 – SD1130, SD2236 (enhancement)
+- Changed messages for rules CT0033, CT0036, SD0003, SD0005, SD0021, SD0022, SD0064, SD1011, SD2020 (maintenance)
+- Changed descriptions rules CTxxxx, SD0003, SD0005, SD0006, SD0021, SD0022, SD0063, SD0065, SD0069, SD1011, SD1037, SD1095, SD1201 (maintenance)
+- Severity was changes from Warning to Error for rules: CT0001, CT0002, CT0005, CT0006, CT0027, CT0030, CT0035, CT0044, CT0059, CT0063, CT0076, CT0077, CT0078, CT1048, SD1098 (maintenance)
+- Severity was changed from Warning to Information for other existed CTxxxx checks
+- All CDISC Control Terminology rules (CTxxxx) were modified to report values outside of CDISC CT regardless of their listing in define.xml file (maintenance)
+- There were changes in domain assignments of the following 45 checks: CT0001, CT0050, CT0051, CT0056, CT0057, CT0063, CT0076, CT1043, SD0004, SD0005, SD0008, SD0008C, SD0012, SD0015, SD0021, SD0023, SD0026, SD0029, SD0041, SD0042, SD0045, SD0064, SD0065, SD1036, SD1037, SD1071, SD1077, SD1081, SD1082, SD1083, SD1084, SD1085, SD1086, SD1087, SD1088, SD1089, SD1091, SD1092, SD1098, SD1099, SD1114, SD1114C, SD1115, SD2007, SD2008, SD2014 (maintenance)
+- Rule SD0005 was modified to include both USUBJID and POOLID variables (maintenance)
+- Rule SD0006 was modified to exclude also NOTASSGN subjects (maintenance)
+- Rules SD0026 and SD0029 (units are required) were modified to also exclude PH, SPGRAV and all Antibody lab tests (maintenance)
+- Rule SD0037 was modified to exclude also EGORRES variable (maintenance)
+- Rule SD0069 was modified to exclude SCRNFAIL and NOTASSGH subjects (maintenance)
+- Rules SD0079 and SD1031 were modified to not redundantly report invalid non-DM subjects
+- Rule SD1037 was modified to ignore records with TOXGR=0 (maintenance)
+- Rule SD1201 was modified to include additional –CAT, --SCAT and –LLT variables (maintenance)
+
+- Fixed incorrect variable labels and order of variables in domains (bug fix)
+- Corrected algorithms for rules SD0059, SD0063, SD2016 (bug fix)
+
+SDTM 3.1.2 version 1.5 (released 12-Sep-2013)
+
+- Removed rules SD1054 - SD1059 (maintenance)
+- Added rules CT0081R - CT0085R, CT0086 – CT0255, CT1038, SD0063A, SD0067, and SD1117 – SD1130 (enhancement)
+- Changed messages for rules CT0033, CT0036, SD0003, SD0005, SD0006, SD0021, SD0022, SD0063, SD0065, SD0069, SD1011, SD1037, SD1095, SD1201 (maintenance)
+- Changed descriptions rules CTxxxx, SD0005, SD0006, SD0021, SD0022, SD0063, SD0065, SD0069, SD1037, SD1095, SD1201 (maintenance)
+- Severity was changes from Warning to Error for rules CT0001, CT0002, CT0005, CT0006, CT0027, CT0030, CT0035, CT0044, CT0059, CT0063, CT0076, CT0077, CT0078, SD1098, SD1115 (maintenance)
+- Severity was changed from Warning to Information for other existed CTxxxx checks
+- There were changes in domain assignments of the following 35 checks: CT0050, CT0051, CT0056, CT0057, CT0063, SD0004, SD0005, SD0008, SD0008C, SD0012, SD0015, SD0021, SD0023, SD0026, SD0029, SD0041, SD0045, SD0064, SD0065, SD1036, SD1037, SD1077, SD1083, SD1084, SD1086, SD1087, SD1088, SD1089, SD1090, SD1091, SD1092, SD1098, SD1099, SD1114, SD1114C (maintenance)
+- Rule SD0005 was modified to include both USUBJID and POOLID variables (maintenance)
+- Rule SD0006 was modified to exclude also NOTASSGN subjects (maintenance)
+- Rules SD0026 and SD0029 (units are required) were modified to also exclude PH, SPGRAV and all Antibody lab tests (maintenance)
+- Rule SD0037 was modified to exclude also EGORRES variable (maintenance)
+- Rule SD0069 was modified to exclude SCRNFAIL and NOTASSGH subjects (maintenance)
+- Rules SD0079 and SD1031 were modified to not redundantly report invalid non-DM subjects
+- Rule SD1037 was modified to ignore records with TOXGR=0 (maintenance)
+- Rule SD1201 was modified to include additional –CAT, --SCAT and –LLT variables (maintenance)
+- All CDISC Control Terminology rules (CTxxxx) were modified to report values outside of CDISC CT regardless of their listing in define.xml file (maintenance)
+- Fixed incorrect variable labels and order of variables in domains (bug fix)
+- Corrected algorithms for rules SD0059 and SD0063 (bug fix)
+
+SDTM 3.1.1 version 1.5 (released 12-Sep-2013)
+
+- Removed rules SD1054 - SD1059, SD1080 (maintenance)
+- Added rules CT0001, CT0007, CT0008, CT0013, CT0014, CT0022, CT0050, CT0051, CT0082-CT0255, SD0041, SD0042, SD0045, SD0063A, SD0067 and SD1117 – SD1130 (enhancement)
+- Changed messages for rules SD0003, SD0005, SD0021, SD0022, SD0064 and SD1011 (maintenance)
+- Changed descriptions rules CTxxxx, Sd0003, SD0005, SD0006, SD0021, SD0022, SD0063, SD0065, SD0069, SD1011, SD1037, SD1095, SD1201 (maintenance)
+- Severity was changes from Warning to Error for rules CT0006, CT0044, CT0059, CT0076, SD1098, SD1115 (maintenance)
+- There were changes in domain assignments of the following 23 checks: SD0004, SD0005, SD0015, SD0021, SD0022, SD0023, SD0026, SD0029, SD0064, SD0065, SD1036, SD1037, SD1077, SD1084, SD1085, SD1086, SD1089, SD1096, SD1098, SD1099, SD1101, SD1114, SD1114C (maintenance)
+- Rule SD0006 was modified to exclude also NOTASSGN subjects (maintenance)
+- Rules SD0026 and SD0029 (units are required) were modified to also exclude PH, SPGRAV and all Antibody lab tests (maintenance)
+- Rule SD0037 was modified to exclude also EGORRES variable (maintenance)
+- Rule SD0069 was modified to exclude SCRNFAIL and NOTASSGH subjects (maintenance)
+- Rules SD0079 and SD1031 were modified to not redundantly report invalid non-DM subjects
+- Rule SD1037 was modified to ignore records with TOXGR=0 (maintenance)
+- Rule SD1201 was modified to include additional –CAT, --SCAT and –LLT variables (maintenance)
+- All CDISC Control Terminology rules (CTxxxx) were modified to report values outside of CDISC CT regardless of their listing in define.xml file (maintenance)
+- Fixed incorrect variable labels and order of variables in domains (bug fix)
+- Corrected algorithms for rules SD0059, SD0063 (bug fix)
+
+SEND 3.0 version 1.2 (released 12-Sep-2013)
+
+- Removed rules CT1041, SD1054 - SD1059 (maintenance)
+- Re-used ID (new rules utilize ID of old rules which were replaced by other rules with different ID) of rules CT1039, CT1040, CT1042, CT1043, CT1044, CT1045, CT1046.
+- There were several rules’ replacements: CT1003-> CT0088, CT1004->CT0089, CT1005->CT0086, CT1006->CT0087, CT1039->CT1066, CT1040->CT1043, CT1042->CT1045, CT1043-> CT1067, CT1044->CT1068, CT1045->CT1035, CT1046->CT1069, SE0005->SD0005, SE0012->SD1126, SE0013->SD1127, SE0014->SD1125, SE0015->SD1122, SE1081->SD1129
+- Added rules CT0082 – CT0085R, CT0090, CT0090R, CT0100-CT0255, CT1056-CT1065R, SD0021, SD0022, SD0041, SD0042, SD1096, SD1117 – SD1121, SD1123, SD1124, SD1128-SD1030 (enhancement)
+- Changed message for rule SD0003, SD0064, SD1011, SD2020 (maintenance)
+- Changed descriptions rules CTxxxx, SD0003, SD0006, SD0016, SD0026, SD0027, SD0036, SD0047, SD0048, SD0069, SD1011, SD1095, SE0063 (maintenance)
+- Severity was changes from Warning to Error for rules CT0005, CT0035, CT0059, CT0063, CT0076, CT1015, CT1024, CT1028, CT1098, SD1098, SD1115, SD2021 - SD2023 (maintenance)
+- Severity was changed from Warning to Information for other existed CTxxxx checks
+- Severity was changed from Error to Warning for rule SE2201
+- There were changes in domain assignments of the following 29 checks: CT0050, CT0051, CT0056, CT0057, CT0059, CT0063, CT0076, CT1043, CT1045, SD0001, SD0004, SD0012, SD0015, SD0019, SD0020, SD0023, SD0026, SD0028, SD0029, SD0064, SD0072, SD0075, SD1071, SD1084, SD1085, SD1086, SD1101, SE0063, SE1074 (maintenance)
+- Rules SD0026 and SD0029 (units are required) were modified to also exclude PH, SPGRAV and all Antibody lab tests (maintenance)
+- Rule SD0069 was modified to exclude SCRNFAIL and NOTASSGH subjects (maintenance)
+- Rule SD0079 was modified to not redundantly report invalid non-DM subjects
+- Rule SD1037 was modified to ignore records with TOXGR=0 (maintenance)
+- All CDISC Control Terminology rules (CTxxxx) were modified to report values outside of CDISC CT regardless of their listing in define.xml file (maintenance)
+- Fixed incorrect variable labels and order of variables in domains (bug fix)
+- Corrected algorithms for rules SD0059 and SD0063 (bug fix)
+
+ADAM 1.0 version 1.3 (released 12-Sep-2013)
+
+- Include ADaM Validation Checks 1.2 released by www.cdisc.org/adam
+- Remove all unnecessary comments in XML
+- Move target field from ValidationRuleRef to ValidationRules definition
+- change description of AD0041,42,43 to remove references of specific formats
+- remove the NA variable from def and ref
+- Change definition of AD0048 to be simpler and more generic.
+- Renumber rules 67,139,140,1005 to current ADaM check numbers of 70,156,157,198 respectively
+- Change AD1008 to exclude AGE, AGEU, SUBJID, RACE.  Change its message and description to be more helpful.
+- Change AD1010 description to trace to its ADaM rule 61
+- Change AD0094 description to trace to its ADaM rules 94,184,219,220
+- Change message and description of all rules that lead to an invalid or illegal variable. More consistent and concise.
+- Change any messages that stated the passing condition to that of the failing condition.
+- General change to the language of all rule messages and descriptions for specificity, consistency and conciseness.
+- Change all consistency rules to only run when primary variables are populated
+- Remove AD1002 - Expected variable is not present within dataset.  This is not a real rule.  It was copied from SDTM logic
+- Remove AD0069 - This will also be removed from CDISC ADaM checks.  It was a mistake to begin with.
+- Add AD1011 to ensure population of primary variables when corresponding N variable is populated
+- Changes to improve label validation (AD0018)
+
+SDTM 3.1.3 version 1.0 (released 14-March-2013)
+
+- Initial release
+
+SDTM 3.1.2 version 1.4 (released 14-March-2013)
+
+- Added 90 new rules SD1063, SD1116, SD1201, SD2201- SD2235, CT0081 - CT0085 (enhancement)
+- MedDRA rules were extended to perform both case-insensitive (Error) and case-sensitive (Warning) validation (enhancement)
+- The following rules were changed from Warning to Error: SD0037, SD0040, SD0058, SD0093, SD1003, SD1043 (maintenance)
+- The following rules were changes from Error to Warning: SD0049, SD0050, SD1029 (maintenance)
+- Messages or/and descriptions were changed in 12 rules for better diagnostics: SD0002, SD0006, SD0007, SD0008, SD0019, SD0020, SD0035, SD0065, SD1017, SD1018, SD1021, SD1023, SD1026, SD1029, SD1039, SD1040, SD1053, SD1055, SD1056 (enhancement)
+- Removed rules SD0010, SD0067 and SD1028 (maintenance)
+- Rule SD0007 was applied to additional domains PE, SC, DA, MB, MS, PC, PP, FA and custom Findings (enhancement)
+- Rule SD0008/SD0008C and SD1114/SD1114C were applied to additional domain MH. They were also assigned, but kept inactive to CE and custom Events domains (enhancement)
+- Rules SD1027 and SD1050 were applied to additional domains SE and TA. They also are not applied to domain TE now (enhancement)
+- Rule CT0027 was not applied to custom Events (enhancement)
+- Rule SD0019 and SD0020 were modified to applied to --PARM/--PARMCD variables (enhancement)
+- Rule SD1021 was modified to make exception for COVALn and TSVALn variables (enhancement)
+- Rule SD0007 was extended to ensure consistency of --STRESU variable value within --TESTCD/--CAT/--METHOD/--SPEC variables value (enhancement)
+- Rule SD0020 was modified to allow any value up to 8 chars (enhancement)
+
+SDTM 3.1.1 version 1.4 (released 14-March-2013)
+
+- Added 92 new rules SD1021, SD1116, SD1201 (enhancement)
+- MedDRA rules SD0008/SD0008 and SD1114/SD1114C were added and assigned to domains AE and MH (enhancement)
+- The following rules were changed from Warning to Error: SD0037, SD0040, SD0058, SD0093, SD1003
+- Messages or/and descriptions were changed in 12 rules for better diagnostics: SD0002, SD0006, SD0007, SD0008, SD0019, SD0020, SD0021, SD0022, SD0031, SD0035, SD0064, SD0065, SD1017, SD1018, SD1021 (enhancement)
+- Removed rules SD0010 and SD0067 (maintenance)
+- Rule SD0007 was applied to additional domains PE, SC and custom Findings (enhancement)
+- Rule SD0072 was applied to additional domains RELREC and SUPPQUAL (enhancement)
+- Rules SD0075 and SD0077 were applied to additional domains CO and SUPPQUAL (enhancement)
+- Rule SD0019 and SD0020 were modified to applied to --PARM/--PARMCD variables (enhancement)
+- Rule SD1021 was modified to make exception for COVALn and TSVALn variables (enhancement)
+- Rule SD0007 was extended to ensure consistency of --STRESU variable value within --TESTCD/--CAT/--METHOD/--SPEC variables value (enhancement)
+- Rule SD0020 was modified to allow any value up to 8 chars (enhancement)
+
+SEND 3.0 version 1.1 (released 14-March-2013)
+
+- Added 70 new rules SD1065, SD1116, SD2019, SD2024, SE1074, SE1081, SE2201, SE2227, CT1040 - CT1046 (enhancement)
+- Replaced rules SE0006, SE0015, SE0019 by new SDTM 3.1.3 Rules (maintenance)
+- The following rules were changed from Warning to Error: SD0037, SD0040, SD1043, SE0058 (maintenance)
+-The following rules were changes from Error to Warning: SD0049, SD0050, SD1029 (maintenance)
+- Messages or/and descriptions were changed in 12 rules for better diagnostics: SD0002, SD0006, SD0007, SD0019, SD0020, SD0035, SD1021, SD1023, SD1026, SD1029, SD1039, SD1040, SE0056, SE0057, SE0058, SE0063 (enhancement)
+- Rule SD0019 and SD0020 were modified to applied to --PARM/--PARMCD variables (enhancement)
+- Rule SD1021 was modified to make exception for COVALn and TSVALn variables (enhancement)
+- Rule SD0007 was extended to ensure consistency of --STRESU variable value within --TESTCD/--CAT/--METHOD/--SPEC variables value (enhancement)
+
+ADAM 1.0 version 1.2 (released 14-March-2013)
+
+- Updated AD1001: remove %variable% from message to reduce distinct rules in Issue Summary (enhancement)
+- Updated AD1002: remove %variable% from message to reduce distinct rules in Issue Summary (enhancement)
+- Updated AD0018: Ensure SAS Label Match Labels in XML configuration (bug fix)
+- Updated AD0039: Allow Validator to use CDISC CT selected by user in the UI (enhancement)
+- Updated AD0040: Allow Validator to use CDISC CT selected by user in the UI (enhancement)
+- Updated AD1003: Change category to Presence so that this does not cause TreeMap exception in validatorCharacter (bug fix)
+- Updated AD1004: Change category to Presence so that this does not cause TreeMap exception in validatorCharacter (bug fix)
+- Updated AD0061: Recategorize as a GLOBAL rule
+- Added   AD1010: SDTM.EX is present and neither ADSL TRTEDT nor TRTEDTM are present (enhancement)
+- Removed AD0138: CRITy is populated and CRITyFL is not populated (change in ADaM Validation requirements)
+- Update TRTSDT from Expected to Conditionally Required
+- Update TRTSDTM from Expected to Conditionally Required
+- Update TRTEDT from Expected to Conditionally Required
+- Update TRTEDTM from Expected to Conditionally Required
+- Added   DM Domain which is needed for cross dataset validation. Prevents MISSING CONIFG errors
+- Added   EX Domain which is needed for cross dataset validation. Prevents MISSING CONIFG errors
+- Added last 4 versions of CDISC Controlled Terminology to the config\data\CDISC\ADaM directory
+
+Define.xml 1.0 version 1.3 (released 29-March-2012)
+
+- Added rule DD0025 to check for invalid MedDRA version (enhancement)
+
+SDTM 3.1.2 Amend 1 version 1.0 (released 29-March-2012)
+
+- Initial release
+
+SDTM 3.1.2 version 1.3 (released 29-March-2012)
+
+- Added 45 new rules SD1021 - SD1062, CT0077 - CT0080 (enhancement)
+- Messages or/and descriptions were changed in majority of rules for consistency (enhancement)
+- Removed rule SD0039 as a redundant one to the rule SD0002 (maintenance)
+- Removed rules SD0073 and SD0074 after merging them with the rule SD0072 (maintenance)
+- Removed rules SD1006 and SD1007 after merging them with the rule SD0075 (maintenance)
+- Both rules SD0075 and SD0077 were applied to additional domains CO and SUPPQUAL (enhancement)
+- Rule SD0008 was changed to work with MedDRA dictionary only and to be not limited to the AE domain only (it works with --DECOD variables now, rather than only with AEDECOD before) (enhancement)
+- Rule SD0008 was changed to work directly with MedDRA (.ASC) files (enhancement)
+- Rule SD0008 was applied to additional domains (MH, CL, custom Events domains), but it is still non-active for those domains. Simple editing of a specs file is needed to activate them (change Active="No' to Active='Yes') (enhancement)
+- Rule SD0009 was corrected by removing AESOD (bug fix)
+- Rule SD0014 was changed from EXDOSE to --DOSE variables, and now it's not limited to the EX domain only (enhancement)
+- Rule SD0018 was changed to allow only an upper case, rather than a mixed case of letter characters in --TESTCD value (enhancement)
+- Rules SD0026 and SD0029 (Required Units on test result) were adjusted to ignore 'Ratio' tests (enhancement)
+- Rule SD0037 was changes to ignore EGSTRESC variable (bug fix)
+- Rule SD0003 was updated to exclude --ENTPT and --STTPT variables (bug fix)
+- Rule SD0021 was updated to include new conditional variable --ENRTPT (bug fix)
+- Rule SD0022 was updated to include new conditional variable --STRTPT (bug fix)
+- Rule SD0031 was updated to include 2 new conditional variables --ENRTPT and --STRTPT (bug fix)
+- Updated to the latest version of CDISC Controlled Terminology released on 03/23/2012 (maintenance)
+
+SDTM 3.1.1 version 1.3 (released 29-March-2012)
+
+- Messages or/and descriptions were changed in majority of rules for consistency (enhancement)
+- Rules SD0039, SD0073, SD0074, SD0076, SD1006 and SD1007 were removed after their merging with SD0002, SD0072 and SD0075 (maintenance)
+- Rule SD0009 was corrected by removing AESOD (bug fix)
+- Rule SD0003 was updated to exclude --ENTPT and --STTPT variables (bug fix)
+- Rule SD0021 was updated to include new conditional variable --ENRTPT (bug fix)
+- Rule SD0022 was updated to include new conditional variable --STRTPT (bug fix)
+- Rule SD0031 was updated to include 2 new conditional variables --ENRTPT and --STRTPT (bug fix)
+
+SEND 3.0 version 1.0 (released 29-March-2012)
+
+- Initial release
+
+ADaM 1.0 version 1.1 (released 29-March-2012)
+
+changes to comply with CDISC ADaM VC 1.1 rules and bug fixes from community and internal findings.
+- Updated to the latest version of CDISC Controlled Terminology released on 7/22/2011 (maintenance)
+- Fixed   AD1008 to exclude TRTP and TRTxxP from requiring a value (enhancement)
+- Fixed   AD0041 to include all SAS (v9.3) formats for DATE (DT) (bug fix)
+- Fixed   AD0042 to include all SAS (v9.3) formats for TIME (TM) (bug fix)
+- Fixed   AD0043 to include all SAS (v9.3) formats for DATETIME (DTM) (bug fix)
+- Fixed   AD0048 to allow for any Flag (*FL) variable to be accepted, not just the flag variables explicitly specified in the IG. (bug fix)
+- Fixed   AD0149 to trigger when AVAL    is not null (bug fix)
+- Fixed   AD0150 to trigger when AVALC   is not null (bug fix)
+- Fixed   AD0130 to trigger when BASE    is not null (bug fix)
+- Fixed   AD0129 to trigger when BASEC   is not null (bug fix)
+- Fixed   AD0135 to trigger when PARAMCD is not null (bug fix)
+- Fixed   AD0136 to trigger when PARAMCD is not null (bug fix)
+- Fixed   AD0100 to reduce occurrence of errors when the rule was triggered incorrectly due to missing data elements (bug fix)
+- Fixed   AD0101 to reduce occurrence of errors when the rule was triggered incorrectly due to missing data elements (bug fix)
+- Fixed   AD0107 to reduce occurrence of errors when the rule was triggered incorrectly due to missing data elements (bug fix)
+- Fixed   AD0108 to reduce occurrence of errors when the rule was triggered incorrectly due to missing data elements (bug fix)
+- Updated AD0065 to change the error message to reflect the meaning of 'y' (treatment sequence) in TRxxPGy(N) (bug fix)
+- Updated AD0068 to change the error message to reflect the meaning of 'y' (treatment sequence) in TRxxAGy(N) (bug fix)
+- Removed AD0008. redundant with checks 10, 11, 12
+- Removed AD0009. redundant with checks 10, 11, 12
+- Update AD0053 only ensure that a patient (USUBJID) is found in DM...do not need to check SUBJID. (enhancement)
+- Update AD0109 to ignore PARAMCD when ensuring consistency between AVISIT and AVISITN. (enhancement)
+- Update AD0110 to ignore PARAMCD when ensuring consistency between AVISIT and AVISITN. (enhancement)
+Special thanks to OpenCDISC forum users providing feedback: Natalie Steigerwald, Karen Malley, Matthias Lehrkamp, Dirk Van Krunckelsven
+
+Define.xml 1.0 version 1.2 (released 24-January-2011)
+
+- Removed Severity attributes since they has been deprecated (maintenance)
+
+SDTM 3.1.2 version 1.2 (released 24-January-2011)
+
+- Fixed SD0023 to check for null STAT values when REASND is populated, previously the rule did the opposite (bug fix)
+- Removed SD0031 from all Findings domains (bug fix)
+- Updated SD1001 to support ISS submissions that contains multiple studies (bug fix)
+- Fixed SD1004 to check that ARMCD is 20 characters instead of 40 (bug fix)
+- Updated SD1011 to allow interval notation and decimal durations (bug fix)
+- Fixed SD1013 to correctly check for null TAETORD, previously the rule checked for not null (bug fix)
+- Updated CT0012 to only validate EGSTRESC when values are not numeric (bug fix)
+- Added SD0008 as a disabled rule to make it easier for users to enable MedDRA Preferred Term validation (enhancement)
+- Updated to the latest version of CDISC Controlled Terminology released on 1/7/2011 (maintenance)
+- Removed Severity attributes since they have been deprecated (maintenance)
+
+SDTM 3.1.1 version 1.2 (released 24-January-2011)
+
+- Fixed SD0023 to check for null STAT values when REASND is populated, previously the rule did the opposite (bug fix)
+- Removed SD0031 from all Findings domains (bug fix)
+- Updated SD1001 to support ISS submissions that contains multiple studies (bug fix)
+- Updated SD1011 to allow interval notation and decimal durations (bug fix)
+- Added SD0008 as a disabled rule to make it easier for users to enable MedDRA Preferred Term validation (enhancement)
+- Updated to the latest version of CDISC Controlled Terminology released on 1/7/2011 (maintenance)
+- Removed Severity attributes since they have been deprecated (maintenance)
+
+ADaM 1.0 version 1.0 (released 24-January-2011)
+
+- Initial release
+
+Define.xml 1.0 version 1.1 (released 02-June-2010)
+
+- Added rule DD0024: Invalid Codelist for variable (enhancement)
+
+SDTM 3.1.2 version 1.1 (released 02-June-2010)
+
+- Added "ActiveUnless" attribute to extensible CT rules so that they are ignored if a user-defined Codelist is specified in define.xml (enhancement)
+- Added SUPPSV AND SUPPSE variables to SDTM 3.1.2 Metadata file (bug fix)
+- Removed trailing spaces and LR characters from SDTM 3.1.2 Metadata file (bug fix)
+- Added "Optional" attribute to SD0009, SD0031, SD0035, SD0047, and SD0089 to fix a bug that prevented a rule from executing if one of the variables in the expression was missing from the dataset (bug fix)
+- Added rule SD0095: Supplemental Qualifiers only allowed for subject-related domains (enhancement)
+- Added rule SD1020: Missing DM dataset (enhancement)
+- Added WhereFailure="Ignore" attribute to SD0055, SD0058, and SD0063 so that only 1 message is shown when unknown variable is found in a dataset (enhancement)
+- Changed CT0044 to use the latest CT Codelist "Common Terminology Criteria for Adverse Events V4.0" (C87162) (enhancement)
+- Changed the implementation of SD0061 to a Find rule (maintenance)
+- Fixed configuration to prevent COVALn and TSVALn variables from generating SD0058 messages (bug fix)
+- Updated SD0007 to include --CAT in consistency checking (enhancement)
+- Updated to the latest version of CDISC Controlled Terminology released on 4/8/2010 (maintenance)
+
+SDTM 3.1.1 version 1.1 (released 02-June-2010)
+
+- Changed FINDINGS.DTC from Expected to Permissible (bug fix)
+- Changed SESTDTC from Required to Expected to comply with SDTMIG (bug fix)
+- Added SUPPSV AND SUPPSE variables to SDTM 3.1.1 Metadata file (bug fix)
+- Added "Optional" attribute to SD0009, SD0031, SD0035, SD0047, and SD0089 to fix a bug that prevented a rule from executing if one of the variables in the expression was missing from the dataset (bug fix)
+- Added rule SD0095: Supplemental Qualifiers only allowed for subject-related domains (enhancement)
+- Added rule SD1020: Missing DM dataset (enhancement)
+- Added WhereFailure="Ignore" attribute to SD0055, SD0058, and SD0063 so that only 1 message is shown when unknown variable is found in a dataset (enhancement)
+- Changed CT0044 to use the latest CT Codelist "Common Terminology Criteria for Adverse Events V4.0" (C87162) (enhancement)
+- Changed the implementation of SD0061 to a Find rule (maintenance)
+- Fixed configuration to prevent COVALn and TSVALn variables from generating SD0058 messages (bug fix)
+- Updated SD0007 to include --CAT in consistency checking (enhancement)
+- Updated to the latest version of CDISC Controlled Terminology released on 4/8/2010 (maintenance)

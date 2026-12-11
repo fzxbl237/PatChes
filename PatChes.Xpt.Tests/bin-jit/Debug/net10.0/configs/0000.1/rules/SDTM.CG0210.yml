@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: SEUPDES
+      operator: empty
+    - name: ETCD
+      operator: equal_to
+      value: 'UNPLAN'
+Citations:
+  - Cited Guidance: If the sponsor decides that the subject's experience for a particular\
+      \ period of time cannot be represented with one of the planned Elements, then\
+      \ that period of time should be represented as an unplanned Element. The value\
+      \ of ETCD for an unplanned Element is "UNPLAN" and SEUPDES should\
+      \ be populated with a description of the unplanned Element.
+    Document: IG v3.4
+    Item: Assumption 4
+    Section: '5.3'
+Core:
+  Id: CDISC.SDTMIG.CG0210
+  Version: '1'
+Description: Raise an error when ETCD = 'UNPLAN', SEUPDES = null
+Outcome:
+  Message: Missing value for SEUPDES, when ETCD='UNPLAN'
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0210
+      Version: '1'
+    Version: '2.0'
+Rule Type: Consistency
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - SE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --TOXGR
+      operator: not_exists
+    - name: --TOX           # checking failure criteria; when --TOXGR is not present, but --TOX is, there's a problem because --TOX is only supposed to be there to qualify --TOXGR
+      operator: exists
+Citations:
+  - Cited Guidance: Variable Qualifier of --TOXGR
+    Document: SDTM v2.0
+    Section: Events
+    Item: --TOX
+  - Cited Guidance: Variable Qualifier of --TOXGR
+    Document: SDTM v2.0
+    Section: Findings
+    Item: --TOX
+Core:
+  Id: CDISC.SDTMIG.CG0084
+  Version: '1'
+Description: Raise an error when --TOXGR is not present in dataset, but --TOX is present
+Outcome:
+  Message: --TOX present in dataset eventhough --TOXGR is not
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0084
+      Version: '2'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Events
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Warning

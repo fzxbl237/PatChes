@@ -1,0 +1,48 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --ORRES
+      operator: non_empty
+    - name: --STAT
+      operator: non_empty
+Citations:
+  - Cited Guidance: The --ORRES variable contains the result of the measurement or
+      finding as originally received or collected. --ORRES is an expected variable
+      and should always be populated, except (1) when --STAT = "NOT DONE" (because
+      there is no result for such a record) or (2) for derived records.
+    Document: IG v3.4
+    Item: --STAT
+    Section: 4.5.1.1
+  - Cited Guidance: Should be null or have a value of "NOT DONE".
+    Document: Model v2.0
+    Item: --STAT
+    Section: Findings
+Core:
+  Id: CDISC.SDTMIG.CG0422
+  Version: '1'
+Description: Raise an error when both --ORRES and --STAT values are populated
+Outcome:
+  Message: Value for --STAT is populated, when --ORRES is populated
+  Output Variables:
+    - --ORRES
+    - --STAT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0422
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

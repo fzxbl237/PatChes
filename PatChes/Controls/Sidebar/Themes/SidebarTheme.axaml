@@ -1,0 +1,731 @@
+<!-- Adapted from TKCode.Arc's Blocks/AppShell/Sidebar/Themes/SidebarTheme.axaml (MIT). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:converters="using:Avalonia.Data.Converters"
+                    xmlns:arc="using:PatChes.Controls.Arc">
+
+    <!-- Arc Sidebar block: pane, header row, optional filter row, scrolling list with gliding marker, footer. -->
+    <ControlTheme x:Key="{x:Type arc:Sidebar}" TargetType="arc:Sidebar">
+        <Setter Property="arc:ArcMotion.Tracks" Value="True" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="arc:Sidebar">
+                <arc:SidebarPaneHost Name="PART_PaneHost">
+                    <arc:SidebarPaneHost.Styles>
+                        <Style Selector="Button.sidebar-flyout-entry">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="CornerRadius" Value="8" />
+                            <Setter Property="FocusAdorner" Value="{x:Null}" />
+                            <Setter Property="Template">
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{TemplateBinding Background}"
+                                            CornerRadius="{TemplateBinding CornerRadius}"
+                                            Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter Content="{TemplateBinding Content}"
+                                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter>
+                        </Style>
+                        <Style Selector="Button.sidebar-flyout-entry:pointerover">
+                            <Setter Property="Background" Value="{DynamicResource PatChesSidebarRowHoverBrush}" />
+                        </Style>
+                        <Style Selector="Button.sidebar-flyout-entry.selected">
+                            <Setter Property="Background" Value="{DynamicResource PatChesSidebarRowSelectedBrush}" />
+                        </Style>
+                        <Style Selector="Button.sidebar-flyout-entry:focus-visible">
+                            <Setter Property="Background" Value="{DynamicResource PatChesSidebarRowHoverBrush}" />
+                        </Style>
+                    </arc:SidebarPaneHost.Styles>
+
+                    <Border Name="PART_Pane"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            ClipToBounds="True">
+                        <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="0,8,0,0">
+                            <Grid Name="PART_HeaderRow"
+                                  ColumnDefinitions="*,Auto"
+                                  Margin="12,4,12,8">
+                                <arc:SidebarOpenWidthHost Name="PART_HeaderHost" ClipsWhenNarrow="True" VerticalAlignment="Center">
+                                    <ContentPresenter Name="PART_HeaderPresenter"
+                                                      Content="{TemplateBinding Header}"
+                                                      HorizontalContentAlignment="Stretch"
+                                                      VerticalContentAlignment="Center" />
+                                </arc:SidebarOpenWidthHost>
+                                <arc:SidebarIconButton Name="PART_CollapseButton"
+                                                       Grid.Column="1"
+                                                       Glyph="{x:Static arc:SidebarIcons.PanelLeft}" />
+                            </Grid>
+
+                            <Panel Name="PART_FilterRow"
+                                   Grid.Row="1"
+                                   Margin="12,4,12,6"
+                                   IsVisible="{TemplateBinding IsFilterVisible}">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <arc:SidebarOpenWidthHost>
+                                        <TextBox Name="PART_Filter"
+                                                 Height="32"
+                                                 MinHeight="32"
+                                                 Padding="10,0"
+                                                 CornerRadius="10"
+                                                 FontSize="13"
+                                                 VerticalContentAlignment="Center"
+                                                 Background="{DynamicResource PatChesSurfaceBrush}"
+                                                 BorderBrush="{DynamicResource PatChesBorderBrush}"
+                                                 BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                                                 Foreground="{DynamicResource PatChesTextBrush}"
+                                                 PlaceholderText="{TemplateBinding FilterPlaceholder}"
+                                                 Text="{TemplateBinding FilterText, Mode=TwoWay}" />
+                                    </arc:SidebarOpenWidthHost>
+                                    <arc:SidebarIconButton Name="PART_FilterCollapseButton"
+                                                           Grid.Column="1"
+                                                           Width="32"
+                                                           Height="32"
+                                                           Margin="4,0,0,0"
+                                                           IsVisible="False"
+                                                           Glyph="{x:Static arc:SidebarIcons.PanelLeft}" />
+                                </Grid>
+                                <arc:SidebarIconButton Name="PART_FilterButton"
+                                                       Glyph="{x:Static arc:SidebarIcons.Search}"
+                                                       HorizontalAlignment="Left" />
+                            </Panel>
+
+                            <ScrollViewer Name="PART_ScrollViewer"
+                                          Grid.Row="2"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          VerticalScrollBarVisibility="Auto"
+                                          AllowAutoHide="True"
+                                          BringIntoViewOnFocusChange="False">
+                                <arc:SidebarListPanel Name="PART_List"
+                                                      Margin="12,4,12,8"
+                                                      RowGap="1"
+                                                      ChildrenMargin="26,0,0,0"
+                                                      GuideMargin="20,2,0,2"
+                                                      GuideBrush="{DynamicResource PatChesSidebarBorderSubtleBrush}">
+                                    <arc:GlidingIndicator Name="PART_MarkerBlock"
+                                                          Fill="{DynamicResource PatChesSidebarRowSelectedBrush}"
+                                                          CornerRadius="10"
+                                                          Spring="Snappy" />
+                                    <StackPanel Name="PART_Content" />
+                                    <TextBlock Name="PART_NoMatches"
+                                               IsVisible="False"
+                                               VerticalAlignment="Top"
+                                               Margin="12,0"
+                                               Text="{TemplateBinding NoMatchesText}"
+                                               TextWrapping="Wrap"
+                                               FontSize="13"
+                                               Foreground="{DynamicResource PatChesSidebarTextMutedBrush}" />
+                                </arc:SidebarListPanel>
+                            </ScrollViewer>
+
+                            <Border Name="PART_FooterSeparator"
+                                    Grid.Row="3"
+                                    Height="{DynamicResource PatChesHairlineLength}"
+                                    VerticalAlignment="Top"
+                                    IsHitTestVisible="False"
+                                    Background="{DynamicResource PatChesBorderBrush}"
+                                    IsVisible="{TemplateBinding Footer, Converter={x:Static converters:ObjectConverters.IsNotNull}}" />
+                            <arc:SidebarOpenWidthHost Name="PART_FooterHost"
+                                                      Grid.Row="3"
+                                                      ClipsWhenNarrow="True"
+                                                      Margin="12,10,12,10"
+                                                      IsVisible="{TemplateBinding Footer, Converter={x:Static converters:ObjectConverters.IsNotNull}}">
+                                <ContentPresenter Name="PART_FooterPresenter"
+                                                  Content="{TemplateBinding Footer}"
+                                                  HorizontalContentAlignment="Stretch"
+                                                  VerticalContentAlignment="Center" />
+                            </arc:SidebarOpenWidthHost>
+                        </Grid>
+                    </Border>
+
+                    <!-- Hairline right edge drawn over the pane so rows stay exact 216px open and 40px on rail. -->
+                    <Border Name="PART_Edge"
+                            IsHitTestVisible="False"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}" />
+                </arc:SidebarPaneHost>
+            </ControlTemplate>
+        </Setter>
+
+        <Setter Property="ExpandedWidth" Value="240" />
+        <Setter Property="Width" Value="{Binding ExpandedWidth, RelativeSource={RelativeSource Self}, DataType=arc:Sidebar}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Background" Value="{DynamicResource PatChesSidebarPaneBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PatChesBorderBrush}" />
+        <Setter Property="BorderThickness" Value="{DynamicResource PatChesHairlineRightThickness}" />
+        <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+        <Setter Property="FontSize" Value="13" />
+
+        <Style Selector="^:collapsed">
+            <Setter Property="Width" Value="64" />
+        </Style>
+
+        <!-- On the rail the collapse button takes the header's place; without the button the header stays clipped to the rail. -->
+        <Style Selector="^ /template/ arc|SidebarOpenWidthHost#PART_HeaderHost">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^:collapsed[IsCollapseButtonVisible=True] /template/ arc|SidebarOpenWidthHost#PART_HeaderHost">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="^ /template/ TextBox#PART_Filter">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^ /template/ arc|SidebarIconButton#PART_FilterButton">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="^:collapsed /template/ arc|SidebarIconButton#PART_FilterButton">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <Style Selector="^ /template/ arc|SidebarIconButton#PART_FilterCollapseButton">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^:collapsed /template/ arc|SidebarIconButton#PART_FilterCollapseButton">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="^:collapsed /template/ ScrollViewer#PART_ScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Hidden" />
+        </Style>
+        <Style Selector="^:collapsed /template/ TextBox#PART_Filter">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+
+        <Style Selector="^:overlay-resize">
+            <Setter Property="ZIndex" Value="1" />
+            <Setter Property="ClipToBounds" Value="False" />
+        </Style>
+
+        <Style Selector="^:motion-full:not(:overlay-resize)">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:SpringDoubleTransition Property="Width" Spring="Smooth" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ arc|SidebarOpenWidthHost#PART_HeaderHost">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-reduced /template/ arc|SidebarOpenWidthHost#PART_HeaderHost">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ arc|SidebarIconButton#PART_FilterButton">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-reduced /template/ arc|SidebarIconButton#PART_FilterButton">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ arc|SidebarIconButton#PART_FilterCollapseButton">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-reduced /template/ arc|SidebarIconButton#PART_FilterCollapseButton">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ TextBox#PART_Filter">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-reduced /template/ TextBox#PART_Filter">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+    </ControlTheme>
+
+    <!-- Icon buttons (collapse / expand, rail search): 40x32 ghost squares that line up with rail rows. -->
+    <ControlTheme x:Key="{x:Type arc:SidebarIconButton}" TargetType="arc:SidebarIconButton">
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="arc:ArcMotion.Tracks" Value="True" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="arc:SidebarIconButton">
+                <Panel>
+                    <Border Name="PART_Fill"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="10" />
+                    <arc:ArcGlyph Data="{TemplateBinding Glyph}"
+                                  Size="16"
+                                  StrokeThickness="1.6"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center" />
+                    <Border Name="PART_FocusRing"
+                            IsVisible="False"
+                            IsHitTestVisible="False"
+                            Margin="-4"
+                            BorderThickness="1.5"
+                            CornerRadius="14"
+                            BorderBrush="{DynamicResource PatChesSidebarAccentBrush}" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextSecondaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PatChesSidebarRowHoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+        </Style>
+        <Style Selector="^:pressed">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:motion-full">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcBrushTransition Property="Background" Tween="Fast" />
+                    <arc:ArcBrushTransition Property="Foreground" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+    </ControlTheme>
+
+    <!-- One page row: icon, label, optional trailing icon, count or unread dot, chevron. -->
+    <ControlTheme x:Key="{x:Type arc:SidebarRow}" TargetType="arc:SidebarRow">
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="arc:ArcMotion.Tracks" Value="True" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="arc:SidebarRow">
+                <Panel>
+                    <Border Name="PART_Fill"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="10" />
+                    <arc:SidebarOpenWidthHost Name="PART_Layout" Margin="{TemplateBinding Padding}">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Panel Name="PART_IconSlot"
+                                   Width="16"
+                                   Height="16"
+                                   Margin="0,0,10,0"
+                                   VerticalAlignment="Center">
+                                <arc:ArcGlyph Name="PART_Glyph"
+                                              Data="{TemplateBinding Glyph}"
+                                              Size="16"
+                                              StrokeThickness="1.6" />
+                                <ContentPresenter Name="PART_IconPresenter"
+                                                  Content="{TemplateBinding IconContent}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center" />
+                                <TextBlock Name="PART_Monogram"
+                                           IsVisible="False"
+                                           Text="{TemplateBinding Monogram}"
+                                           FontSize="13"
+                                           FontWeight="Medium"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Panel>
+                            <Grid Name="PART_TextGroup" Grid.Column="1" ColumnDefinitions="*,Auto,Auto,Auto">
+                                <arc:SidebarInlinePanel VerticalAlignment="Center">
+                                    <TextBlock Name="PART_Label"
+                                               Text="{TemplateBinding Label}"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" />
+                                    <Panel Name="PART_Trailing"
+                                           Margin="6,0,0,0"
+                                           VerticalAlignment="Center">
+                                        <arc:ArcGlyph Name="PART_TrailingGlyph"
+                                                      Data="{TemplateBinding TrailingGlyph}"
+                                                      Size="14"
+                                                      StrokeThickness="2" />
+                                        <ContentPresenter Name="PART_TrailingPresenter" Content="{TemplateBinding TrailingContent}" />
+                                    </Panel>
+                                </arc:SidebarInlinePanel>
+                                <TextBlock Name="PART_Badge"
+                                           Grid.Column="1"
+                                           Text="{TemplateBinding Badge}"
+                                           Margin="8,0,0,0"
+                                           FontSize="12"
+                                           VerticalAlignment="Center" />
+                                <Ellipse Name="PART_UnreadDot"
+                                         Grid.Column="2"
+                                         IsHitTestVisible="False"
+                                         Width="6"
+                                         Height="6"
+                                         Margin="8,0,0,0"
+                                         VerticalAlignment="Center"
+                                         Fill="{DynamicResource PatChesSidebarAccentBrush}" />
+                                <arc:ArcGlyph Name="PART_Chevron"
+                                              Grid.Column="3"
+                                              Data="{x:Static arc:SidebarIcons.ChevronRight}"
+                                              Size="14"
+                                              StrokeThickness="2"
+                                              Margin="6,0,0,0"
+                                              IsVisible="{TemplateBinding IsParent}"
+                                              VerticalAlignment="Center"
+                                              RenderTransformOrigin="50%,50%" />
+                            </Grid>
+                        </Grid>
+                    </arc:SidebarOpenWidthHost>
+                    <Ellipse Name="PART_Dot"
+                             IsHitTestVisible="False"
+                             Width="6"
+                             Height="6"
+                             Margin="24,6,0,0"
+                             HorizontalAlignment="Left"
+                             VerticalAlignment="Top"
+                             Fill="{DynamicResource PatChesSidebarAccentBrush}" />
+                    <Border Name="PART_FocusRing"
+                            IsVisible="False"
+                            IsHitTestVisible="False"
+                            Margin="-4"
+                            BorderThickness="1.5"
+                            CornerRadius="14"
+                            BorderBrush="{DynamicResource PatChesSidebarAccentBrush}" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextSecondaryBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+
+        <Style Selector="^:nested">
+            <Setter Property="Height" Value="30" />
+        </Style>
+
+        <Style Selector="^ /template/ TextBlock#PART_Label">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextSecondaryBrush}" />
+        </Style>
+        <Style Selector="^ /template/ arc|ArcGlyph#PART_Glyph">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextMutedBrush}" />
+        </Style>
+        <Style Selector="^ /template/ TextBlock#PART_Monogram">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextMutedBrush}" />
+        </Style>
+        <Style Selector="^ /template/ arc|ArcGlyph#PART_TrailingGlyph">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextMutedBrush}" />
+        </Style>
+        <Style Selector="^ /template/ TextBlock#PART_Badge">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextMutedBrush}" />
+        </Style>
+        <Style Selector="^ /template/ Grid#PART_TextGroup">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^ /template/ arc|ArcGlyph#PART_Chevron">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextMutedBrush}" />
+            <Setter Property="RenderTransform" Value="rotate(0deg)" />
+        </Style>
+        <Style Selector="^ /template/ Ellipse#PART_Dot">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="^:not(:has-badge) /template/ TextBlock#PART_Badge">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:not(:unread) /template/ Ellipse#PART_UnreadDot">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:not(:has-trailing) /template/ Panel#PART_Trailing">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:not(:has-icon) /template/ Panel#PART_IconSlot">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <Style Selector="^:hovered">
+            <Setter Property="Background" Value="{DynamicResource PatChesSidebarRowHoverBrush}" />
+        </Style>
+        <Style Selector="^:hovered /template/ TextBlock#PART_Label">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+        </Style>
+        <Style Selector="^:hovered /template/ arc|ArcGlyph#PART_Glyph">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextSecondaryBrush}" />
+        </Style>
+        <Style Selector="^:hovered /template/ arc|ArcGlyph#PART_Chevron">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextSecondaryBrush}" />
+        </Style>
+        <Style Selector="^:pressed /template/ TextBlock#PART_Label">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+        </Style>
+
+        <Style Selector="^:unread /template/ TextBlock#PART_Label">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+        </Style>
+
+        <Style Selector="^:action /template/ TextBlock#PART_Label">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextMutedBrush}" />
+        </Style>
+        <Style Selector="^:action:hovered /template/ TextBlock#PART_Label">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextSecondaryBrush}" />
+        </Style>
+
+        <!-- Selected / current parent: gliding muted block underneath, full contrast label, accent icon. -->
+        <Style Selector="^:selected">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="^:current">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="^:selected /template/ TextBlock#PART_Label">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="^:current /template/ TextBlock#PART_Label">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="^:selected /template/ arc|ArcGlyph#PART_Glyph">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarAccentBrush}" />
+        </Style>
+        <Style Selector="^:current /template/ arc|ArcGlyph#PART_Glyph">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarAccentBrush}" />
+        </Style>
+        <Style Selector="^:selected /template/ TextBlock#PART_Badge">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+        </Style>
+        <Style Selector="^:expanded /template/ arc|ArcGlyph#PART_Chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.45" />
+            <Setter Property="Cursor" Value="Arrow" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+
+        <Style Selector="^:rail /template/ Grid#PART_TextGroup">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="^:rail:has-badge:not(:nested) /template/ Ellipse#PART_Dot">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^:rail:unread:not(:nested) /template/ Ellipse#PART_Dot">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^:rail:not(:has-icon):not(:nested) /template/ Panel#PART_IconSlot">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:rail:not(:has-icon):not(:nested) /template/ TextBlock#PART_Monogram">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+
+        <Style Selector="^:motion-full">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcBrushTransition Property="Background" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ TextBlock#PART_Label">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcBrushTransition Property="Foreground" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ arc|ArcGlyph#PART_Glyph">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcBrushTransition Property="Foreground" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ Grid#PART_TextGroup">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ Ellipse#PART_Dot">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ arc|ArcGlyph#PART_Chevron">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:SpringTransformOperationsTransition Property="RenderTransform" Spring="Snappy" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-reduced /template/ Grid#PART_TextGroup">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-reduced /template/ Ellipse#PART_Dot">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+    </ControlTheme>
+
+    <!-- Section heading and gap above it; on the rail a 1px line marks the section break instead. -->
+    <ControlTheme x:Key="{x:Type arc:SidebarSectionHeader}" TargetType="arc:SidebarSectionHeader">
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="arc:ArcMotion.Tracks" Value="True" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="arc:SidebarSectionHeader">
+                <Panel>
+                    <Border Name="PART_Separator"
+                            IsHitTestVisible="False"
+                            Height="1"
+                            VerticalAlignment="Center"
+                            Margin="8,0"
+                            Background="{DynamicResource PatChesSidebarBorderSubtleBrush}" />
+                    <Panel Name="PART_TitleRow"
+                           Height="28"
+                           VerticalAlignment="Bottom">
+                        <Border Name="PART_Fill"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="10" />
+                        <arc:SidebarOpenWidthHost Margin="12,0">
+                            <arc:ArcShrinkRow Spacing="4">
+                                <TextBlock Name="PART_Title"
+                                           Text="{TemplateBinding Title}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center"
+                                           arc:ArcShrinkRow.IsShrinkable="True" />
+                                <arc:ArcGlyph Name="PART_Chevron"
+                                              Data="{x:Static arc:SidebarIcons.ChevronDown}"
+                                              Size="12"
+                                              StrokeThickness="2"
+                                              IsVisible="{TemplateBinding IsCollapsible}"
+                                              VerticalAlignment="Center"
+                                              RenderTransformOrigin="50%,50%" />
+                            </arc:ArcShrinkRow>
+                        </arc:SidebarOpenWidthHost>
+                        <Border Name="PART_FocusRing"
+                                IsVisible="False"
+                                IsHitTestVisible="False"
+                                Margin="-4"
+                                BorderThickness="1.5"
+                                CornerRadius="14"
+                                BorderBrush="{DynamicResource PatChesSidebarAccentBrush}" />
+                    </Panel>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextMutedBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="ClipToBounds" Value="False" />
+
+        <Style Selector="^ /template/ Panel#PART_TitleRow">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:titled /template/ Panel#PART_TitleRow">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:gap /template/ Panel#PART_TitleRow">
+            <Setter Property="Margin" Value="0,10,0,0" />
+        </Style>
+        <Style Selector="^:gap:not(:titled)">
+            <Setter Property="MinHeight" Value="16" />
+        </Style>
+        <Style Selector="^ /template/ Border#PART_Separator">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="^ /template/ arc|ArcGlyph#PART_Chevron">
+            <Setter Property="RenderTransform" Value="rotate(-90deg)" />
+        </Style>
+        <Style Selector="^:expanded /template/ arc|ArcGlyph#PART_Chevron">
+            <Setter Property="RenderTransform" Value="rotate(0deg)" />
+        </Style>
+        <Style Selector="^:hovered">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSidebarTextSecondaryBrush}" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_FocusRing">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:rail /template/ Panel#PART_TitleRow">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="^:rail:gap /template/ Border#PART_Separator">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+
+        <Style Selector="^:motion-full">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcBrushTransition Property="Foreground" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ Panel#PART_TitleRow">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ Border#PART_Separator">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-full /template/ arc|ArcGlyph#PART_Chevron">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:SpringTransformOperationsTransition Property="RenderTransform" Spring="Snappy" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-reduced /template/ Panel#PART_TitleRow">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:motion-reduced /template/ Border#PART_Separator">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <arc:ArcDoubleTransition Property="Opacity" Tween="Fast" />
+                </Transitions>
+            </Setter>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

@@ -1,0 +1,49 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: VISITNUM
+      operator: is_contained_by
+      value: $tv_visitnum
+    - name: VISIT
+      operator: is_not_unique_relationship
+      value: VISITNUM
+Citations:
+  - Cited Guidance: There should be a one-to-one relationship between values of VISIT
+      and VISITNUM.
+    Document: IG v3.4
+    Section: 4.4.5
+Core:
+  Id: CDISC.SDTMIG.CG0035
+  Version: '1'
+Description: Trigger error when VISITNUM is present in TV.VISITNUM and does not have
+  a one-to-one relationship with VISIT
+Operations:
+  - domain: TV
+    id: $tv_visitnum
+    name: VISITNUM
+    operator: distinct
+Outcome:
+  Message: VISIT and VISITNUM do not have a one-to-one relationship
+  Output Variables:
+    - VISITNUM
+    - VISIT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0035
+      Version: '1'
+    Version: '2.0'
+Rule Type: Uniqueness
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Warning

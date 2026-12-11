@@ -1,0 +1,57 @@
+Authority:
+    Organization: CDISC
+Check:
+    all:
+        - name: VISIT
+          operator: non_empty
+        - name: SVPRESP
+          operator: equal_to
+          value: "Y"
+        - name: VISIT
+          operator: is_not_contained_by
+          value: $tv_visit
+Match Datasets:
+    - Name: SV
+      Keys:
+          - USUBJID
+          - VISIT
+Citations:
+    - Cited Guidance:
+          "For planned visits, values of VISIT, VISITNUM, and VISITDY must
+          be those  defined in the Trial Visits (TV) dataset (Section 7.3.1, Trial Visits)."
+      Document: IG v3.4
+      Item: ""
+      Section: 4.4.5
+Core:
+    Id: CDISC.SDTMIG.CG0031
+    Version: "1"
+Description: "Verify when VISIT is not null in any given domain and VISIT is planned (SVPRESP = 'Y'), then VISIT should be among TV.VISIT."
+Operations:
+    - domain: TV
+      id: $tv_visit
+      name: VISIT
+      operator: distinct
+Outcome:
+    Message: "For a planned visit (SVPRESP = 'Y'), non-missing VISIT value must be among those present in TV.VISIT."
+    Output Variables:
+        - VISIT
+        - VISITNUM
+References:
+    - Origin: SDTM and SDTMIG Conformance Rules
+      Rule Identifier:
+          Id: CG0031
+          Version: "1"
+      Version: "2.0"
+Rule Type: Range & Limit
+Scopes:
+    Classes:
+        Include:
+            - All
+    Domains:
+        Exclude:
+            - TV
+    Standards:
+        - Name: SDTMIG
+          Version: "3.4"
+Sensitivity: Value
+Severity: Error

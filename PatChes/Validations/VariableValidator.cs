@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
@@ -83,6 +84,12 @@ public class VariableValidator : AbstractValidator<VariableDto>
                 });
             });
 
+        RuleFor(x => x.VariableName)
+            .Empty()
+            .When(x => x.IsDuplicate)
+            .WithSeverity(Severity.Error)
+            .WithMessage("Variable name is duplicate");
+
         RuleFor(x => x.Label)
             .NotEmpty()
             .WithSeverity(Severity.Error)
@@ -91,6 +98,9 @@ public class VariableValidator : AbstractValidator<VariableDto>
             {
                 RuleFor(x => x.Label).Custom((label, context) =>
                 {
+                    if (!context.ShouldValidateStandardLabels())
+                        return;
+
                     if (!TryGetTemplateDefinition(context, context.InstanceToValidate, out var definition, out var datasetName, out var variableName))
                         return;
 

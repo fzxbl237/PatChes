@@ -1,6 +1,7 @@
 ﻿<UserControl
     d:DesignHeight="450"
     d:DesignWidth="800"
+    Loaded="OnLoaded"
     mc:Ignorable="d"
     x:Class="PatChes.Views.SdtmDefineView"
     x:DataType="vm:SdtmDefineViewModel"
@@ -9,44 +10,46 @@
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="using:PatChes.Models"
     xmlns:system="clr-namespace:System;assembly=System.Runtime"
+    xmlns:toggles="using:PatChes.Controls.Toggles"
     xmlns:vm="using:PatChes.ViewModels"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Interaction.Behaviors>
-        <EventTriggerBehavior EventName="Loaded">
-            <InvokeCommandAction Command="{Binding LoadCommand}" />
-        </EventTriggerBehavior>
-    </Interaction.Behaviors>
-    <Grid RowDefinitions="36,*">
+    <Grid RowDefinitions="Auto,*">
         <Grid ColumnDefinitions="*,Auto">
-            <atom:ThemeConfigProvider Config="{Binding SegmentedConfig}">
-                <atom:Segmented ItemsSource="{Binding SegmentedItems}" SelectedItem="{Binding SelectedSegmentedItem}" />
-            </atom:ThemeConfigProvider>
+            <toggles:SegmentedControl
+                Margin="12,0,0,0"
+                ItemsSource="{Binding SegmentedItems}"
+                SelectedItem="{Binding SelectedSegmentedItem}" />
             <atom:SplitButton
                 Command="{Binding PreviewDefineXmlCommand}"
-                Content="预览"
+                Content="{loc:UiText Preview}"
                 Grid.Column="1"
                 Icon="{antd-icons:AntDesignIconProvider Kind=EyeOutlined}"
-                Margin="0,0,12,0">
+                Margin="0,0,12,0"
+                VerticalAlignment="Center">
                 <atom:SplitButton.Flyout>
-                    <atom:Flyout Placement="Bottom">
-                        <StackPanel>
-                            <atom:MenuItem
-                                Command="{Binding ExportDefineXmlCommand}"
-                                Header="导出 XML"
-                                Icon="{antd-icons:AntDesignIconProvider Kind=ExportOutlined}" />
-                            <atom:MenuItem
-                                Command="{Binding ExportDefineExcelCommand}"
-                                Header="导出 Excel"
-                                Icon="{antd-icons:AntDesignIconProvider Kind=ExportOutlined}" />
-                            <atom:MenuItem
-                                Command="{Binding ImportDefineExcelCommand}"
-                                Header="导入 Excel"
-                                Icon="{antd-icons:AntDesignIconProvider Kind=ImportOutlined}" />
-                        </StackPanel>
-                    </atom:Flyout>
+                    <atom:MenuFlyout>
+                        <atom:MenuItem
+                            Command="{Binding ExportDefineXmlCommand}"
+                            Header="{loc:UiText ExportXml}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=ExportOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding ExportDefineExcelCommand}"
+                            Header="{loc:UiText ExportExcel}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=ExportOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding ImportDefineExcelCommand}"
+                            Header="{loc:UiText ImportExcel}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=ImportOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding DeleteProjectDataCommand}"
+                            Foreground="{atom:SharedTokenResource ColorError}"
+                            Header="{loc:UiText ClearProject}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                    </atom:MenuFlyout>
                 </atom:SplitButton.Flyout>
             </atom:SplitButton>
         </Grid>

@@ -1,0 +1,44 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: MS
+      operator: exists
+    - name: MB
+      operator: not_exists
+Citations:
+  - Cited Guidance: The domain pair uses DOMAIN as an Identifier to group parent records
+      (e.g., MB) from child records (e.g., MS) and enables a dataset-level relationship
+      to be described in RELREC.
+    Document: IG v3.4
+    Item: Item 1, bullet 5
+    Section: '2.6'
+  - Cited Guidance: MS is used for representing data from drug susceptibility testing
+      on the organisms identified in MB.
+    Document: IG v3.4
+    Section: 6.3.5.4
+Core:
+  Id: CDISC.SDTMIG.CG0191
+  Version: '1'
+Description: Trigger error if MS dataset is present and MB dataset is not present.
+Outcome:
+  Message: The MB dataset is not present when the MS dataset is present.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0191
+      Version: '1'
+    Version: '2.0'
+Rule Type: Domain Presence Check
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - MS
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Warning

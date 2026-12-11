@@ -22,6 +22,7 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
 {
     private readonly IDefineIssueService _defineIssueService;
     private readonly ICurrentProjectService _currentProjectService;
+    private readonly IProjectConfigService _projectConfigService;
     private readonly IDialogHostService _dialogHostService;
     private readonly IMessageService _messageService;
     private readonly INotificationService _notificationService;
@@ -35,6 +36,7 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
     public DefineIssuesViewModel(
         IDefineIssueService defineIssueService,
         ICurrentProjectService currentProjectService,
+        IProjectConfigService projectConfigService,
         IDialogHostService dialogHostService,
         IMessageService messageService,
         INotificationService notificationService,
@@ -42,6 +44,7 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
     {
         _defineIssueService = defineIssueService;
         _currentProjectService = currentProjectService;
+        _projectConfigService = projectConfigService;
         _dialogHostService = dialogHostService;
         _messageService = messageService;
         _notificationService = notificationService;
@@ -66,7 +69,8 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
     [RelayCommand]
     private async Task ValidateDefineXmlAsync()
     {
-        if (_currentProjectService.CurrentProject == null)
+        var project = _currentProjectService.CurrentProject;
+        if (project == null)
         {
             _messageService.Error("Please select a project before validating Define XML.");
             return;
@@ -74,8 +78,25 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
 
         try
         {
+            var currentConfig = await _projectConfigService.GetDtoByProjectIdAsync(project.Id);
+            var dialogResult = await _dialogHostService.ShowDialogAsync("DefineValidationConfigDialog", new DialogParameters
+            {
+                { "Title", UiText.Get(UiTextKey.DefineValidationConfigTitle) },
+                { "Project", project },
+                { "CdiscDataType", _currentProjectService.CdiscDataType },
+                { "Config", currentConfig }
+            });
+            if (dialogResult.Result != DialogButtonResult.OK ||
+                dialogResult.Parameters == null ||
+                !dialogResult.Parameters.ContainsKey("Config"))
+                return;
+
+            var confirmedConfig = dialogResult.Parameters.GetValue<ProjectConfigDto>("Config");
+            confirmedConfig.ProjectId = project.Id;
+
             await ExecuteLoadingAsync(async () =>
             {
+                await _projectConfigService.SaveAsync(confirmedConfig);
                 var result = await _defineXmlValidationService.ValidateAsync();
                 await LoadDataAsync();
                 _notificationService.Success(
@@ -84,6 +105,7 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
         }
         catch (Exception exception)
         {
+            Console.Error.WriteLine($"Define XML validation failed: {exception}");
             _notificationService.Error("Define XML validation failed", exception.Message);
         }
     }
@@ -126,8 +148,8 @@ public partial class DefineIssuesViewModel : ConfirmNavigationViewModelBase
 
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Selected Define Issues" },
-            { "Message", $"Are you sure you want to delete {selectedIds.Count} issue(s)?" }
+            { "Title", UiText.Get(UiTextKey.DeleteSelectedDefineIssuesTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteSelectedDefineIssuesMessage), selectedIds.Count) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;

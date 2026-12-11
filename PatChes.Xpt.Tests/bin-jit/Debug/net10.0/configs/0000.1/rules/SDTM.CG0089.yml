@@ -1,0 +1,49 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --OCCUR
+      operator: non_empty
+    - name: --PRESP
+      operator: not_equal_to
+      value: "Y"
+Citations:
+  - Cited Guidance: 'Events[--PRESP][An indication that the event was prospectively stated or detailed on the CRF. Values should be "Y" or null.]|Events|[--OCCUR][An indication as to whether a prespecified event has occurred.]'
+    Document: Model v2.0
+    Section: Events
+  - Cited Guidance: 'Interventions[--PRESP][An indication that the intervention was prospectively stated or detailed on the CRF. Values should be "Y" or null.]|Interventions[--OCCUR][An indication as to whether a prespecified intervention has occurred.]'
+    Document: Model v2.0
+    Section: Interventions  
+Core:
+  Id: CDISC.SDTMIG.CG0089
+  Version: '1'
+Description: Raise an error when --OCCUR is not empty and --PRESP is not equal to
+  "Y".
+Outcome:
+  Message: --PRESP should be populated as "Y" when --OCCUR is provided.
+  Output Variables:
+    - --PRESP
+    - --OCCUR
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0089
+      Version: '1'
+    Version: '2.0'
+Rule Type: Consistency
+Scopes:
+  Classes:
+    Include:
+      - Events
+      - Interventions
+  Domains:
+    Exclude:
+      - AE
+      - DS
+      - DV
+      - EX
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

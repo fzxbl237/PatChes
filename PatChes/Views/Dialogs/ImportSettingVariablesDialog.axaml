@@ -7,21 +7,22 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel MinWidth="860" Spacing="16">
         <atom:TextBlock
-            Foreground="#667085"
-            Text="Left side lists Variables from the settings database that are not in the current project's Datasets. Move them right, then confirm to import." />
+            Foreground="{DynamicResource PatChesMutedTextBrush}"
+            Text="{loc:UiText ImportVariablesHint}" />
         <atom:ListTransfer
             IsFilterEnabled="True"
             ItemsSource="{Binding Variables}"
             ListHeight="360"
             ListWidth="400"
-            SourceTitle="Available Variables"
+            SourceTitle="{loc:UiText AvailableVariables}"
             TargetKeys="{Binding TargetKeys, Mode=TwoWay}"
-            TargetTitle="Variables to import" />
+            TargetTitle="{loc:UiText VariablesToImport}" />
         <StackPanel
             HorizontalAlignment="Right"
             Orientation="Horizontal"
@@ -29,11 +30,12 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="Cancel" />
+                Content="{loc:UiText Cancel}" />
             <atom:Button
-                ButtonType="Primary"
+                Color="Default"
                 Command="{Binding SaveCommand}"
-                Content="Import" />
+                Content="{loc:UiText ImportAction}"
+                Variant="Solid" />
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -26,7 +26,6 @@ using CommunityToolkit.Mvvm.Input;
 using DynamicData;
 using DynamicData.Binding;
 using FluentValidation;
-using MapsterMapper;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using NavigationContext = AsyncNavigation.NavigationContext;
@@ -45,7 +44,6 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     private readonly IDialogHostService _dialogHostService;
     private readonly PatChes.Services.IDialogService _dialogService;
     private readonly ICurrentProjectService _currentProjectService;
-    private readonly IMapper _mapper;
     private readonly IValidator<CommentDto> _validator;
     private readonly IReferenceDeletionService _referenceDeletionService;
     private readonly ILookupStore _lookupStore;
@@ -80,7 +78,6 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         IDialogHostService dialogHostService,
         PatChes.Services.IDialogService dialogService,
         ICurrentProjectService currentProjectService,
-        IMapper mapper,
         IValidator<CommentDto> validator,
         IReferenceDeletionService referenceDeletionService,
         ILookupStore lookupStore)
@@ -95,7 +92,6 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         _dialogHostService = dialogHostService;
         _dialogService = dialogService;
         _currentProjectService = currentProjectService;
-        _mapper = mapper;
         _validator = validator;
         _referenceDeletionService = referenceDeletionService;
         _lookupStore = lookupStore;
@@ -144,19 +140,6 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        var duplicateFlagProperty = e.PropertyName switch
-        {
-            nameof(CommentDto.IsUniqueIdDuplicate) => nameof(CommentDto.UniqueId),
-            nameof(CommentDto.IsDescriptionDuplicate) => nameof(CommentDto.Description),
-            _ => null
-        };
-
-        if (duplicateFlagProperty != null)
-        {
-            Observable.StartAsync(() => _validator.ValidateDtoAsync(commentDto, duplicateFlagProperty));
-            return;
-        }
-
         if (e.PropertyName is not (
                 nameof(CommentDto.UniqueId) or
                 nameof(CommentDto.Description) or
@@ -171,13 +154,19 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             switch (e.PropertyName)
             {
                 case nameof(CommentDto.UniqueId):
-                    MarkDuplicates();
+                {
+                    var (uniqueIdChanged, descriptionChanged) = MarkDuplicates(_sourceCache.Items);
                     await _validator.ValidateDtoAsync(commentDto, nameof(CommentDto.UniqueId));
+                    await RevalidateDuplicateChangesAsync(uniqueIdChanged, descriptionChanged, commentDto, nameof(CommentDto.UniqueId));
                     break;
+                }
                 case nameof(CommentDto.Description):
-                    MarkDuplicates();
+                {
+                    var (uniqueIdChanged, descriptionChanged) = MarkDuplicates(_sourceCache.Items);
                     await _validator.ValidateDtoAsync(commentDto, nameof(CommentDto.Description));
+                    await RevalidateDuplicateChangesAsync(uniqueIdChanged, descriptionChanged, commentDto, nameof(CommentDto.Description));
                     break;
+                }
                 case nameof(CommentDto.DocumentUniqueId):
                     ApplyDocument(commentDto, commentDto.DocumentUniqueId);
                     await _validator.ValidateDtoAsync(commentDto, nameof(CommentDto.Pages),nameof(CommentDto.DocumentUniqueId));
@@ -212,7 +201,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             return;
 
         var inserted = await _documentService.InsertDocumentAsync(documentDto);
-        commentDto.Document = _mapper.Map<Document>(inserted);
+        commentDto.Document = inserted.ToEntity();
         commentDto.DocumentId = inserted.Id;
         commentDto.DocumentUniqueId = inserted.UniqueId;
         await _commentService.UpdateCommentAsync(commentDto);
@@ -224,13 +213,13 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         if (commentDto.Document == null)
             return;
 
-        var result = await _dialogService.ShowEditDocumentModelAsync(_mapper.Map<DocumentDto>(commentDto.Document));
+        var result = await _dialogService.ShowEditDocumentModelAsync(commentDto.Document.ToDto());
         if (result.Result != DialogButtonResult.Yes ||
             !result.Parameters.TryGetValue<DocumentDto>("Model", out var documentDto))
             return;
 
         await _documentService.UpdateDocumentAsync(documentDto);
-        commentDto.Document = _mapper.Map<Document>(documentDto);
+        commentDto.Document = documentDto.ToEntity();
         commentDto.DocumentId = documentDto.Id;
         commentDto.DocumentUniqueId = documentDto.UniqueId;
     }
@@ -256,7 +245,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     {
         var dialogParameters = new DialogParameters
         {
-            { "Title", "Add Comment" }
+            { "Title", UiText.Get(UiTextKey.AddCommentTitle) }
         };
 
 
@@ -267,10 +256,11 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         commentDto.ProjectId = _currentProjectService.CurrentProject.Id;
         commentDto.CdiscDataType = _currentProjectService.CdiscDataType;
         var insertedComment = await _commentService.InsertCommentAsync(commentDto);
-        await _validator.ValidateDtoAsync(insertedComment);
         RegisterCommentDtoPropertyChanged(insertedComment);
         _sourceCache.AddOrUpdate(insertedComment);
-        MarkDuplicates();
+        var (addUniqueChanged, addDescChanged) = MarkDuplicates(_sourceCache.Items);
+        await _validator.ValidateDtoAsync(insertedComment);
+        await RevalidateDuplicateChangesAsync(addUniqueChanged, addDescChanged, insertedComment);
         ScrollTarget = insertedComment;
         _messageService.Success("Comment added successfully.");
     }
@@ -280,15 +270,19 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
     {
         var dialogParameters = new DialogParameters
         {
-            { "Title", "Modify Comment" },
-            { "Model", _mapper.Map<CommentDto>(comment) }
+            { "Title", UiText.Get(UiTextKey.ModifyCommentTitle) },
+            { "Model", comment.CopyForEdit() }
         };
         var result = await _dialogHostService.ShowDialogAsync("CommentDialog",dialogParameters);
         if (!result.Parameters.TryGetValue<CommentDto>("Model", out var commentDto) || _currentProjectService.CurrentProject == null)
             return;
         await _commentService.UpdateCommentAsync(commentDto);
+        UnregisterCommentDtoPropertyChanged(comment);
+        RegisterCommentDtoPropertyChanged(commentDto);
         _sourceCache.AddOrUpdate(commentDto);
-        MarkDuplicates();
+        var (editUniqueChanged, editDescChanged) = MarkDuplicates(_sourceCache.Items);
+        await _validator.ValidateDtoAsync(commentDto);
+        await RevalidateDuplicateChangesAsync(editUniqueChanged, editDescChanged, commentDto);
         HasChanges = false;
         _messageService.Success("Comment updated successfully.");
     }
@@ -360,7 +354,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         await _commentService.DeleteCommentAsync(comment, clearReferences.Value);
         UnregisterCommentDtoPropertyChanged(commentDto);
         _sourceCache.Remove(commentDto);
-        MarkDuplicates();
+        await RefreshDuplicatesValidationAsync();
         _messageService.Success("Comment deleted successfully.");
     }
 
@@ -376,8 +370,8 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
 
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Selected Comments" },
-            { "Message", $"Are you sure you want to delete {selectedComments.Count} selected comment(s)? All references will be cleared." }
+            { "Title", UiText.Get(UiTextKey.DeleteSelectedCommentsTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteSelectedCommentsMessage), selectedComments.Count) }
         });
         if (result.Result != DialogButtonResult.OK || _currentProjectService.CurrentProject == null)
             return;
@@ -392,28 +386,55 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
         foreach (var commentDto in selectedComments)
             UnregisterCommentDtoPropertyChanged(commentDto);
         _sourceCache.Remove(selectedComments);
-        MarkDuplicates();
+        await RefreshDuplicatesValidationAsync();
         _notificationService.Success($"{selectedComments.Count} comment(s) deleted successfully.");
     }
 
-    private void MarkDuplicates()
+    private static (List<CommentDto> UniqueIdChanged, List<CommentDto> DescriptionChanged) MarkDuplicates(IEnumerable<CommentDto> items)
     {
-        var comments = _sourceCache.Items;
-        foreach (var comment in comments)
+        var comments = items as IList<CommentDto> ?? items.ToList();
+        var uniqueIdChanged = comments.SyncDuplicates(
+            o => o.UniqueId?.Trim() ?? string.Empty,
+            o => o.IsUniqueIdDuplicate,
+            (comment, isDuplicate) => comment.IsUniqueIdDuplicate = isDuplicate,
+            key => key.Length > 0,
+            StringComparer.OrdinalIgnoreCase);
+
+        var descriptionChanged = comments.SyncDuplicates(
+            o => o.Description?.Trim() ?? string.Empty,
+            o => o.IsDescriptionDuplicate,
+            (comment, isDuplicate) => comment.IsDescriptionDuplicate = isDuplicate,
+            key => key.Length > 0,
+            StringComparer.OrdinalIgnoreCase);
+
+        return (uniqueIdChanged, descriptionChanged);
+    }
+
+    private async Task RefreshDuplicatesValidationAsync()
+    {
+        var (uniqueIdChanged, descriptionChanged) = MarkDuplicates(_sourceCache.Items);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, descriptionChanged);
+    }
+
+    private async Task RevalidateDuplicateChangesAsync(
+        List<CommentDto> uniqueIdChanged,
+        List<CommentDto> descriptionChanged,
+        CommentDto? exclude = null,
+        string? excludeProperty = null)
+    {
+        foreach (var affected in uniqueIdChanged)
         {
-            comment.IsUniqueIdDuplicate = false;
-            comment.IsDescriptionDuplicate = false;
+            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(CommentDto.UniqueId)))
+                continue;
+            await _validator.ValidateDtoAsync(affected, nameof(CommentDto.UniqueId));
         }
 
-        comments.MarkDuplicates(
-            o => o.UniqueId ?? string.Empty,
-            (comment, isDuplicate) => comment.IsUniqueIdDuplicate = isDuplicate,
-            key => !string.IsNullOrWhiteSpace(key));
-
-        comments.MarkDuplicates(
-            o => o.Description ?? string.Empty,
-            (comment, isDuplicate) => comment.IsDescriptionDuplicate = isDuplicate,
-            key => !string.IsNullOrWhiteSpace(key));
+        foreach (var affected in descriptionChanged)
+        {
+            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(CommentDto.Description)))
+                continue;
+            await _validator.ValidateDtoAsync(affected, nameof(CommentDto.Description));
+        }
     }
 
     [RelayCommand]
@@ -490,8 +511,8 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
 
         var dialogParameters = new DialogParameters
         {
-            { "Title", "You have unsaved changes" },
-            { "Message", "Do you want to save changes before leaving?" }
+            { "Title", UiText.Get(UiTextKey.UnsavedChangesTitle) },
+            { "Message", UiText.Get(UiTextKey.UnsavedChangesMessage) }
         };
 
         var result = await _dialogHostService.ShowDialogAsync("UnsavedChangesDialog", dialogParameters);
@@ -527,6 +548,7 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             var comments = await _commentService.GetAllCommentDtosAsync();
             cancellationToken.ThrowIfCancellationRequested();
             await ApplyReferencedFlagsAsync(comments);
+            MarkDuplicates(comments);
             foreach (var commentDto in comments)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -549,7 +571,6 @@ public partial class CommentsViewModel : ConfirmNavigationViewModelBase
             cache.Clear();
             cache.AddOrUpdate(list);
         });
-        MarkDuplicates();
         HasChanges = false;
     }
 }

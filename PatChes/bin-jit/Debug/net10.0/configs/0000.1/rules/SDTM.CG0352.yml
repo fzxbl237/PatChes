@@ -1,0 +1,42 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --DTHREL
+      operator: exists
+Citations:
+  - Cited Guidance: 'The following SDTM variables, defined for use in non-clinical
+      studies (SEND), must  NEVER be used in the submission of SDTM-based data for
+      human clinical trials: --DTHREL (Findings) --EXCLFL (Findings) --REASEX (Findings)
+      --DETECT (Findings)'
+    Document: Model v1.4
+    Item: '   '
+    Section: '2.7'
+Core:
+  Id: CDISC.SDTMIG.CG0352
+  Version: '1'
+Description: Verifying presence of SEND variable --DTHREL
+Outcome:
+  Message: --DTHREL must never be used in SDTM-based data for human clinical trials
+  Output Variables:
+    - "--DTHREL"
+ 
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0352
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Variable
+Severity: Error

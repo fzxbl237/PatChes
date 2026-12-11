@@ -31,7 +31,7 @@ public partial class AssignVariablesViewModel(IVariableService variableService) 
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "关联 Variables");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.AssignVariablesTitle));
         var variables = await variableService.GetAllVariableDtosAsync();
         Variables = variables
             .Where(variable => variable.MethodId == 0)

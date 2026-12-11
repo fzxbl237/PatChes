@@ -1,0 +1,94 @@
+<UserControl
+    d:DesignHeight="450"
+    d:DesignWidth="540"
+    mc:Ignorable="d"
+    x:Class="PatChes.Views.Dialogs.DefineValidationConfigDialog"
+    x:DataType="vm:DefineValidationConfigViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:atom="https://atomui.net"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:PatChes.ViewModels.Dialogs"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="16" Width="500">
+        <StackPanel
+            Orientation="Horizontal"
+            Spacing="10"
+            VerticalAlignment="Center">
+            <atom:Tag
+                TagColor="blue"
+                Text="{Binding ProjectCode}"
+                VerticalAlignment="Center" />
+            <atom:TextBlock
+                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                Text="{Binding ProtocolCode}"
+                VerticalAlignment="Center" />
+            <atom:Tag IsVisible="{Binding IsXptValidation}" Text="{Binding XptDataType}" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <atom:Form
+            HorizontalAlignment="Stretch"
+            LabelAlign="Right"
+            LabelColInfo="160"
+            LabelWrapping="Wrap"
+            WrapperColInfo="*">
+            <atom:FormItem
+                FieldName="ValidationEngine"
+                LabelText="{loc:UiText ValidationEngine}">
+                <atom:ComboBox
+                    HorizontalAlignment="Stretch"
+                    ItemsSource="{Binding ValidationEngines}"
+                    SelectedItem="{Binding Config.ValidationEngine, Mode=TwoWay}"
+                    x:Name="ValidationEnginePicker" />
+            </atom:FormItem>
+            <atom:FormItem
+                FieldName="DataStandardVersion"
+                LabelText="{loc:UiText DataStandardVersion}">
+                <atom:ComboBox
+                    HorizontalAlignment="Stretch"
+                    ItemsSource="{Binding DataStandardVersions}"
+                    SelectedItem="{Binding Config.DataStandardVersion, Mode=TwoWay}"
+                    x:Name="DataStandardPicker" />
+            </atom:FormItem>
+            <atom:FormItem
+                FieldName="SdtmCtVersion"
+                LabelText="{loc:UiText SdtmCtVersion}">
+                <atom:ComboBox
+                    HorizontalAlignment="Stretch"
+                    ItemsSource="{Binding SdtmCtVersions}"
+                    SelectedItem="{Binding Config.SdtmCtVersion, Mode=TwoWay}"
+                    x:Name="SdtmCtPicker" />
+            </atom:FormItem>
+        </atom:Form>
+
+        <StackPanel IsVisible="{Binding IsXptValidation}" Spacing="6">
+            <atom:CheckBox
+                Content="{Binding IncludeCustomRulesLabel}"
+                IsChecked="{Binding IncludeCustomRules, Mode=TwoWay}"
+                x:Name="IncludeCustomRulesCheckBox" />
+            <TextBlock Foreground="{DynamicResource PatChesMutedTextBrush}" Text="{loc:UiText XptValidationSaveToProjectConfig}" TextWrapping="Wrap" />
+            <TextBlock Foreground="{DynamicResource PatChesMutedTextBrush}" IsVisible="{Binding UsesLatestAdamCt}"
+                       Text="{loc:UiText XptValidationLatestAdamCt}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel
+            HorizontalAlignment="Right"
+            Orientation="Horizontal"
+            Spacing="12">
+            <atom:Button
+                ButtonType="Default"
+                Command="{Binding CancelCommand}"
+                Content="{loc:UiText Cancel}"
+                x:Name="CancelValidationSetup" />
+            <atom:Button
+                Color="Default"
+                Command="{Binding ConfirmCommand}"
+                Content="{loc:UiText XptValidationConfirmAndRun}"
+                Icon="{antd-icons:AntDesignIconProvider Kind=SafetyCertificateOutlined}"
+                Variant="Solid"
+                x:Name="ConfirmValidationSetup" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

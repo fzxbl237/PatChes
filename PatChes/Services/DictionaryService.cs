@@ -7,47 +7,79 @@ using PatChes.Models;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services.Interface;
-using MapsterMapper;
 using SqlSugar;
+using static PatChes.Services.VariableService;
 
 namespace PatChes.Services;
 
-public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService currentProjectService,IIssueService issueService, IMapper mapper, ILookupStore lookupStore) : IDictionaryService
+public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService currentProjectService,IIssueService issueService, ILookupStore lookupStore) : IDictionaryService
 {
+    internal const string BundledCatalogConnectionId = "bundled-dictionary-catalog";
+
+    private SqlSugarScopeProvider GetDictionaryCatalog()
+    {
+        var tenant = sqlSugar.AsTenant();
+        return tenant.GetConnectionScope(tenant.IsAnyConnection(BundledCatalogConnectionId) ? BundledCatalogConnectionId : "setting");
+    }
+
     private CdiscDataType CurrentDataType => currentProjectService.CdiscDataType;
     private int CurrentProjectId => currentProjectService.CurrentProject?.Id ?? 0;
     
     public async Task<List<Dictionary>> GetAllDictionariesAsync()
     {
+        var (projectId, dataType) = (CurrentProjectId, CurrentDataType);
         return await sqlSugar.Queryable<Dictionary>()
-            .Where(x => x.ProjectId == CurrentProjectId && x.CdiscDataType == CurrentDataType)
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType)
             .OrderBy(x => x.Id)
             .ToListAsync();
     }
 
     public async Task<List<Dictionary>> GetAllDictionariesWithoutErrorAsync()
     {
+        var (projectId, dataType) = (CurrentProjectId, CurrentDataType);
         return await sqlSugar.Queryable<Dictionary>()
-            .Where(x => x.ProjectId == CurrentProjectId && x.CdiscDataType == CurrentDataType && !x.HasErrors)
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && !x.HasErrors)
             .OrderBy(x => x.Id)
             .ToListAsync();
     }
 
     public async Task<List<DictionaryDto>> GetAllDictionaryDtosAsync()
     {
-        var dictionaryDtos = await sqlSugar.Queryable<Dictionary>()
-            .Where(x => x.ProjectId == CurrentProjectId && x.CdiscDataType == CurrentDataType)
-            .OrderBy(x => x.Id)
-            .Select<DictionaryDto>()
-            .ToListAsync();
-        await issueService.RestoreIssuesAsync(dictionaryDtos, nameof(DictionaryDto), dto => dto.Id);
+        var (projectId, dataType) = (CurrentProjectId, CurrentDataType);
+        const string sql = """
+            SELECT Id, UniqueId, Name, DataType, DictionaryName, Version, HasErrors, CdiscDataType, ProjectId
+            FROM [Dictionary]
+            WHERE ProjectId = @projectId AND CdiscDataType = @dataType
+            ORDER BY Id
+            """;
+        var dictionaryDtos = new List<DictionaryDto>();
+        using (var reader = await OpenProjectMetadataReaderAsync(sqlSugar, sql, projectId, dataType))
+        {
+            while (reader.Read())
+            {
+                dictionaryDtos.Add(new DictionaryDto
+                {
+                    Id = reader.GetInt32(0),
+                    UniqueId = GetStringOrNull(reader, 1),
+                    Name = GetStringOrNull(reader, 2),
+                    DataType = GetStringOrNull(reader, 3),
+                    DictionaryName = GetStringOrNull(reader, 4),
+                    Version = GetStringOrNull(reader, 5),
+                    HasErrors = GetBooleanOrDefault(reader, 6),
+                    CdiscDataType = (CdiscDataType)reader.GetInt32(7),
+                    ProjectId = reader.GetInt32(8)
+                });
+            }
+        }
+        await issueService.RestoreErrorsAsync(dictionaryDtos, nameof(DictionaryDto), static dto => dto.Id);
         return dictionaryDtos;
     }
 
     public async Task<List<DictionaryDto>> GetAllDictionaryDtosWithoutErrorAsync()
     {
+        var (projectId, dataType) = (CurrentProjectId, CurrentDataType);
         return await sqlSugar.Queryable<Dictionary>()
-            .Where(x => x.ProjectId == CurrentProjectId && x.CdiscDataType == CurrentDataType && !x.HasErrors)
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && !x.HasErrors)
             .OrderBy(x => x.Id)
             .Select<DictionaryDto>()
             .ToListAsync();
@@ -64,7 +96,7 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
         if (string.IsNullOrWhiteSpace(dictionaryName))
             return [];
 
-        return await sqlSugar.Queryable<DictionaryVersion>()
+        return await GetDictionaryCatalog().Queryable<DictionaryVersion>()
             .Where(x => x.DictionaryName == dictionaryName)
             .OrderBy(x => x.Version)
             .Select(x => x.Version)
@@ -73,7 +105,7 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
 
     public async Task<List<string>> GetAllDictionaryNamesAsync()
     {
-        return await sqlSugar.Queryable<DictionaryVersion>()
+        return await GetDictionaryCatalog().Queryable<DictionaryVersion>()
             .Where(x => !string.IsNullOrWhiteSpace(x.DictionaryName))
             .Select(x=>x.DictionaryName!)
             .Distinct()
@@ -82,8 +114,9 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
 
     public async Task<bool> DictionaryExistsAsync(string dictionaryUniqueId)
     {
+        var (projectId, dataType) = (CurrentProjectId, CurrentDataType);
         return await sqlSugar.Queryable<Dictionary>()
-            .AnyAsync(x => x.ProjectId == CurrentProjectId && x.CdiscDataType == CurrentDataType && x.UniqueId == dictionaryUniqueId);
+            .AnyAsync(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.UniqueId == dictionaryUniqueId);
     }
 
     public async Task<Dictionary?> GetDictionaryByIdAsync(int id)
@@ -94,7 +127,7 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
 
     public async Task<Dictionary> InsertDictionaryAsync(DictionaryDto dictionary)
     {
-        var entity = mapper.Map<Dictionary>(dictionary);
+        var entity = dictionary.ToEntity();
         var result = await sqlSugar.Insertable(entity).ExecuteReturnEntityAsync();
         await lookupStore.RefreshAsync(LookupKind.Dictionary);
         return result;
@@ -102,7 +135,7 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
 
     public async Task<Dictionary> UpdateDictionaryAsync(DictionaryDto dictionary)
     {
-        var entity = mapper.Map<Dictionary>(dictionary);
+        var entity = dictionary.ToEntity();
         var result = await sqlSugar.Updateable(entity).ExecuteReturnEntityAsync();
         await lookupStore.RefreshAsync(LookupKind.Dictionary);
         return result;
@@ -161,7 +194,7 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
                 .ExecuteCommandAsync();
         }
 
-        var entity = mapper.Map<Dictionary>(dictionary);
+        var entity = dictionary.ToEntity();
         var result = await sqlSugar.Deleteable(entity).ExecuteCommandAsync();
         await lookupStore.RefreshAsync(LookupKind.Dictionary);
         return result;
@@ -169,7 +202,7 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
 
     public async Task<int> SaveDictionariesAsync(List<DictionaryDto> dictionaries)
     {
-        var list = mapper.Map<List<Dictionary>>(dictionaries);
+        var list = dictionaries.Select(static dto => dto.ToEntity()).ToList();
         var storage = await sqlSugar.Storageable(list).ToStorageAsync();
         var inserted = await storage.AsInsertable.ExecuteCommandAsync();
         var updated = await storage.AsUpdateable.ExecuteCommandAsync();

@@ -1,0 +1,41 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: ARMNRS
+      operator: non_empty
+    - name: RFENDTC
+      operator: non_empty
+Citations:
+  - Cited Guidance: 'Required for all randomized subjects; null for screen failures or unassigned subjects.'
+    Document: IG v3.4
+    Item: Specification
+    Section: '5.2'
+Core:
+  Id: CDISC.SDTMIG.CG0530
+  Version: '1'
+Description: Raise an error when ARMNRS is not blank and RFENDTC is provided.
+Outcome:
+  Message: RFENDTC is not blank when ARMNRS is provided.
+  Output Variables:
+    - ARMNRS
+    - RFENDTC
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0530
+      Version: '1'
+    Version: '2.0'
+Rule Type: Consistency
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - DM
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

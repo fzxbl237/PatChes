@@ -20,7 +20,7 @@ public interface IDatasetService
     Task<List<DatasetDto>> GetAllDatasetDtosWithoutErrorAsync();
     Task<DatasetDto> InsertDatasetAsync(DatasetDto datasetDto);
     
-    Task<bool> InsertDatasetsAsync(List<Dataset> datasets);
+    Task<bool> InsertDatasetsAsync(List<Dataset> datasets, ISqlSugarClient? projectDb = null);
     
     Task<int> UpdateDatasetAsync(DatasetDto datasetDto);
     Task<int> SaveDatasetsAsync(IReadOnlyList<DatasetDto> datasetDtos);

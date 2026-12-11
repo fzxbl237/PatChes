@@ -1,0 +1,38 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: SVPRESP
+      operator: not_equal_to
+      value: "Y"
+    - name: SVPRESP
+      operator: non_empty
+Citations:
+  - Cited Guidance: Values should be "Y" or null.
+    Document: SDTM v2.0
+    Section: Subject Visits
+Core:
+  Id: CDISC.SDTMIG.CG0653
+  Version: '1'
+Description: Raise an error when SVPRESP not "Y" or null.
+Outcome:
+  Message: SVPRESP is not null and not equal to "Y". Values should be "Y" or null.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0653
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - SV
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

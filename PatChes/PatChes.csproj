@@ -2,14 +2,18 @@
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
         <TargetFramework>net10.0</TargetFramework>
-        <Version>0.0.1</Version>
+        <Version>0.0.7</Version>
         <Nullable>enable</Nullable>
         <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
         <ApplicationManifest>app.manifest</ApplicationManifest>
+        <ApplicationIcon>Assets\patches_icon_petal_star.ico</ApplicationIcon>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <!-- The full Build target embeds and compiles Avalonia XAML before ILC. -->
+        <UseOptimizedPublish Condition="'$(PublishAot)' == 'true' and '$(UseOptimizedPublish)' == ''">false</UseOptimizedPublish>
     </PropertyGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="PatChes.Xpt.Tests" />
         <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
             <_Parameter1>PatChesVersion</_Parameter1>
             <_Parameter2>$(Version)</_Parameter2>
@@ -18,23 +22,29 @@
 
     <ItemGroup>
         <PackageReference Include="AsyncNavigation.Avalonia" Version="2.0.2" />
-        <PackageReference Include="AtomUI.Desktop.Controls" Version="6.2.15" />
-        <PackageReference Include="AtomUI.Desktop.Controls.DataGrid" Version="6.2.15" />
-        <PackageReference Include="Avalonia" Version="12.1.6" />
+        <PackageReference Include="AtomUI.Desktop.Controls" Version="6.3.3" />
+        <PackageReference Include="AtomUI.Desktop.Controls.DataGrid" Version="6.3.3" />
+        <PackageReference Include="AtomUI.Desktop.Controls.DataGrid.Themes.AntDesign" Version="6.3.3" />
+        <PackageReference Include="AtomUI.Desktop.Controls.Themes.AntDesign" Version="6.3.3" />
+        <PackageReference Include="AtomUI.Fonts.AlibabaSans" Version="6.3.2" />
+        <PackageReference Include="AtomUI.Icons.IconPark" Version="6.3.2" />
+        <PackageReference Include="Avalonia" Version="12.2.1" />
         <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
-        <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
-        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+        <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
         <PackageReference Include="ClosedXML" Version="0.105.1" />
         <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+        <PackageReference Include="Docnet.Core" Version="2.6.0" />
         <PackageReference Include="DynamicData" Version="9.4.33" />
         <PackageReference Include="FluentValidation" Version="12.1.1" />
+        <PackageReference Include="GeneralUpdate.Core" Version="10.5.0" />
         <PackageReference Include="LiteDB" Version="6.0.0-prerelease.77" />
-        <PackageReference Include="Mapster" Version="9.0.0-pre01" />
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.1" />
         <PackageReference Include="MiniExcel" Version="2.0.0-preview.2" />
         <PackageReference Include="PdfPig" Version="0.1.15-alpha-20260328-e5c04" />
         <PackageReference Include="ReactiveUI.Avalonia" Version="12.1.0" />
+        <PackageReference Include="SharpCompress" Version="1.0.0" />
         <PackageReference Include="SqlSugarCore" Version="5.1.4.211-preview01" />
         <PackageReference Include="Xaml.Behaviors.Avalonia" Version="12.0.0.1" />
     </ItemGroup>
@@ -47,16 +57,22 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\Validator.Api\Validator.Api.csproj" />
-      <ProjectReference Include="..\Validator.Core\Validator.Core.csproj" />
-      <ProjectReference Include="..\Validator.Data\Validator.Data.csproj" />
-      <ProjectReference Include="..\Validator.Define\Validator.Define.csproj" />
-      <ProjectReference Include="..\WhereClause\WhereClause.csproj" />
+      <ProjectReference Include="..\Pinnacle21\src\Define.Validator\Define.Validator.csproj" />
+      <ProjectReference Include="..\Pinnacle21\src\Validator.Core\Validator.Core.csproj" />
+      <ProjectReference Include="..\Pinnacle21\src\Validator.Data\Validator.Data.csproj" />
     </ItemGroup>
 
     <ItemGroup>
       <AvaloniaResource Include="Assets\paches_square.png" />
       <AvaloniaResource Include="Assets\define2-1-0.xsl" />
+      <Content Include="Assets\define2-1-0.xsl">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </Content>
+      <Content Include="Assets\cdisc_setting.db">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </Content>
       <Content Include="Assets\DefineXmlSchema\**\*.xsd">
         <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       </Content>
@@ -69,8 +85,8 @@
     </ItemGroup>
 
     <ItemGroup>
-      <None Remove="Assets\patches_logo_alp.png" />
-      <AvaloniaResource Include="Assets\patches_logo_alp.png" />
+      <AvaloniaResource Include="Assets\patches_logo_petal_star.png" />
+      <AvaloniaResource Include="Assets\patches_icon_petal_star.ico" />
     </ItemGroup>
 
 </Project>

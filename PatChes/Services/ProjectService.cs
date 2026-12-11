@@ -1,95 +1,202 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.Dto;
+using PatChes.Models.Enums;
 using PatChes.Services.Interface;
 using LiteDB;
-using MapsterMapper;
 using SqlSugar;
 
 namespace PatChes.Services;
 
-public class ProjectService(
-    SqlSugarScope sqlSugar,
-    IMapper mapper,
-    IIssueService issueService,
-    IDatasetService datasetService,
-    ILookupStore lookupStore,
-    ILiteDatabase liteDatabase) : IProjectService
+public class ProjectService : IProjectService
 {
+    private readonly Lazy<SqlSugarScope> _sqlSugar;
+    private readonly Lazy<IIssueService> _issueService;
+    private readonly Lazy<IDatasetService> _datasetService;
+    private readonly Lazy<ILiteDatabase> _liteDatabase;
+
+    public ProjectService(
+        SqlSugarScope sqlSugar,
+        IIssueService issueService,
+        IDatasetService datasetService,
+        ILiteDatabase liteDatabase)
+        : this(
+            new Lazy<SqlSugarScope>(sqlSugar),
+            new Lazy<IIssueService>(issueService),
+            new Lazy<IDatasetService>(datasetService),
+            new Lazy<ILiteDatabase>(liteDatabase))
+    {
+    }
+
+    public ProjectService(
+        Lazy<SqlSugarScope> sqlSugar,
+        Lazy<IIssueService> issueService,
+        Lazy<IDatasetService> datasetService,
+        Lazy<ILiteDatabase> liteDatabase)
+    {
+        _sqlSugar = sqlSugar;
+        _issueService = issueService;
+        _datasetService = datasetService;
+        _liteDatabase = liteDatabase;
+    }
+
+    private static Task<T> RunBackgroundDbAsync<T>(Func<Task<T>> work)
+    {
+        if (ExecutionContext.IsFlowSuppressed())
+            return Task.Run(work);
+
+        using (ExecutionContext.SuppressFlow())
+            return Task.Run(work);
+    }
+
+    private bool ShouldRunOnCurrentContext() =>
+        _sqlSugar.IsValueCreated && _sqlSugar.Value is not AotSqlSugarScope;
+
     public async Task<List<Project>> GetAllProjectsAsync()
     {
-        return await sqlSugar.Queryable<Project>()
-            .ToListAsync();
+        if (ShouldRunOnCurrentContext())
+            return await _sqlSugar.Value.Queryable<Project>().ToListAsync();
+
+        return await RunBackgroundDbAsync(async () =>
+        {
+            using var isolatedClient = _sqlSugar.Value.CreateIsolatedClient();
+            return await isolatedClient.GetConnection("project")
+                .Queryable<Project>()
+                .ToListAsync();
+        });
     }
 
     public async Task<List<ProjectDto>> GetAllProjectDtosAsync()
     {
-        var dtos = await sqlSugar.Queryable<Project>()
-            .Select<ProjectDto>()
-            .ToListAsync();
-        await issueService.RestoreIssuesAsync(dtos.Cast<BaseDto>(), nameof(ProjectDto), dto => dto.Id);
+        if (ShouldRunOnCurrentContext())
+        {
+            var projects = await _sqlSugar.Value.Queryable<Project>().ToListAsync();
+            var dtos = MapProjectDtos(projects);
+            await _issueService.Value.RestoreErrorsAsync(dtos, nameof(ProjectDto), static dto => dto.Id);
+            return dtos;
+        }
 
-        return dtos;
+        return await RunBackgroundDbAsync(async () =>
+        {
+            using var isolatedClient = _sqlSugar.Value.CreateIsolatedClient();
+            var projects = await isolatedClient.GetConnection("project")
+                .Queryable<Project>()
+                .ToListAsync();
+            var dtos = MapProjectDtos(projects);
+            await _issueService.Value.RestoreErrorsAsync(dtos, nameof(ProjectDto), static dto => dto.Id);
+            return dtos;
+        });
     }
 
-    public async Task<int> DeleteProjectAsync(ProjectDto projectDto)
+    private static List<ProjectDto> MapProjectDtos(List<Project> projects) =>
+        projects.Select(project => new ProjectDto
+        {
+            Id = project.Id,
+            ProjectId = project.Id,
+            ProjectCode = project.ProjectCode,
+            ProtocolCode = project.ProtocolCode,
+            ProtocolDescription = project.ProtocolDescription,
+            DrugCode = project.DrugCode,
+            HasErrors = project.HasErrors
+        }).ToList();
+
+    public Task<int> DeleteProjectAsync(ProjectDto projectDto)
     {
         var projectId = projectDto.Id;
         if (projectId <= 0)
-            return 0;
+            return Task.FromResult(0);
 
-        var projectDb = sqlSugar.GetConnectionScope("project");
-        await projectDb.Ado.BeginTranAsync();
-        int deletedProjects;
+        return RunBackgroundDbAsync(async () =>
+        {
+            using var isolatedClient = _sqlSugar.Value.CreateIsolatedClient();
+            var projectDb = isolatedClient.GetConnection("project");
+            await projectDb.Ado.BeginTranAsync();
+            int deletedProjects;
+            try
+            {
+                await _datasetService.Value.DeleteDatasetsByProjectIdAsync(projectId, projectDb);
+
+                var param = new SugarParameter("@projectId", projectId);
+                await projectDb.Ado.ExecuteCommandAsync(
+                    """
+                    DELETE FROM [DefineIssue] WHERE [ProjectId] = @projectId;
+                    DELETE FROM [ProjectConfig] WHERE [ProjectId] = @projectId;
+                    """,
+                    param);
+
+                deletedProjects = await projectDb.Ado.ExecuteCommandAsync(
+                    "DELETE FROM [Project] WHERE [Id] = @projectId",
+                    new SugarParameter("@projectId", projectId));
+
+                await projectDb.Ado.CommitTranAsync();
+            }
+            catch
+            {
+                await projectDb.Ado.RollbackTranAsync();
+                throw;
+            }
+
+            // Attachments live in LiteDB and cannot join the SQLite transaction, so remove them
+            // inside a single LiteDB transaction after the SQLite changes are committed.
+            DeleteProjectAttachments(projectId);
+
+            return deletedProjects;
+        });
+    }
+
+    private void DeleteProjectAttachments(int projectId)
+    {
+        var liteDatabase = _liteDatabase.Value;
+        var files = liteDatabase.GetCollection("project_files");
+        var trialDesigns = liteDatabase.GetCollection(TrialDesignStore.CollectionName);
+
+        var startedTransaction = liteDatabase.BeginTrans();
         try
         {
-            await datasetService.DeleteDatasetsByProjectIdAsync(projectId, projectDb);
+            var projectFiles = files.Find(Query.EQ("ProjectId", projectId)).ToList();
+            foreach (var doc in projectFiles)
+            {
+                if (!doc.TryGetValue("StorageId", out var storageValue) || storageValue.IsNull)
+                    continue;
 
-            await projectDb.Deleteable<DefineIssue>()
-                .Where(issue => issue.ProjectId == projectId)
-                .ExecuteCommandAsync();
+                var storageId = storageValue.IsObjectId
+                    ? storageValue.AsObjectId.ToString()
+                    : storageValue.AsString;
+                if (!string.IsNullOrWhiteSpace(storageId))
+                    liteDatabase.FileStorage.Delete(storageId);
+            }
 
-            deletedProjects = await projectDb.Deleteable(mapper.Map<Project>(projectDto)).ExecuteCommandAsync();
+            if (projectFiles.Count > 0)
+                files.DeleteMany(Query.EQ("ProjectId", projectId));
 
-            await projectDb.Ado.CommitTranAsync();
+            trialDesigns.Delete(projectId);
+
+            if (startedTransaction)
+                liteDatabase.Commit();
         }
         catch
         {
-            await projectDb.Ado.RollbackTranAsync();
+            if (startedTransaction)
+                liteDatabase.Rollback();
             throw;
-        }
-
-        await lookupStore.RefreshAllAsync();
-
-        // Attachments live in LiteDB and cannot join the transaction, so they are removed
-        // only after the database changes are committed.
-        DeleteProjectFiles(projectId);
-
-        return deletedProjects;
-    }
-
-    private void DeleteProjectFiles(int projectId)
-    {
-        var files = liteDatabase.GetCollection<ProjectFile>("project_files");
-        var projectFiles = files.Query()
-            .Where(file => file.ProjectId == projectId)
-            .ToList();
-        foreach (var file in projectFiles)
-        {
-            var storageId = file.StorageId.ToString();
-            if (liteDatabase.FileStorage.Exists(storageId))
-                liteDatabase.FileStorage.Delete(storageId);
-
-            files.Delete(file.Id);
         }
     }
 
     public async Task<int> UpdateProjectAsync(ProjectDto projectDto)
     {
-        return await sqlSugar.Updateable(mapper.Map<Project>(projectDto)).ExecuteCommandAsync();
+        if (projectDto.Id <= 0)
+            return 0;
+
+        var project = projectDto.ToEntity();
+        return await _sqlSugar.Value.Updateable(project)
+            .Where(entity => entity.Id == projectDto.Id)
+            .ExecuteCommandAsync();
     }
 
     public async Task<bool> ProjectCodeExistsAsync(string? projectCode)
@@ -99,29 +206,142 @@ public class ProjectService(
             return false;
         }
 
-        return await sqlSugar.Queryable<Project>()
+        return await _sqlSugar.Value.Queryable<Project>()
             .AnyAsync(x => x.ProjectCode == projectCode);
     }
 
     public async Task<ProjectDto> InsertProjectAsync(Project project)
     {
-        var entity = await sqlSugar.Insertable(project).ExecuteReturnEntityAsync();
-        return mapper.Map<ProjectDto>(entity);
+        using var isolatedClient = _sqlSugar.Value.CreateIsolatedClient();
+        var projectDb = isolatedClient.GetConnection("project");
+        await projectDb.Ado.BeginTranAsync();
+        Project entity;
+        try
+        {
+            entity = await projectDb.Insertable(project).ExecuteReturnEntityAsync();
+            await projectDb.Insertable(new ProjectConfig
+            {
+                ProjectId = entity.Id,
+                SdtmIgVersion = SdtmIgVersion.SDTMIG3_4,
+                AdamIgVersion = AdamIgVersion.ADAMIG1_3,
+                Language = Language.En,
+                ValidationEngine = ProjectConfig.DefaultValidationEngine,
+                SdtmCtVersion = ProjectConfig.DefaultSdtmCtVersion,
+                DataStandardVersion = ProjectConfig.DefaultDataStandardVersion
+            }).ExecuteCommandAsync();
+            await projectDb.Ado.CommitTranAsync();
+        }
+        catch
+        {
+            await projectDb.Ado.RollbackTranAsync();
+            throw;
+        }
+
+        return entity.ToDto();
     }
 
     public async Task<ProjectDto> InsertProjectAsync(ProjectDto projectDto)
     {
-        var project = mapper.Map<Project>(projectDto);
+        var project = projectDto.ToEntity();
         return await InsertProjectAsync(project);
+    }
+
+    public async Task<ProjectDto> CreateProjectAsync(
+        ProjectDto projectDto,
+        ProjectConfigDto configDto,
+        IReadOnlyList<PendingProjectFileUpload>? files = null)
+    {
+        var project = projectDto.ToEntity();
+        using var isolatedClient = _sqlSugar.Value.CreateIsolatedClient();
+        var projectDb = isolatedClient.GetConnection("project");
+        await projectDb.Ado.BeginTranAsync();
+        Project entity;
+        try
+        {
+            entity = await projectDb.Insertable(project).ExecuteReturnEntityAsync();
+            await projectDb.Insertable(new ProjectConfig
+            {
+                ProjectId = entity.Id,
+                SdtmIgVersion = configDto.SdtmIgVersion,
+                AdamIgVersion = configDto.AdamIgVersion,
+                Language = configDto.Language,
+                ValidationEngine = string.IsNullOrWhiteSpace(configDto.ValidationEngine)
+                    ? ProjectConfig.DefaultValidationEngine
+                    : configDto.ValidationEngine.Trim(),
+                SdtmCtVersion = string.IsNullOrWhiteSpace(configDto.SdtmCtVersion)
+                    ? ProjectConfig.DefaultSdtmCtVersion
+                    : configDto.SdtmCtVersion.Trim(),
+                DataStandardVersion = string.IsNullOrWhiteSpace(configDto.DataStandardVersion)
+                    ? ProjectConfig.DefaultDataStandardVersion
+                    : configDto.DataStandardVersion.Trim()
+            }).ExecuteCommandAsync();
+            await projectDb.Ado.CommitTranAsync();
+        }
+        catch
+        {
+            await projectDb.Ado.RollbackTranAsync();
+            throw;
+        }
+
+        if (files is { Count: > 0 })
+        {
+            await SaveInitialProjectFilesAsync(entity.Id, files);
+        }
+
+        var createdDto = entity.ToDto();
+        createdDto.ProjectId = entity.Id;
+        return createdDto;
+    }
+
+    private async Task SaveInitialProjectFilesAsync(int projectId, IReadOnlyList<PendingProjectFileUpload> files)
+    {
+        var liteDatabase = _liteDatabase.Value;
+        var collection = liteDatabase.GetCollection<ProjectFile>("project_files");
+        collection.EnsureIndex(x => x.ProjectId);
+        collection.EnsureIndex(x => x.FileType);
+
+        var deduplicated = files
+            .Where(file => !string.IsNullOrWhiteSpace(file.LocalPath) && File.Exists(file.LocalPath))
+            .GroupBy(file => (file.FileType, FileName: file.FileName.Trim()), new FileUploadKeyComparer())
+            .Select(group => group.Last())
+            .ToList();
+
+        await Task.Run(() =>
+        {
+            foreach (var file in deduplicated)
+            {
+                using var stream = File.OpenRead(file.LocalPath);
+                var storageId = ObjectId.NewObjectId();
+                liteDatabase.FileStorage.Upload(storageId.ToString(), file.FileName, stream);
+                collection.Insert(new ProjectFile
+                {
+                    ProjectId = projectId,
+                    FileType = file.FileType,
+                    FileName = file.FileName,
+                    Size = stream.Length,
+                    UploadedAt = DateTime.Now,
+                    StorageId = storageId
+                });
+            }
+        });
+    }
+
+    private sealed class FileUploadKeyComparer : IEqualityComparer<(ProjectFileType FileType, string FileName)>
+    {
+        public bool Equals((ProjectFileType FileType, string FileName) x, (ProjectFileType FileType, string FileName) y) =>
+            x.FileType == y.FileType && string.Equals(x.FileName, y.FileName, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((ProjectFileType FileType, string FileName) obj) =>
+            HashCode.Combine(obj.FileType, StringComparer.OrdinalIgnoreCase.GetHashCode(obj.FileName));
     }
 
     public async Task<int> SaveProjectsAsync(List<ProjectDto> projects)
     {
-        var list = mapper.Map<List<Project>>(projects);
-        var storage = await sqlSugar.Storageable(list).ToStorageAsync();
+        var list = projects.Select(static dto => dto.ToEntity()).ToList();
+        var storage = await _sqlSugar.Value.Storageable(list).ToStorageAsync();
         var inserted = await storage.AsInsertable.ExecuteCommandAsync();
         var updated = await storage.AsUpdateable.ExecuteCommandAsync();
-        await issueService.SyncIssuesAsync(projects, nameof(ProjectDto), dto => dto.Id);
+        await _issueService.Value.SyncIssuesAsync(projects, nameof(ProjectDto), dto => dto.Id);
         return inserted + updated;
     }
 }

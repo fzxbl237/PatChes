@@ -1,0 +1,592 @@
+<UserControl
+    d:DesignHeight="640"
+    d:DesignWidth="980"
+    mc:Ignorable="d"
+    x:Class="PatChes.Views.Dialogs.CustomValidationRulesDialog"
+    x:DataType="vm:CustomValidationRulesViewModel"
+    x:Name="Root"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:atom="https://atomui.net"
+    xmlns:converters="using:PatChes.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:PatChes.ViewModels.Dialogs"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid
+        Height="560"
+        RowDefinitions="*,Auto"
+        RowSpacing="12"
+        Width="920">
+
+        <Grid ColumnDefinitions="280,*" ColumnSpacing="14" Grid.Row="0">
+            <!-- Left: Rule List -->
+            <Border
+                Background="{DynamicResource PatChesSurfaceBrush}"
+                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                CornerRadius="6"
+                Grid.Column="0"
+                Padding="10">
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Grid.Row="0">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="14" FontWeight="SemiBold" Text="{loc:UiText XptValidationCustomRules}" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="{Binding EnabledCountText}" />
+                        </StackPanel>
+                        <atom:Button
+                            Color="Default"
+                            Command="{Binding AddRuleCommand}"
+                            Content="新增"
+                            Grid.Column="1"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
+                            SizeType="Small"
+                            Variant="Solid"
+                            x:Name="AddRuleButton" />
+                    </Grid>
+
+                    <atom:LineEdit
+                        Grid.Row="1"
+                        PlaceholderText="搜索规则编号、名称或说明…"
+                        Text="{Binding SearchText, Mode=TwoWay}"
+                        x:Name="RuleSearchBox" />
+
+                    <ScrollViewer
+                        Grid.Row="2"
+                        HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+                        <ItemsControl
+                            ItemsSource="{Binding FilteredRules}"
+                            x:Name="RulesList">
+                            <ItemsControl.Styles>
+                                <Style Selector="Border.rule-card">
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderBrush" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="1" />
+                                    <Setter Property="CornerRadius" Value="6" />
+                                    <Setter Property="Padding" Value="8,7" />
+                                    <Setter Property="Margin" Value="0,0,4,4" />
+                                    <Setter Property="Cursor" Value="Hand" />
+                                </Style>
+                                <Style Selector="Border.rule-card:pointerover">
+                                    <Setter Property="Background" Value="#0A000000" />
+                                </Style>
+                                <Style Selector="Border.rule-card.selected">
+                                    <Setter Property="Background" Value="#141677FF" />
+                                    <Setter Property="BorderBrush" Value="#551677FF" />
+                                </Style>
+                            </ItemsControl.Styles>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CustomRuleListItem">
+                                    <Border
+                                        Classes="rule-card"
+                                        Classes.selected="{Binding IsSelected}"
+                                        PointerPressed="OnRuleCardPointerPressed">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                            <atom:CheckBox
+                                                Grid.Column="0"
+                                                IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                VerticalAlignment="Top" />
+                                            <StackPanel Grid.Column="1" Spacing="3">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <TextBlock FontWeight="SemiBold" Text="{Binding Id}" VerticalAlignment="Center" />
+                                                    <atom:Tag
+                                                        IsHitTestVisible="False"
+                                                        TagColor="{Binding Severity, Converter={x:Static converters:IssueSeverityTagColorConverter.Instance}}"
+                                                        Text="{Binding Severity}"
+                                                        VerticalAlignment="Center" />
+                                                    <atom:Tag
+                                                        IsHitTestVisible="False"
+                                                        IsVisible="{Binding IsBuiltIn}"
+                                                        TagColor="blue"
+                                                        Text="内置"
+                                                        VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock
+                                                    FontSize="12"
+                                                    Text="{Binding DisplayName}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <atom:Button
+                        ButtonType="Link"
+                        Command="{Binding ResetBuiltInRulesCommand}"
+                        Content="恢复内置规则默认设置"
+                        Grid.Row="3"
+                        HorizontalAlignment="Left"
+                        SizeType="Small"
+                        x:Name="ResetBuiltInButton" />
+                </Grid>
+            </Border>
+
+            <!-- Right: Visual Rule Editor -->
+            <Border
+                Background="{DynamicResource PatChesSurfaceBrush}"
+                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                CornerRadius="6"
+                Grid.Column="1"
+                Padding="14">
+                <Grid IsVisible="{Binding HasSelectedRule}" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+                    <!-- Action Toolbar -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Grid.Row="0">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding DraftId}" />
+                            <TextBlock Foreground="{DynamicResource PatChesMutedTextBrush}" Text="{Binding DraftName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <atom:Button
+                                Command="{Binding DryRunRuleCommand}"
+                                Content="试跑当前项目"
+                                Icon="{antd-icons:AntDesignIconProvider Kind=PlayCircleOutlined}"
+                                SizeType="Small"
+                                x:Name="DryRunRuleButton" />
+                            <atom:Button
+                                Command="{Binding DuplicateRuleCommand}"
+                                Content="复制"
+                                SizeType="Small"
+                                x:Name="DuplicateRuleButton" />
+                            <atom:Button
+                                Command="{Binding DeleteRuleCommand}"
+                                Content="删除"
+                                IsDanger="True"
+                                IsEnabled="{Binding CanDeleteSelectedRule}"
+                                SizeType="Small"
+                                x:Name="DeleteRuleButton" />
+                            <atom:Button
+                                Color="Default"
+                                Command="{Binding SaveRuleCommand}"
+                                Content="{loc:UiText Save}"
+                                Icon="{antd-icons:AntDesignIconProvider Kind=SaveOutlined}"
+                                SizeType="Small"
+                                Variant="Solid"
+                                x:Name="SaveRuleButton" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Live Rule Summary Banner -->
+                    <Border
+                        Background="#0A000000"
+                        BorderBrush="{DynamicResource PatChesBorderBrush}"
+                        BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                        CornerRadius="6"
+                        Grid.Row="1"
+                        Padding="10,8">
+                        <StackPanel Spacing="2">
+                            <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="规则语义预览" />
+                            <TextBlock FontSize="12.5" Text="{Binding RulePreviewSummary}" TextWrapping="Wrap" x:Name="RulePreviewSummaryText" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Scrollable Form Sections -->
+                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="0,0,8,0" Spacing="14">
+
+                            <!-- Section 1: Basic Info -->
+                            <StackPanel Spacing="8">
+                                <TextBlock FontSize="13" FontWeight="SemiBold" Text="1. 基本信息" />
+                                <Grid ColumnDefinitions="130,150,170,*" ColumnSpacing="8">
+                                    <StackPanel Grid.Column="0" Spacing="4">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="规则编号" />
+                                        <atom:LineEdit PlaceholderText="如 KT0004" Text="{Binding DraftId, Mode=TwoWay}" x:Name="DraftIdInput" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="严重级别" />
+                                        <atom:ComboBox
+                                            HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding SeverityOptions}"
+                                            SelectedItem="{Binding DraftSeverity, Mode=TwoWay}"
+                                            x:Name="DraftSeverityPicker" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Spacing="4">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="适用标准" />
+                                        <atom:ComboBox
+                                            HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding DataTypeOptions}"
+                                            SelectedItem="{Binding DraftDataTypeScope, Mode=TwoWay}"
+                                            x:Name="DraftDataTypePicker" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" Spacing="4">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="规则名称" />
+                                        <atom:LineEdit PlaceholderText="便于识别的简短名称" Text="{Binding DraftName, Mode=TwoWay}" x:Name="DraftNameInput" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <StackPanel Grid.Column="0" Spacing="4">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="违规提示文案（留空自动生成，支持 {Variable}）" />
+                                        <atom:LineEdit PlaceholderText="如 {Variable} 必须为 1-5" Text="{Binding DraftMessage, Mode=TwoWay}" x:Name="DraftMessageInput" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="详细说明（可选）" />
+                                        <atom:LineEdit PlaceholderText="规则背景或修复建议" Text="{Binding DraftDescription, Mode=TwoWay}" x:Name="DraftDescriptionInput" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+
+                            <Border Background="{DynamicResource PatChesBorderBrush}" Height="{DynamicResource PatChesHairlineLength}" />
+
+                            <!-- Section 2: Target Scope -->
+                            <StackPanel Spacing="8">
+                                <TextBlock FontSize="13" FontWeight="SemiBold" Text="2. 作用范围（数据集 &amp; 变量）" />
+                                <Grid ColumnDefinitions="190,*" ColumnSpacing="8">
+                                    <StackPanel Grid.Column="0" Spacing="4">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="数据集范围" />
+                                        <atom:ComboBox
+                                            HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding DatasetScopeOptions}"
+                                            SelectedItem="{Binding DraftDatasetScopeKind, Mode=TwoWay}"
+                                            x:Name="DraftDatasetScopePicker" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="6">
+                                        <!-- Classes checkboxes -->
+                                        <StackPanel IsVisible="{Binding IsClassesScope}" Spacing="4">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="勾选要检查的 SDTM 域类别" />
+                                            <ItemsControl ItemsSource="{Binding DatasetClassOptions}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:SelectableDatasetClass">
+                                                        <atom:CheckBox
+                                                            Content="{Binding Name}"
+                                                            IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                            Margin="0,0,12,4" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+
+                                        <!-- Specific dataset names + quick chips -->
+                                        <StackPanel IsVisible="{Binding IsNamesScope}" Spacing="4">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="数据集名称（逗号分隔，如 AE, LB, VS）" />
+                                            <atom:LineEdit PlaceholderText="AE, LB, VS" Text="{Binding DraftDatasetNames, Mode=TwoWay}" x:Name="DraftDatasetNamesInput" />
+                                            <StackPanel IsVisible="{Binding HasUploadedDatasets}" Spacing="4">
+                                                <TextBlock FontSize="11" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="点击快捷添加/移除当前项目已上传数据集：" />
+                                                <ItemsControl ItemsSource="{Binding UploadedDatasets}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel Orientation="Horizontal" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="x:String">
+                                                            <atom:Button
+                                                                Command="{Binding #Root.((vm:CustomValidationRulesViewModel)DataContext).ToggleDatasetChipCommand}"
+                                                                CommandParameter="{Binding}"
+                                                                Content="{Binding}"
+                                                                Margin="0,0,6,4"
+                                                                SizeType="Small" />
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <!-- Dataset wildcard -->
+                                        <StackPanel IsVisible="{Binding IsWildcardScope}" Spacing="4">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="数据集通配符（支持 * 和 ?，多个用逗号分隔）" />
+                                            <atom:LineEdit PlaceholderText="如 FA*, SUPP*" Text="{Binding DraftDatasetWildcard, Mode=TwoWay}" x:Name="DraftDatasetWildcardInput" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid ColumnDefinitions="190,*" ColumnSpacing="8">
+                                    <StackPanel Grid.Column="0" Spacing="4">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="变量匹配方式" />
+                                        <atom:ComboBox
+                                            HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding VariableMatchOptions}"
+                                            SelectedItem="{Binding DraftVariableMatchKind, Mode=TwoWay}"
+                                            x:Name="DraftVariableMatchPicker" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="目标变量" />
+                                        <atom:LineEdit PlaceholderText="如 VISIT、--TOXGR、USUBJID, LBTESTCD" Text="{Binding DraftVariablePattern, Mode=TwoWay}" x:Name="DraftVariablePatternInput" />
+                                        <ItemsControl ItemsSource="{Binding QuickVariableChips}" Margin="0,2,0,0">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <atom:Button
+                                                        Command="{Binding #Root.((vm:CustomValidationRulesViewModel)DataContext).ApplyVariableChipCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        Content="{Binding}"
+                                                        Margin="0,0,6,4"
+                                                        SizeType="Small" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+
+                            <Border Background="{DynamicResource PatChesBorderBrush}" Height="{DynamicResource PatChesHairlineLength}" />
+
+                            <!-- Section 3: Check Definition -->
+                            <StackPanel Spacing="8">
+                                <TextBlock FontSize="13" FontWeight="SemiBold" Text="3. 校验方式" />
+                                <Grid ColumnDefinitions="210,*" ColumnSpacing="8">
+                                    <StackPanel Grid.Column="0" Spacing="4">
+                                        <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="规则类型" />
+                                        <atom:ComboBox
+                                            HorizontalAlignment="Stretch"
+                                            ItemsSource="{Binding CheckKindOptions}"
+                                            SelectedItem="{Binding DraftCheckKind, Mode=TwoWay}"
+                                            x:Name="DraftCheckKindPicker" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Spacing="6">
+                                        <!-- NotMissing -->
+                                        <StackPanel IsVisible="{Binding IsNotMissingCheck}" Spacing="6" VerticalAlignment="Bottom">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="空值处理" />
+                                            <atom:CheckBox
+                                                Content="数据集缺少该变量列时也生成提示"
+                                                IsChecked="{Binding DraftReportMissingVariable, Mode=TwoWay}"
+                                                x:Name="DraftReportMissingVariableCheckBox" />
+                                        </StackPanel>
+
+                                        <!-- Regex -->
+                                        <StackPanel IsVisible="{Binding IsRegexCheck}" Spacing="6">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="正则表达式（可点击下方常用模板快速填入）" />
+                                            <atom:LineEdit PlaceholderText="如 ^[1-5]$" Text="{Binding DraftRegexPattern, Mode=TwoWay}" x:Name="DraftRegexInput" />
+                                            <ItemsControl ItemsSource="{Binding RegexPresets}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:RegexPresetOption">
+                                                        <atom:Button
+                                                            Command="{Binding #Root.((vm:CustomValidationRulesViewModel)DataContext).ApplyRegexPresetCommand}"
+                                                            CommandParameter="{Binding Pattern}"
+                                                            Content="{Binding Label}"
+                                                            Margin="0,0,6,4"
+                                                            SizeType="Small" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+
+                                        <!-- AllowedValues -->
+                                        <StackPanel IsVisible="{Binding IsAllowedValuesCheck}" Spacing="6">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="枚举值列表（逗号分隔，如 Y, N 或 1, 2, 3, 4, 5）" />
+                                            <atom:LineEdit PlaceholderText="Y, N" Text="{Binding DraftAllowedValues, Mode=TwoWay}" x:Name="DraftAllowedValuesInput" />
+                                            <atom:CheckBox
+                                                Content="反向匹配（禁止出现以上值）"
+                                                IsChecked="{Binding DraftInvertAllowedValues, Mode=TwoWay}" />
+                                        </StackPanel>
+
+                                        <!-- Compare -->
+                                        <StackPanel IsVisible="{Binding IsCompareCheck}" Spacing="6">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="比较条件（支持数值与 ISO8601 日期）" />
+                                            <Grid ColumnDefinitions="130,115,*" ColumnSpacing="6">
+                                                <atom:ComboBox
+                                                    Grid.Column="0"
+                                                    HorizontalAlignment="Stretch"
+                                                    ItemsSource="{Binding CompareOperatorOptions}"
+                                                    SelectedItem="{Binding DraftCompareOperator, Mode=TwoWay}"
+                                                    x:Name="DraftCompareOperatorPicker" />
+                                                <atom:ComboBox
+                                                    Grid.Column="1"
+                                                    HorizontalAlignment="Stretch"
+                                                    ItemsSource="{Binding CompareTargetOptions}"
+                                                    SelectedItem="{Binding DraftCompareTarget, Mode=TwoWay}"
+                                                    x:Name="DraftCompareTargetPicker" />
+                                                <atom:LineEdit
+                                                    Grid.Column="2"
+                                                    PlaceholderText="固定值或同行变量（如 0 或 AEENDTC）"
+                                                    Text="{Binding DraftCompareValue, Mode=TwoWay}"
+                                                    x:Name="DraftCompareValueInput" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <!-- MaxLength -->
+                                        <StackPanel IsVisible="{Binding IsMaxLengthCheck}" Spacing="4">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="允许的最大字符长度" />
+                                            <atom:LineEdit
+                                                HorizontalAlignment="Left"
+                                                PlaceholderText="200"
+                                                Text="{Binding DraftMaxLengthText, Mode=TwoWay}"
+                                                Width="140"
+                                                x:Name="DraftMaxLengthInput" />
+                                        </StackPanel>
+
+                                        <!-- Unique -->
+                                        <StackPanel IsVisible="{Binding IsUniqueCheck}" Spacing="4" VerticalAlignment="Bottom">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="组合唯一性说明" />
+                                            <TextBlock
+                                                FontSize="12"
+                                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                                Text="将按上方填写的目标变量组合（逗号分隔多个键变量）检查每个数据集内是否出现重复行。"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+
+                                        <!-- Cross-Dataset Lookup -->
+                                        <StackPanel IsVisible="{Binding IsCrossDatasetLookupCheck}" Spacing="6">
+                                            <Grid ColumnDefinitions="150,*" ColumnSpacing="8">
+                                                <StackPanel Grid.Column="0" Spacing="4">
+                                                    <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="参考数据集" />
+                                                    <atom:LineEdit
+                                                        PlaceholderText="如 DM、SV、TV"
+                                                        Text="{Binding DraftReferenceDataset, Mode=TwoWay}"
+                                                        x:Name="DraftReferenceDatasetInput" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Spacing="4">
+                                                    <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="参考列（留空默认与目标变量同名）" />
+                                                    <atom:LineEdit
+                                                        PlaceholderText="如 USUBJID 或 USUBJID, VISITNUM"
+                                                        Text="{Binding DraftReferenceVariables, Mode=TwoWay}"
+                                                        x:Name="DraftReferenceVariablesInput" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <ItemsControl ItemsSource="{Binding ReferenceDatasetQuickChips}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <atom:Button
+                                                            Command="{Binding #Root.((vm:CustomValidationRulesViewModel)DataContext).SelectReferenceDatasetChipCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            Content="{Binding}"
+                                                            Margin="0,0,6,4"
+                                                            SizeType="Small" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <atom:CheckBox
+                                                Content="反向匹配（要求目标值不能存在于参考数据集）"
+                                                IsChecked="{Binding DraftInvertLookup, Mode=TwoWay}"
+                                                x:Name="DraftInvertLookupCheckBox" />
+                                        </StackPanel>
+
+                                        <!-- Group Consistency -->
+                                        <StackPanel IsVisible="{Binding IsGroupConsistencyCheck}" Spacing="6">
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource PatChesMutedTextBrush}" Text="分组键变量（逗号分隔，支持 --XXX，同一组内目标变量须保持一致）" />
+                                            <atom:LineEdit
+                                                PlaceholderText="如 --TESTCD、VISITNUM 或 USUBJID, VISITNUM"
+                                                Text="{Binding DraftGroupByVariables, Mode=TwoWay}"
+                                                x:Name="DraftGroupByVariablesInput" />
+                                            <ItemsControl ItemsSource="{Binding GroupByQuickChips}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <atom:Button
+                                                            Command="{Binding #Root.((vm:CustomValidationRulesViewModel)DataContext).ApplyGroupByChipCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            Content="{Binding}"
+                                                            Margin="0,0,6,4"
+                                                            SizeType="Small" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <atom:CheckBox
+                                        Content="忽略空值"
+                                        IsChecked="{Binding DraftIgnoreMissing, Mode=TwoWay}"
+                                        IsVisible="{Binding ShowIgnoreMissing}" />
+                                    <atom:CheckBox
+                                        Content="忽略大小写"
+                                        IsChecked="{Binding DraftIgnoreCase, Mode=TwoWay}"
+                                        IsVisible="{Binding ShowIgnoreCase}" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Border Background="{DynamicResource PatChesBorderBrush}" Height="{DynamicResource PatChesHairlineLength}" />
+
+                            <!-- Section 4: Optional Pre-conditions -->
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="4. 前置触发条件（可选，不添加则检查全部记录）" VerticalAlignment="Center" />
+                                    <atom:ComboBox
+                                        Grid.Column="1"
+                                        ItemsSource="{Binding ConditionLogicOptions}"
+                                        SelectedItem="{Binding DraftConditionLogic, Mode=TwoWay}"
+                                        Width="185" />
+                                    <atom:Button
+                                        Command="{Binding AddConditionCommand}"
+                                        Content="添加条件"
+                                        Grid.Column="2"
+                                        Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
+                                        SizeType="Small"
+                                        x:Name="AddConditionButton" />
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{Binding Conditions}" x:Name="ConditionsList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:CustomRuleConditionDraft">
+                                            <Grid ColumnDefinitions="130,125,105,*,Auto" ColumnSpacing="6" Margin="0,0,0,6">
+                                                <atom:LineEdit
+                                                    Grid.Column="0"
+                                                    PlaceholderText="变量名（支持 --XXX）"
+                                                    Text="{Binding Variable, Mode=TwoWay}" />
+                                                <atom:ComboBox
+                                                    Grid.Column="1"
+                                                    HorizontalAlignment="Stretch"
+                                                    ItemsSource="{Binding OperatorOptions}"
+                                                    SelectedItem="{Binding SelectedOperator, Mode=TwoWay}" />
+                                                <atom:ComboBox
+                                                    Grid.Column="2"
+                                                    HorizontalAlignment="Stretch"
+                                                    IsEnabled="{Binding SupportsCompareTarget}"
+                                                    ItemsSource="{Binding CompareTargetOptions}"
+                                                    SelectedItem="{Binding SelectedCompareTarget, Mode=TwoWay}" />
+                                                <atom:LineEdit
+                                                    Grid.Column="3"
+                                                    IsEnabled="{Binding NeedsValue}"
+                                                    PlaceholderText="条件值（IN 用逗号分隔）"
+                                                    Text="{Binding Value, Mode=TwoWay}" />
+                                                <atom:Button
+                                                    Command="{Binding #Root.((vm:CustomValidationRulesViewModel)DataContext).RemoveConditionCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    Content="移除"
+                                                    Grid.Column="4"
+                                                    IsDanger="True"
+                                                    SizeType="Small" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Dialog Footer -->
+        <StackPanel
+            Grid.Row="1"
+            HorizontalAlignment="Right"
+            Orientation="Horizontal"
+            Spacing="10">
+            <atom:Button
+                Command="{Binding CloseDialogCommand}"
+                Content="{loc:UiText Close}"
+                x:Name="CloseCustomRulesDialog" />
+        </StackPanel>
+    </Grid>
+</UserControl>

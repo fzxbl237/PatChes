@@ -15,13 +15,13 @@ public partial class DeleteConfirmedViewModel : DialogViewModelBase
 {
     
     [ObservableProperty]
-    private string _title = "Delete referenced item?";
+    private string _title = UiText.Get(UiTextKey.DeleteReferencedItemTitle);
 
     [ObservableProperty]
-    private string _confirmText = "删除数据并清空引用";
+    private string _confirmText = UiText.Get(UiTextKey.DeleteDataClearReferences);
 
     [ObservableProperty]
-    private string _preserveReferencesText = "仅删除数据，保留引用";
+    private string _preserveReferencesText = UiText.Get(UiTextKey.DeleteDataKeepReferences);
 
     [ObservableProperty]
     private ObservableCollection<ReferenceGroup> _referenceGroups = [];
@@ -36,8 +36,8 @@ public partial class DeleteConfirmedViewModel : DialogViewModelBase
         parameters.TryGetValue("References", out Dictionary<string, string>? references);
 
         Title = title ?? Title;
-        ConfirmText = "删除模型并清空引用";
-        PreserveReferencesText = "仅删除模型，保留引用";
+        ConfirmText = UiText.Get(UiTextKey.DeleteModelClearReferences);
+        PreserveReferencesText = UiText.Get(UiTextKey.DeleteModelKeepReferences);
         ReferenceGroups = new ObservableCollection<ReferenceGroup>(
             (references ?? [])
             .Where(reference => !string.IsNullOrWhiteSpace(reference.Value))

@@ -1,0 +1,44 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: DSTERM
+      operator: equal_to
+      value: COMPLETED
+    - name: DSDECOD
+      operator: not_equal_to
+      value: COMPLETED
+Citations:
+  - Cited Guidance: When DSTERM = "COMPLETED", DSDECOD is the term "COMPLETED" from
+      the controlled terminology codelist NCOMPLT.
+    Document: IG v3.4
+    Item: Assumption 3.b.i.
+    Section: 6.2.3
+Core:
+  Id: CDISC.SDTMIG.CG0065
+  Version: '1'
+Description: Raise an error when DSTERM = "COMPLETED" and DSDECOD not equal to "COMPLETED".
+Outcome:
+  Message: DSDECOD is not equal to "COMPLETED" when DSTERM equals "COMPLETED".
+  Output Variables:
+    - DSTERM
+    - DSDECOD
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0065
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Events
+  Domains:
+    Include:
+      - DS
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

@@ -8,6 +8,7 @@
     xmlns:atom="https://atomui.net"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -20,9 +21,9 @@
             Text="{Binding Message}"
             TextWrapping="Wrap" />
         <customGrid:DataGrid
-            Background="White"
-            BorderBrush="#D0D0D0"
-            BorderThickness="0.5"
+            Background="{DynamicResource PatChesSurfaceBrush}"
+            BorderBrush="{DynamicResource PatChesBorderBrush}"
+            BorderThickness="{DynamicResource PatChesHairlineThickness}"
             ColumnHeaderHeight="34"
             Grid.Row="1"
             GridLinesVisibility="Horizontal"
@@ -35,54 +36,54 @@
             <customGrid:DataGrid.Columns>
                 <customGrid:DataGridCheckBoxColumn
                     Binding="{Binding IsSelected}"
-                    Header="Update"
+                    Header="{loc:UiText UpdateColumn}"
                     IsReadOnly="False"
                     Width="70" />
                 <customGrid:DataGridTextColumn
                     Binding="{Binding DatasetName}"
-                    Header="Dataset"
+                    Header="{loc:UiText DatasetLabel}"
                     IsReadOnly="True"
                     Width="130" />
                 <customGrid:DataGridTextColumn
                     Binding="{Binding VariableName}"
-                    Header="Variable"
+                    Header="{loc:UiText VariableLabel}"
                     IsReadOnly="True"
                     Width="*" />
                 <customGrid:DataGridTextColumn
                     Binding="{Binding WhereClause, TargetNullValue='—'}"
-                    Header="Where Clause"
+                    Header="{loc:UiText WhereClauseColumn}"
                     IsReadOnly="True"
                     IsVisible="False"
                     Width="240" />
                 <customGrid:DataGridTextColumn
                     Binding="{Binding CurrentLength, TargetNullValue='—'}"
-                    Header="Current Length"
+                    Header="{loc:UiText CurrentLength}"
                     IsReadOnly="True"
                     Width="120" />
                 <customGrid:DataGridTextColumn
                     Binding="{Binding XptLength, TargetNullValue='—'}"
-                    Header="XPT Length"
+                    Header="{loc:UiText XptLength}"
                     IsReadOnly="True"
                     Width="120" />
                 <customGrid:DataGridTextColumn
                     Binding="{Binding CurrentSignificantDigits, TargetNullValue='—'}"
-                    Header="Current Decimal Places"
+                    Header="{loc:UiText CurrentDecimalPlaces}"
                     IsReadOnly="True"
                     Width="110" />
                 <customGrid:DataGridTextColumn
                     Binding="{Binding XptSignificantDigits, TargetNullValue='—'}"
-                    Header="XPT Decimal Places"
+                    Header="{loc:UiText XptDecimalPlaces}"
                     IsReadOnly="True"
                     Width="110" />
                 <customGrid:DataGridTextColumn
                     Binding="{Binding CurrentHasNoData, TargetNullValue='—'}"
-                    Header="Current Has No Data"
+                    Header="{loc:UiText CurrentHasNoData}"
                     IsReadOnly="True"
                     IsVisible="False"
                     Width="160" />
                 <customGrid:DataGridTextColumn
                     Binding="{Binding XptHasNoData, TargetNullValue='—'}"
-                    Header="XPT Has No Data"
+                    Header="{loc:UiText XptHasNoData}"
                     IsReadOnly="True"
                     IsVisible="False"
                     Width="160" />
@@ -96,11 +97,12 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="Cancel" />
+                Content="{loc:UiText Cancel}" />
             <atom:Button
-                ButtonType="Primary"
+                Color="Default"
                 Click="OnUpdateSelectedClick"
-                Content="Update Selected" />
+                Content="{loc:UiText UpdateSelected}"
+                Variant="Solid" />
         </StackPanel>
     </Grid>
 </UserControl>

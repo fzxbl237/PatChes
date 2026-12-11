@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --STRTPT
+      operator: non_empty
+    - name: --STTPT
+      operator: empty
+Citations:
+  - Cited Guidance: The description or date and/or time of a time point that acts
+      as a fixed reference for characterizing the start of an observation. This is
+      the sponsor-defined reference  point referred to by --STRTPT.
+    Document: Model v2.0
+    Item: --STTPT
+    Section: Timing
+Core:
+  Id: CDISC.SDTMIG.CG0061
+  Version: '1'
+Description: Raise an error when --STRTPT is completed and --STTPT is not completed.
+Outcome:
+  Message: --STRTPT is completed, but --STTPT is not completed.
+  Output Variables:
+    - --STRTPT
+    - --STTPT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0061
+      Version: '1'
+    Version: '2.0'
+Rule Type: Consistency
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

@@ -8,42 +8,83 @@ using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Models.Settings;
 using PatChes.Services.Interface;
-using MapsterMapper;
 using SqlSugar;
+using static PatChes.Services.VariableService;
 
 namespace PatChes.Services;
 
 public class DatasetService(
     SqlSugarScope sqlSugar,
-    IMapper mapper,
     IIssueService issueService,
     ICurrentProjectService currentProjectService,
     ILookupStore lookupStore) : IDatasetService
 {
 
-    public async Task<List<DatasetDto>> GetAllDatasetsAsync()
+    public Task<List<DatasetDto>> GetAllDatasetsAsync() => GetDatasetDtosAsync(excludeErrors: false);
+
+    public Task<List<DatasetDto>> GetAllDatasetDtosWithoutErrorAsync() => GetDatasetDtosAsync(excludeErrors: true);
+
+    private async Task<List<DatasetDto>> GetDatasetDtosAsync(bool excludeErrors)
     {
+        var sql = $"""
+            SELECT a.Id, a.Name, a.Label, a.Class, a.SubClass, a.Structure, a.KeyVariables,
+                   a.Standard, a.HasNoData, a.Repeating, a.ReferenceData, a.CommentId, a.CommentUniqueId,
+                   a.DeveloperNotes, a.Language, a.IsTemplate, a.HasErrors, a.ProjectId, a.CdiscDataType,
+                   {CommentColumns}
+            FROM [Dataset] AS a
+            LEFT JOIN [Comment] AS c ON c.Id = COALESCE(a.CommentId, 0)
+            WHERE a.ProjectId = @projectId AND a.CdiscDataType = @dataType
+            """;
+        if (excludeErrors)
+            sql += " AND a.HasErrors = 0";
+        sql += " ORDER BY a.Id";
+
         var projectId = currentProjectService.CurrentProject?.Id ?? 0;
         var dataType = currentProjectService.CdiscDataType;
-
-        var list = await sqlSugar.Queryable<Dataset>()
-            .Includes(o=>o.Comment)
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType==dataType)
-            .Select(o=> new DatasetDto(){
-                Comment = o.Comment
-            },true).ToListAsync();
-        //await issueService.RestoreIssuesAsync(dtos.Cast<BaseDto>(), nameof(DatasetDto), dto => dto.Id);
-        return list;
+        using var reader = await OpenProjectMetadataReaderAsync(sqlSugar, sql, projectId, dataType);
+        var comments = new Dictionary<int, Comment>();
+        var commentColumn = reader.GetOrdinal("CommentRowId");
+        var datasets = new List<DatasetDto>();
+        while (reader.Read())
+        {
+            datasets.Add(new DatasetDto
+            {
+                Id = reader.GetInt32(0),
+                Name = GetStringOrNull(reader, 1),
+                Label = GetStringOrNull(reader, 2),
+                Class = GetStringOrNull(reader, 3),
+                SubClass = GetStringOrNull(reader, 4),
+                Structure = GetStringOrNull(reader, 5),
+                KeyVariables = GetStringOrNull(reader, 6),
+                Standard = GetStringOrNull(reader, 7),
+                HasNoData = GetStringOrNull(reader, 8),
+                Repeating = GetStringOrNull(reader, 9),
+                ReferenceData = GetStringOrNull(reader, 10),
+                CommentId = GetInt32OrNull(reader, 11) ?? 0,
+                CommentUniqueId = GetStringOrNull(reader, 12),
+                DeveloperNotes = GetStringOrNull(reader, 13),
+                Language = (Language)(GetInt32OrNull(reader, 14) ?? 0),
+                IsTemplate = GetBooleanOrDefault(reader, 15),
+                HasErrors = GetBooleanOrDefault(reader, 16),
+                ProjectId = reader.GetInt32(17),
+                CdiscDataType = (CdiscDataType)reader.GetInt32(18),
+                Comment = ReadRelated(reader, commentColumn, comments, ReadComment)
+            });
+        }
+        return datasets;
     }
 
-    public async Task<List<Dataset>> GetAllDatasetsWithoutErrorAsync()
+    public Task<List<Dataset>> GetAllDatasetsWithoutErrorAsync() => GetDatasetsAsync(excludeErrors: true);
+
+    private async Task<List<Dataset>> GetDatasetsAsync(bool excludeErrors)
     {
         var projectId = currentProjectService.CurrentProject?.Id ?? 0;
         var dataType = currentProjectService.CdiscDataType;
 
         return await sqlSugar.Queryable<Dataset>()
             .Includes(o => o.Comment)
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && !x.HasErrors)
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType)
+            .WhereIF(excludeErrors, x => !x.HasErrors)
             .ToListAsync();
     }
 
@@ -179,50 +220,99 @@ public class DatasetService(
                                  && x.Name == datasetName) ;
     }
 
-    public async Task<List<DatasetDto>> GetAllDatasetDtosWithoutErrorAsync()
-    {
-        var projectId = currentProjectService.CurrentProject?.Id ?? 0;
-        var dataType = currentProjectService.CdiscDataType;
-
-        return await sqlSugar.Queryable<Dataset>()
-            .Includes(o => o.Comment)
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && !x.HasErrors)
-            .Select(o => new DatasetDto
-            {
-                Comment = o.Comment
-            }, true)
-            .ToListAsync();
-    }
-
     public async Task<DatasetDto> InsertDatasetAsync(DatasetDto datasetDto)
     {
-        var dataset = mapper.Map<Dataset>(datasetDto);
+        var dataset = datasetDto.ToEntity();
         var entity = await sqlSugar.Insertable(dataset).ExecuteReturnEntityAsync();
         await lookupStore.RefreshAsync(LookupKind.Dataset);
-        return mapper.Map<DatasetDto>(entity);
+        return entity.ToDto();
     }
 
-    public async Task<bool> InsertDatasetsAsync(List<Dataset> datasets)
+    public async Task<bool> InsertDatasetsAsync(List<Dataset> datasets, ISqlSugarClient? projectDb = null)
     {
-        var result = await sqlSugar.InsertNav(datasets)
-            .Include(o=>o.Variables)
-            .ThenInclude(v=>v.CodeList)
-            .ThenInclude(c=>c.Terms)
-            .ExecuteCommandAsync();
-        await lookupStore.RefreshAsync(LookupKind.Dataset);
-        return result;
+        if (datasets.Count == 0)
+            return true;
+
+        // Avoid SqlSugar's reflection-heavy multi-level InsertNav under NativeAOT,
+        // avoid SqlSugarScopeProvider (which falls back to ThreadLocal under NativeAOT),
+        // and avoid refreshing LookupStore inside an uncommitted transaction.
+        projectDb ??= sqlSugar.AsTenant().GetConnection("project");
+        var insertedCodeLists = new HashSet<CodeList>(ReferenceEqualityComparer.Instance);
+        var termsToInsert = new List<Term>();
+
+        foreach (var dataset in datasets)
+        {
+            if (dataset.Variables == null)
+                continue;
+
+            foreach (var variable in dataset.Variables)
+            {
+                if (variable.CodeList is not { } codeList)
+                    continue;
+
+                if (codeList.Id == 0 && insertedCodeLists.Add(codeList))
+                {
+                    codeList.Id = await projectDb.Insertable(codeList).ExecuteReturnIdentityAsync();
+                    if (codeList.Terms is { Count: > 0 })
+                    {
+                        foreach (var term in codeList.Terms)
+                        {
+                            term.CodeListId = codeList.Id;
+                            termsToInsert.Add(term);
+                        }
+                    }
+                }
+
+                if (codeList.Id > 0)
+                    variable.CodeListId = codeList.Id;
+            }
+        }
+
+        if (termsToInsert.Count > 0)
+        {
+            await projectDb.Utilities.PageEachAsync(termsToInsert, 500, async page =>
+            {
+                await projectDb.Insertable(page).ExecuteCommandAsync();
+            });
+        }
+
+        var variablesToInsert = new List<Variable>();
+        foreach (var dataset in datasets)
+        {
+            dataset.Id = await projectDb.Insertable(dataset).ExecuteReturnIdentityAsync();
+            if (dataset.Variables == null)
+                continue;
+
+            foreach (var variable in dataset.Variables)
+            {
+                variable.DatasetId = dataset.Id;
+                if (variable.CodeList is { Id: > 0 } codeList)
+                    variable.CodeListId = codeList.Id;
+                variablesToInsert.Add(variable);
+            }
+        }
+
+        if (variablesToInsert.Count > 0)
+        {
+            await projectDb.Utilities.PageEachAsync(variablesToInsert, 500, async page =>
+            {
+                await projectDb.Insertable(page).ExecuteCommandAsync();
+            });
+        }
+
+        return true;
     }
 
     public async Task<int> UpdateDatasetAsync(DatasetDto datasetDto)
     {
-        var result = await sqlSugar.Updateable(mapper.Map<Dataset>(datasetDto)).ExecuteCommandAsync();
+        var result = await sqlSugar.Updateable(datasetDto.ToEntity()).ExecuteCommandAsync();
         await lookupStore.RefreshAsync(LookupKind.Dataset);
         return result;
     }
 
     public async Task<int> SaveDatasetsAsync(IReadOnlyList<DatasetDto> datasetDtos)
     {
-        var list = mapper.Map<List<Dataset>>(datasetDtos);
+        var list = datasetDtos.Select(static dto => dto.ToEntity()).ToList();
         await sqlSugar.Utilities.PageEachAsync(list, 200, async pageList =>
         {
             var storage = await sqlSugar.Storageable(pageList).ToStorageAsync();
@@ -244,7 +334,8 @@ public class DatasetService(
         if (projectId <= 0)
             return false;
 
-        var projectDb = sqlSugar.GetConnectionScope("project");
+        using var isolatedClient = sqlSugar.CreateIsolatedClient();
+        var projectDb = isolatedClient.GetConnection("project");
         await projectDb.Ado.BeginTranAsync();
         try
         {
@@ -309,56 +400,40 @@ public class DatasetService(
         }
     }
 
-    public async Task<bool> DeleteDatasetsByProjectIdAsync(int projectId, ISqlSugarClient? projectDb = null)
+    public Task<bool> DeleteDatasetsByProjectIdAsync(int projectId, ISqlSugarClient? projectDb = null)
     {
-        var ownsTransaction = projectDb == null;
-        projectDb ??= sqlSugar.GetConnectionScope("project");
+        if (projectDb != null)
+            return DeleteDatasetsByProjectIdCoreAsync(projectId, projectDb, ownsTransaction: false);
+
+        return Task.Run(async () =>
+        {
+            using var isolatedClient = sqlSugar.CreateIsolatedClient();
+            var db = isolatedClient.GetConnection("project");
+            return await DeleteDatasetsByProjectIdCoreAsync(projectId, db, ownsTransaction: true);
+        });
+    }
+
+    private async Task<bool> DeleteDatasetsByProjectIdCoreAsync(int projectId, ISqlSugarClient projectDb, bool ownsTransaction)
+    {
         if (ownsTransaction)
             await projectDb.Ado.BeginTranAsync();
         try
         {
-            var valueLevelIds = await projectDb.Queryable<ValueLevel>()
-                .Where(o => o.ProjectId == projectId)
-                .Select(o => o.Id)
-                .ToListAsync();
-
-            await projectDb.Deleteable<Issue>()
-                .Where(o => o.ProjectId == projectId)
-                .ExecuteCommandAsync();
-            if (valueLevelIds.Count > 0)
-            {
-                await projectDb.Deleteable<WhereClause>()
-                    .Where(o => valueLevelIds.Contains(o.ValueLevelId))
-                    .ExecuteCommandAsync();
-            }
-
-            await projectDb.Deleteable<ValueLevel>()
-                .Where(o => o.ProjectId == projectId)
-                .ExecuteCommandAsync();
-            await projectDb.Deleteable<Term>()
-                .Where(o => o.ProjectId == projectId)
-                .ExecuteCommandAsync();
-            await projectDb.Deleteable<Variable>()
-                .Where(o => o.ProjectId == projectId)
-                .ExecuteCommandAsync();
-            await projectDb.Deleteable<CodeList>()
-                .Where(o => o.ProjectId == projectId)
-                .ExecuteCommandAsync();
-            await projectDb.Deleteable<Dataset>()
-                .Where(o => o.ProjectId == projectId)
-                .ExecuteCommandAsync();
-            await projectDb.Deleteable<Method>()
-                .Where(o => o.ProjectId == projectId)
-                .ExecuteCommandAsync();
-            await projectDb.Deleteable<Comment>()
-                .Where(o => o.ProjectId == projectId)
-                .ExecuteCommandAsync();
-            await projectDb.Deleteable<Document>()
-                .Where(o => o.ProjectId == projectId)
-                .ExecuteCommandAsync();
-            await projectDb.Deleteable<Dictionary>()
-                .Where(o => o.ProjectId == projectId)
-                .ExecuteCommandAsync();
+            await projectDb.Ado.ExecuteCommandAsync(
+                """
+                DELETE FROM [WhereClause] WHERE [ValueLevelId] IN (SELECT [Id] FROM [ValueLevel] WHERE [ProjectId] = @projectId);
+                DELETE FROM [Issue] WHERE [ProjectId] = @projectId;
+                DELETE FROM [ValueLevel] WHERE [ProjectId] = @projectId;
+                DELETE FROM [Term] WHERE [ProjectId] = @projectId;
+                DELETE FROM [Variable] WHERE [ProjectId] = @projectId;
+                DELETE FROM [CodeList] WHERE [ProjectId] = @projectId;
+                DELETE FROM [Dataset] WHERE [ProjectId] = @projectId;
+                DELETE FROM [Method] WHERE [ProjectId] = @projectId;
+                DELETE FROM [Comment] WHERE [ProjectId] = @projectId;
+                DELETE FROM [Document] WHERE [ProjectId] = @projectId;
+                DELETE FROM [Dictionary] WHERE [ProjectId] = @projectId;
+                """,
+                new SugarParameter("@projectId", projectId));
 
             if (ownsTransaction)
             {
@@ -379,9 +454,30 @@ public class DatasetService(
 
     public async Task InsertDatasetsWithVariablesAsync(IReadOnlyList<Dataset> datasets)
     {
+        if (datasets.Count == 0)
+            return;
+
+        var projectDb = sqlSugar.AsTenant().GetConnection("project");
+        var variablesToInsert = new List<Variable>();
         foreach (var dataset in datasets)
         {
-            await sqlSugar.InsertNav(dataset).Include(o => o.Variables).ExecuteReturnEntityAsync();
+            dataset.Id = await projectDb.Insertable(dataset).ExecuteReturnIdentityAsync();
+            if (dataset.Variables == null)
+                continue;
+
+            foreach (var variable in dataset.Variables)
+            {
+                variable.DatasetId = dataset.Id;
+                variablesToInsert.Add(variable);
+            }
+        }
+
+        if (variablesToInsert.Count > 0)
+        {
+            await projectDb.Utilities.PageEachAsync(variablesToInsert, 500, async page =>
+            {
+                await projectDb.Insertable(page).ExecuteCommandAsync();
+            });
         }
 
         await lookupStore.RefreshAsync(LookupKind.Dataset);

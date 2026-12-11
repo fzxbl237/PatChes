@@ -30,7 +30,7 @@ public partial class BuildValueLevelsViewModel(IVariableService variableService)
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "Build Value Levels");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.BuildValueLevelsTitle));
         var variables = await variableService.GetAllVariableDtosAsync();
         var options = variables
             .Where(variable => !string.IsNullOrWhiteSpace(variable.DatasetName)

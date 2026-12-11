@@ -23,7 +23,11 @@ public partial class TermDto:BaseDto
     private int _codeListId;
     
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCodeList), nameof(HasCodeListTerminology))]
     private CodeList? _codeList;
+
+    public bool HasCodeList => CodeList is { Id: > 0 };
+    public bool HasCodeListTerminology => !string.IsNullOrWhiteSpace(CodeList?.Terminology);
     
     [ObservableProperty]
     private string? _codeListUniqueId;

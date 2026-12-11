@@ -1,280 +1,196 @@
 ﻿<UserControl
-    Name="Root"
-    d:DesignHeight="450"
-    d:DesignWidth="800"
-    mc:Ignorable="d"
     x:Class="PatChes.Views.Dialogs.CodeListDialog"
     x:DataType="vm:CodeListDialogViewModel"
     xmlns="https://github.com/avaloniaui"
-    xmlns:antd-icons="https://atomui.net/icons/antdesign"
     xmlns:atom="https://atomui.net"
-    xmlns:selectOption="using:PatChes.Models.SelectOption"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:loc="using:PatChes"
     xmlns:model="using:PatChes.Models"
+    xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Styles>
-        <Style Selector="atom|TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="#172033" />
-        </Style>
-        <Style Selector="atom|LineEdit">
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="atom|ComboBox">
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="atom|TextBlock.section-title">
-            <Setter Property="FontSize" Value="18" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#172033" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="atom|TextBlock.field-label">
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="Foreground" Value="#172033" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="atom|TextBlock.field-bold-label">
-            <Setter Property="HorizontalAlignment" Value="Left" />
+        <Style Selector="TextBlock.section-title">
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#172033" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
         </Style>
-        <Style Selector="Border.section-line">
-            <Setter Property="Height" Value="1" />
-            <Setter Property="Background" Value="#D9DEE8" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+        <Style Selector="TextBlock.field-label">
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
         </Style>
     </UserControl.Styles>
-    <Grid
-        MinWidth="800"
-        RowDefinitions="*,Auto"
-        Width="800">
-        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="18">
-                <Grid
-                    ColumnDefinitions="4,Auto,*"
-                    ColumnSpacing="12"
-                    Height="28">
-                    <Border
-                        Background="#2F6BFF"
-                        Classes="section-line"
-                        CornerRadius="2"
-                        Height="22"
-                        Width="4" />
-                    <atom:TextBlock
-                        Classes="section-title"
-                        Grid.Column="1"
-                        Text="{Binding Display}" />
-                </Grid>
-                <Grid
-                    ColumnDefinitions="100,*,100,*"
-                    ColumnSpacing="14"
-                    RowDefinitions="44">
-                    <atom:TextBlock
-                        Classes="field-label"
-                        Grid.Column="0"
-                        Text="Variable:" />
-                    <atom:Select
-                        Filter="{atom:ValueFilterProvider Contains}"
-                        FilterValueSelector="{x:Static atom:Select.ValueFilterPropertySelector}"
-                        Grid.Column="1"
-                        HorizontalAlignment="Stretch"
-                        IsAllowClear="True"
-                        IsEnabled="{Binding IsVariableSelectionVisible}"
-                        IsFilterEnabled="True"
-                        Mode="Single"
-                        OptionsSource="{Binding Variables}"
-                        SelectedOption="{Binding SelectedVariable, Mode=TwoWay}">
-                        <atom:Select.OptionTemplate>
-                            <DataTemplate x:DataType="selectOption:VariableOption">
-                                <StackPanel Spacing="4">
-                                    <atom:TextBlock Text="{Binding Header}" />
-                                    <atom:TextBlock
-                                        FontSize="13"
-                                        Foreground="#5C9FF9"
-                                        Text="{Binding Variable.Label}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </atom:Select.OptionTemplate>
-                    </atom:Select>
-                    <atom:TextBlock
-                        Classes="field-label"
-                        Grid.Column="2"
-                        Text="CodeList:" />
-                    <atom:Select
-                        Filter="{atom:ValueFilterProvider Contains}"
-                        FilterValueSelector="{x:Static atom:Select.ValueFilterPropertySelector}"
-                        Grid.Column="3"
-                        HorizontalAlignment="Stretch"
-                        IsAllowClear="True"
-                        IsEnabled="{Binding !IsInEditMode}"
-                        IsFilterEnabled="True"
-                        Mode="Single"
-                        OptionsSource="{Binding CodeLists, Mode=TwoWay}"
-                        SelectedOption="{Binding SelectedCodeList, Mode=TwoWay}">
-                        <atom:Select.Styles>
-                            <Style Selector="atom|TextBlock">
-                                <Setter Property="HorizontalAlignment" Value="Left" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                            </Style>
-                        </atom:Select.Styles>
-                        <atom:Select.OptionTemplate>
-                            <DataTemplate>
-                                <StackPanel Spacing="6" x:DataType="selectOption:CodeListOption">
-                                    <StackPanel
-                                        Orientation="Horizontal"
-                                        Spacing="5"
-                                        VerticalAlignment="Center">
-                                        <atom:TextBlock Text="{Binding CodeListReference?.CodeListRef}" />
-                                        <atom:Tag TagColor="success" Text="{Binding CodeListReference?.CodeListCode}" />
-                                    </StackPanel>
-                                    <atom:TextBlock
-                                        FontSize="13"
-                                        Foreground="#5C9FF9"
-                                        Text="{Binding CodeListReference?.CodeListName}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </atom:Select.OptionTemplate>
-                    </atom:Select>
+    <Grid MaxWidth="640" RowDefinitions="*,Auto" RowSpacing="14" Width="640">
+        <ScrollViewer MaxHeight="460" VerticalScrollBarVisibility="Auto">
+            <StackPanel IsEnabled="{Binding !IsSubmitting}" Spacing="16">
+                <Border
+                    Background="{DynamicResource PatChesSubtleBrush}"
+                    CornerRadius="6"
+                    IsVisible="{Binding !IsInEditMode}"
+                    Padding="12">
+                    <DockPanel LastChildFill="True">
+                        <StackPanel
+                            DockPanel.Dock="Left"
+                            IsVisible="{Binding IsVariableSelectionVisible}"
+                            Margin="0,0,12,0"
+                            Spacing="5"
+                            Width="302">
+                            <TextBlock Classes="field-label" Text="{loc:UiText VariableToLink}" />
+                            <atom:Select
+                                AutomationProperties.Name="Variable to link"
+                                Filter="{atom:ValueFilterProvider Contains}"
+                                FilterValueSelector="{x:Static atom:Select.ValueFilterPropertySelector}"
+                                HorizontalAlignment="Stretch"
+                                IsAllowClear="True"
+                                IsFilterEnabled="True"
+                                Mode="Single"
+                                OptionsSource="{Binding Variables}"
+                                PlaceholderText="{loc:UiText SelectAVariable}"
+                                SelectedOption="{Binding SelectedVariable, Mode=TwoWay}">
+                                <atom:Select.OptionTemplate>
+                                    <DataTemplate x:DataType="selectOption:VariableOption">
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="{Binding Header}" />
+                                            <TextBlock
+                                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                                Text="{Binding Variable.Label}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </atom:Select.OptionTemplate>
+                            </atom:Select>
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <TextBlock Classes="field-label" Text="{loc:UiText ReferenceCodeListOptional}" />
+                            <atom:Select
+                                AutomationProperties.Name="Reference code list"
+                                Filter="{atom:ValueFilterProvider Contains}"
+                                FilterValueSelector="{x:Static atom:Select.ValueFilterPropertySelector}"
+                                HorizontalAlignment="Stretch"
+                                IsAllowClear="True"
+                                IsFilterEnabled="True"
+                                Mode="Single"
+                                OptionsSource="{Binding CodeLists}"
+                                PlaceholderText="{loc:UiText SelectAReference}"
+                                SelectedOption="{Binding SelectedCodeList, Mode=TwoWay}">
+                                <atom:Select.OptionTemplate>
+                                    <DataTemplate x:DataType="selectOption:CodeListOption">
+                                        <StackPanel Spacing="3">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="{Binding CodeListReference?.CodeListRef}" VerticalAlignment="Center" />
+                                                <atom:Tag TagColor="success" Text="{Binding CodeListReference?.CodeListCode}" />
+                                            </StackPanel>
+                                            <TextBlock
+                                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                                Text="{Binding CodeListReference?.CodeListName}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </atom:Select.OptionTemplate>
+                            </atom:Select>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
 
-                </Grid>
-                <Grid
-                    ColumnDefinitions="4,Auto,*"
-                    ColumnSpacing="12"
-                    Height="28">
-                    <Border
-                        Background="#2F6BFF"
-                        Classes="section-line"
-                        CornerRadius="2"
-                        Height="22"
-                        Width="4" />
-                    <atom:TextBlock
-                        Classes="section-title"
-                        Grid.Column="1"
-                        Text="Properties" />
-                </Grid>
-                <Grid
-                    ColumnDefinitions="100,*,100,*"
-                    ColumnSpacing="14"
-                    RowDefinitions="44,44,44"
-                    RowSpacing="12">
-                    <atom:TextBlock
-                        Classes="field-label"
-                        Grid.Column="0"
-                        Grid.Row="0"
-                        Text="ID" />
-                    <atom:LineEdit
-                        Grid.Column="1"
-                        Grid.Row="0"
-                        PlaceholderText="Enter ID"
-                        Text="{Binding CodeListDto.UniqueId, Mode=TwoWay}" />
-                    <atom:TextBlock
-                        Classes="field-label"
-                        Grid.Column="2"
-                        Grid.Row="0"
-                        Text="Name" />
-                    <atom:LineEdit
-                        Grid.Column="3"
-                        Grid.Row="0"
-                        PlaceholderText="Enter Name"
-                        Text="{Binding CodeListDto.Name, Mode=TwoWay}" />
-                    <atom:TextBlock
-                        Classes="field-label"
-                        Grid.Column="0"
-                        Grid.Row="1"
-                        Text="NCI Code" />
-                    <atom:LineEdit
-                        Grid.Column="1"
-                        Grid.Row="1"
-                        IsEnabled="False"
-                        PlaceholderText="Enter NCI Code"
-                        Text="{Binding CodeListDto.Code, Mode=TwoWay}" />
-                    <atom:TextBlock
-                        Classes="field-label"
-                        Grid.Column="2"
-                        Grid.Row="1"
-                        Text="Terminology" />
-                    <atom:ComboBox
-                        Grid.Column="3"
-                        Grid.Row="1"
-                        HorizontalAlignment="Left"
-                        ItemsSource="{Binding Terminologies}"
-                        SelectedItem="{Binding CodeListDto.Terminology, Mode=TwoWay}"
-                        Width="200" />
-                    <atom:TextBlock
-                        Classes="field-label"
-                        Grid.Column="0"
-                        Grid.Row="2"
-                        Text="Type" />
-                    <atom:ComboBox
-                        Grid.Column="1"
-                        Grid.Row="2"
-                        HorizontalAlignment="Left"
-                        ItemsSource="{Binding Types}"
-                        SelectedIndex="0"
-                        SelectedItem="{Binding CodeListDto.Type, Mode=TwoWay}"
-                        Width="170" />
-                    <atom:TextBlock
-                        Classes="field-label"
-                        Grid.Column="2"
-                        Grid.Row="2"
-                        Text="Comment" />
-                    <atom:Select
-                        Filter="{atom:ValueFilterProvider Contains}"
-                        FilterValueSelector="{x:Static atom:Select.ValueFilterPropertySelector}"
-                        Grid.Column="3"
-                        Grid.Row="2"
-                        HorizontalAlignment="Stretch"
-                        IsAllowClear="True"
-                        IsFilterEnabled="True"
-                        MaxWidth="500"
-                        Mode="Single"
-                        OptionsSource="{Binding Comments, Mode=TwoWay}"
-                        SelectedOption="{Binding SelectedComment, Mode=TwoWay}"
-                        VerticalAlignment="Center">
-                        <atom:Select.Styles>
-                            <Style Selector="atom|TextBlock">
-                                <Setter Property="HorizontalAlignment" Value="Left" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                            </Style>
-                        </atom:Select.Styles>
-                        <atom:Select.OptionTemplate>
-                            <DataTemplate>
-                                <StackPanel Spacing="10" x:DataType="atom:SelectOption">
-                                    <atom:TextBlock Text="{Binding Header}" />
-                                    <atom:TextBlock
-                                        FontSize="13"
-                                        Foreground="#5C9FF9"
-                                        Text="{Binding ((model:Comment)Content).Description}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </atom:Select.OptionTemplate>
-                    </atom:Select>
-                </Grid>
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="section-title" Text="{loc:UiText CodeListDetails}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
+                        <StackPanel Spacing="5">
+                            <TextBlock Classes="field-label" Text="{loc:UiText IdRequired}" />
+                            <atom:LineEdit
+                                x:Name="CodeListIdInput"
+                                AutomationProperties.Name="Code list ID"
+                                PlaceholderText="{loc:UiText EnterId}"
+                                Text="{Binding CodeListDto.UniqueId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Classes="field-label" Text="{loc:UiText NameRequired}" />
+                            <atom:LineEdit
+                                x:Name="CodeListNameInput"
+                                AutomationProperties.Name="Code list name"
+                                PlaceholderText="{loc:UiText EnterName}"
+                                Text="{Binding CodeListDto.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Spacing="5">
+                            <TextBlock Classes="field-label" Text="{loc:UiText TypeLabel}" />
+                            <atom:ComboBox
+                                AutomationProperties.Name="Type"
+                                HorizontalAlignment="Stretch"
+                                ItemsSource="{Binding Types}"
+                                SelectedItem="{Binding CodeListDto.Type, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Grid.Row="1" Spacing="5">
+                            <TextBlock Classes="field-label" Text="{loc:UiText CommentLabel}" />
+                            <atom:Select
+                                AutomationProperties.Name="Comment"
+                                Filter="{atom:ValueFilterProvider Contains}"
+                                FilterValueSelector="{x:Static atom:Select.ValueFilterPropertySelector}"
+                                HorizontalAlignment="Stretch"
+                                IsAllowClear="True"
+                                IsFilterEnabled="True"
+                                Mode="Single"
+                                OptionsSource="{Binding Comments}"
+                                PlaceholderText="{loc:UiText SelectAComment}"
+                                SelectedOption="{Binding SelectedComment, Mode=TwoWay}">
+                                <atom:Select.OptionTemplate>
+                                    <DataTemplate x:DataType="atom:SelectOption">
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="{Binding Header}" />
+                                            <TextBlock
+                                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                                Text="{Binding ((model:Comment)Content).Description}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </atom:Select.OptionTemplate>
+                            </atom:Select>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Spacing="5">
+                            <TextBlock Classes="field-label" Text="{loc:UiText NciCodeLabel}" />
+                            <atom:LineEdit
+                                AutomationProperties.Name="NCI code"
+                                IsReadOnly="True"
+                                PlaceholderText="{loc:UiText FromReferenceCodeList}"
+                                Text="{Binding CodeListDto.Code, Mode=OneWay}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Grid.Row="2" Spacing="5">
+                            <TextBlock Classes="field-label" Text="{loc:UiText TerminologyLabel}" />
+                            <atom:ComboBox
+                                AutomationProperties.Name="Terminology"
+                                HorizontalAlignment="Stretch"
+                                ItemsSource="{Binding Terminologies}"
+                                SelectedItem="{Binding CodeListDto.Terminology, Mode=TwoWay}" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
+
         <Border
-            BorderBrush="#E6EAF0"
+            BorderBrush="{DynamicResource PatChesDividerBrush}"
+            BorderThickness="0,1,0,0"
             Grid.Row="1"
-            Padding="0,18,0,0">
-            <StackPanel
-                HorizontalAlignment="Right"
-                Orientation="Horizontal"
-                Spacing="14">
-                <atom:Button
-                    ButtonType="Default"
-                    Command="{Binding CancelCommand}"
-                    Content="Cancel" />
-                <atom:Button
-                    ButtonType="Primary"
-                    Command="{Binding SaveCommand}"
-                    Content="OK" />
-            </StackPanel>
+            Padding="0,12,0,0">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock
+                    x:Name="SubmissionErrorText"
+                    AutomationProperties.LiveSetting="Polite"
+                    Foreground="{atom:SharedTokenResource ColorError}"
+                    IsVisible="{Binding HasSubmissionError}"
+                    Text="{Binding SubmissionError}"
+                    TextWrapping="Wrap"
+                    VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                    <atom:Button
+                        ButtonType="Default"
+                        Command="{Binding CancelCommand}"
+                        Content="{loc:UiText Cancel}"
+                        IsEnabled="{Binding !IsSubmitting}" />
+                    <atom:Button
+                        x:Name="CodeListOkButton"
+                        ButtonType="Primary"
+                        Command="{Binding SaveCommand}"
+                        Content="{loc:UiText Confirm}"
+                        IsLoading="{Binding IsSubmitting}"
+                        MinWidth="76" />
+                </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

@@ -1,0 +1,42 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --RFTDTC
+      operator: exists
+    - name: --TPTREF
+      operator: not_exists
+Citations:
+  - Cited Guidance: '"The actual date or date and time of a time point that acts as
+      a fixed reference for a series of planned time points, represented in a standardized
+      character format. The fixed reference point is in --TPTREF"'
+    Document: Model v2.0
+    Section: Timing
+Core:
+  Id: CDISC.SDTMIG.CG0090
+  Version: '1'
+Description: Raise an error when --TPTREF is not present in dataset when --RFTDTC is present.
+Outcome:
+  Message: --TPTREF is not present when --RFTDTC is present in a dataset
+  Output Variables:
+    - "--RFTDTC"
+    - "--TPTREF"
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0090
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

@@ -7,6 +7,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -21,15 +22,15 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="Cancel" />
+                Content="{loc:UiText Cancel}" />
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding DiscardCommand}"
-                Content="Discard" />
+                Content="{loc:UiText Discard}" />
             <atom:Button
                 ButtonType="Primary"
                 Command="{Binding SaveCommand}"
-                Content="Save"
+                Content="{loc:UiText Save}"
                 IsDanger="True" />
         </StackPanel>
     </StackPanel>

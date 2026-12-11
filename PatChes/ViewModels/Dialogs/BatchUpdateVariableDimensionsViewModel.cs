@@ -69,7 +69,7 @@ public partial class BatchUpdateVariableDimensionsViewModel : DialogViewModelBas
     private string _datasetName = string.Empty;
 
     [ObservableProperty]
-    private string _message = "Select variables to update using Length and decimal places from XPT:";
+    private string _message = UiText.Get(UiTextKey.BatchUpdateDimensionsHint);
 
     [ObservableProperty]
     private bool _showWhereClause;
@@ -85,7 +85,7 @@ public partial class BatchUpdateVariableDimensionsViewModel : DialogViewModelBas
         CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "Batch Update Length and Significant Digits");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.BatchUpdateDimensionsTitle));
 
         if (parameters.TryGetValue<string>("DatasetName", out var datasetName) &&
             !string.IsNullOrWhiteSpace(datasetName))
@@ -94,13 +94,13 @@ public partial class BatchUpdateVariableDimensionsViewModel : DialogViewModelBas
         }
         else
         {
-            DatasetName = "All Datasets";
+            DatasetName = UiText.Get(UiTextKey.AllDatasets);
         }
 
         Message = parameters.TryGetValue<string>("Message", out var message) &&
                   !string.IsNullOrWhiteSpace(message)
             ? message
-            : $"Dataset: {DatasetName}. Select variables to update using Length and decimal places from XPT:";
+            : string.Format(UiText.Get(UiTextKey.BatchUpdateDimensionsDatasetHint), DatasetName);
         ShowWhereClause = parameters.TryGetValue<bool>("ShowWhereClause", out var showWhereClause) &&
                           showWhereClause;
         ShowHasNoData = parameters.TryGetValue<bool>("ShowHasNoData", out var showHasNoData) &&

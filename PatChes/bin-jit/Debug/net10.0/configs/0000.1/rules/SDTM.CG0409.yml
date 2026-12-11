@@ -1,0 +1,45 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: "STUDYID"
+      operator: is_not_contained_by
+      value: $dm_studyid
+Citations:
+  - Cited Guidance: All records with the same STUDYID value are a group of records
+      that describe that study.
+    Document: SDTMIG v3.4
+    Item: 2.B.1
+    Section: 4.2.6
+Core:
+  Id: CDISC.SDTMIG.CG0409
+  Version: '1'
+Description: Raise an error when STUDYID is not equal to DM.STUDYID
+Operations:
+  - domain: DM
+    id: $dm_studyid
+    name: STUDYID
+    operator: distinct
+Outcome:
+  Message: STUDYID is not equal to DM.STUDYID
+  Output Variables:
+    - "STUDYID"
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0409
+      Version: '1'
+    Version: '2.0'
+Rule Type: Relationship Integrity Check
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

@@ -7,6 +7,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -16,24 +17,22 @@
 
         <atom:Form
             HorizontalAlignment="Stretch"
-            LabelColInfo="5*"
-            WrapperColInfo="17*">
-            <Interaction.Behaviors>
-                <EventTriggerBehavior EventName="Submitted">
-                    <InvokeCommandAction Command="{Binding ConfirmCommand}" />
-                </EventTriggerBehavior>
-            </Interaction.Behaviors>
+            LabelAlign="Right"
+            LabelColInfo="160"
+            LabelWrapping="Wrap"
+            Submitted="OnFormSubmitted"
+            WrapperColInfo="*">
 
             <atom:FormItem
                 FieldName="UniqueId"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Id"
+                LabelText="{loc:UiText IdLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
                     IsEnabled="{Binding !IsInEditMode}"
-                    PlaceholderText="Enter Id"
+                    PlaceholderText="{loc:UiText EnterId}"
                     Text="{Binding Dictionary.UniqueId, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -41,16 +40,16 @@
                 FieldName="Name"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Name"
+                LabelText="{loc:UiText NameLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="Enter Name" Text="{Binding Dictionary.Name, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="{loc:UiText EnterName}" Text="{Binding Dictionary.Name, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
                 FieldName="DataType"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Data Type"
+                LabelText="{loc:UiText DataTypeLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:ComboBox
@@ -63,7 +62,7 @@
                 FieldName="DictionaryName"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Dictionary Name"
+                LabelText="{loc:UiText DictionaryNameLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:AutoComplete
@@ -85,10 +84,10 @@
                 IsRequired="True"
                 IsValidateFeedbackEnabled="{Binding !Dictionary.ShowComboBox}"
                 IsVisible="{Binding !Dictionary.ShowComboBox}"
-                LabelText="Version"
+                LabelText="{loc:UiText VersionLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="Enter Version" Text="{Binding Dictionary.Version, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="{loc:UiText EnterVersion}" Text="{Binding Dictionary.Version, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
@@ -96,7 +95,7 @@
                 IsRequired="True"
                 IsValidateFeedbackEnabled="{Binding Dictionary.ShowComboBox}"
                 IsVisible="{Binding Dictionary.ShowComboBox}"
-                LabelText="Version"
+                LabelText="{loc:UiText VersionLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:ComboBox
@@ -113,8 +112,8 @@
                     <atom:Button
                         ButtonType="Default"
                         Command="{Binding CancelCommand}"
-                        Content="Cancel" />
-                    <atom:SubmitButton Content="OK" />
+                        Content="{loc:UiText Cancel}" />
+                    <atom:SubmitButton Content="{loc:UiText Confirm}" />
                 </StackPanel>
             </atom:FormActionsItem>
         </atom:Form>

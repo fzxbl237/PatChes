@@ -1,0 +1,630 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ODM xmlns="http://www.cdisc.org/ns/odm/v1.3" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:def="http://www.cdisc.org/ns/def/v2.0" xmlns:nciodm="http://ncicb.nci.nih.gov/xml/odm/EVS/CDISC" ODMVersion="1.3.2" FileType="Snapshot" FileOID="CDISC_CT.ADaM.2026-03-27" CreationDateTime="2026-03-30T12:57:03.965-04:00">
+    <Study OID="CDISC_CT.ADaM.2026-03-27">
+        <GlobalVariables>
+            <StudyName>CDISC ADaM Controlled Terminology</StudyName>
+            <StudyDescription>CDISC ADaM Controlled Terminology, 2026-03-27</StudyDescription>
+            <ProtocolName>CDISC ADaM Controlled Terminology</ProtocolName>
+        </GlobalVariables>
+        <MetaDataVersion OID="CDISC_CT_MetaDataVersion.ADaM.2026-03-27" Name="CDISC ADaM Controlled Terminology" Description="CDISC ADaM Controlled Terminology, 2026-03-27">
+            <CodeList OID="CL.NEWS1PN" Name="National Early Warning Score 2 Clinical Classification Parameter Name" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="NEWS1-Total Score - Analysis">
+                    <Alias Name="C193373" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="NEWS1-Trigger - Analysis">
+                    <Alias Name="C193374" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C193277" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.PARAMTYP" Name="Parameter Type" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="DERIVED">
+                    <Alias Name="C81197" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C81225" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.CHSFPC" Name="Craig Handicap Assessment and Reporting Technique-Short Form Questionnaires Parameter Code" DataType="text" nciodm:CodeListExtensible="No">
+                <CodeListItem CodedValue="CHSF01A">
+                    <Decode>
+                        <TranslatedText>CHSF-Paid Personal Care per Day</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187467" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF01B">
+                    <Decode>
+                        <TranslatedText>CHSF-Unpaid Personal Care per Day</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187468" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF02">
+                    <Decode>
+                        <TranslatedText>CHSF-Home Cognitive Assistance per Day</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187469" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF03">
+                    <Decode>
+                        <TranslatedText>CHSF-Away Cognitive Assistance per Day</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187470" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF04">
+                    <Decode>
+                        <TranslatedText>CHSF-Hours Out of Bed per Day</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187471" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF05">
+                    <Decode>
+                        <TranslatedText>CHSF-Days Out of the House per Week</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187472" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF06">
+                    <Decode>
+                        <TranslatedText>CHSF-Nights Away From Home Last Year</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187473" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF07A">
+                    <Decode>
+                        <TranslatedText>CHSF-Hours of Paid Work per Week</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187474" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF07B">
+                    <Decode>
+                        <TranslatedText>CHSF-Occupation of Paid Work</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187475" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF08">
+                    <Decode>
+                        <TranslatedText>CHSF-Hours of Schoolwork per Week</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187476" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF09">
+                    <Decode>
+                        <TranslatedText>CHSF-Hours of Homemaking per Week</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187477" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF10">
+                    <Decode>
+                        <TranslatedText>CHSF-Hours of Home Maintenance per Week</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187478" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF11">
+                    <Decode>
+                        <TranslatedText>CHSF-Hours of Recreation per Week</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187479" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF12">
+                    <Decode>
+                        <TranslatedText>CHSF-Number of People You Live With</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187480" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF13">
+                    <Decode>
+                        <TranslatedText>CHSF-Live With Spouse or Signif Other</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187481" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF14">
+                    <Decode>
+                        <TranslatedText>CHSF-Number of Relatives You Live With</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187482" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF15">
+                    <Decode>
+                        <TranslatedText>CHSF-Associates Contacted per Month</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187483" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF16">
+                    <Decode>
+                        <TranslatedText>CHSF-Friends Contacted per Month</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187484" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF17">
+                    <Decode>
+                        <TranslatedText>CHSF-Strangers Spoke with Last Month</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187485" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF18">
+                    <Decode>
+                        <TranslatedText>CHSF-Combined Household Income Last Yr</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187486" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSF19">
+                    <Decode>
+                        <TranslatedText>CHSF-Medical Care Expenses Last Year</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187487" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSFCS">
+                    <Decode>
+                        <TranslatedText>CHSF-Cognitive Independence Subscore-Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187489" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSFES">
+                    <Decode>
+                        <TranslatedText>CHSF-Economic Self-Sufficiency Subscore-Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187493" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSFMS">
+                    <Decode>
+                        <TranslatedText>CHSF-Mobility Subscore-Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187490" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSFOS">
+                    <Decode>
+                        <TranslatedText>CHSF-Occupation Subscore-Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187491" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSFPS">
+                    <Decode>
+                        <TranslatedText>CHSF-Physical Independence Subscore-Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187488" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSFSS">
+                    <Decode>
+                        <TranslatedText>CHSF-Social Integration Subscore-Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187492" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="CHSFTS">
+                    <Decode>
+                        <TranslatedText>CHSF-Total Score-Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187494" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <Alias Name="C187458" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.GAD02PC" Name="Generalized Anxiety Disorder - 7 Version 2 Questionnaire Parameter Code" DataType="text" nciodm:CodeListExtensible="No">
+                <CodeListItem CodedValue="GAD02TS">
+                    <Decode>
+                        <TranslatedText>GAD02-Total Score - Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C172451" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <Alias Name="C172334" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.PCL01PC" Name="The PTSD Checklist for DSM-5 Questionnaire Parameter Code" DataType="text" nciodm:CodeListExtensible="No">
+                <CodeListItem CodedValue="PCL01DIA">
+                    <Decode>
+                        <TranslatedText>PCL01-Provisional Diagnosis - Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C225250" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="PCL01TS">
+                    <Decode>
+                        <TranslatedText>PCL01-Total Score - Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C225319" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <Alias Name="C225073" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.DTYPE" Name="Derivation Type" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="AVERAGE">
+                    <Alias Name="C81209" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="BC">
+                    <Alias Name="C92225" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="BLOCF">
+                    <Alias Name="C81201" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="BOC">
+                    <Alias Name="C132340" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="BOCF">
+                    <Alias Name="C92226" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="COPY">
+                    <Alias Name="C184383" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="EXTRAP">
+                    <Alias Name="C139176" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="HALFLLOQ">
+                    <Alias Name="C170546" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="INTERP">
+                    <Alias Name="C81208" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="LLOD">
+                    <Alias Name="C105701" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="LLOQ">
+                    <Alias Name="C170543" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="LOCF">
+                    <Alias Name="C81198" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="LOV">
+                    <Alias Name="C132341" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="LVPD">
+                    <Alias Name="C132342" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MAXIMUM">
+                    <Alias Name="C82868" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MINIMUM">
+                    <Alias Name="C82867" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ML">
+                    <Alias Name="C53331" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MOTH">
+                    <Alias Name="C81204" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MOV">
+                    <Alias Name="C81207" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="NOCB">
+                    <Alias Name="C204584" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="PHANTOM">
+                    <Alias Name="C170545" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="POCF">
+                    <Alias Name="C81205" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SOCF">
+                    <Alias Name="C81200" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ULOD">
+                    <Alias Name="C174264" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ULOQ">
+                    <Alias Name="C170544" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="WC">
+                    <Alias Name="C81203" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="WOC">
+                    <Alias Name="C132343" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="WOCF">
+                    <Alias Name="C81199" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="WOV">
+                    <Alias Name="C81206" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C81224" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.TIMEFL" Name="Time Imputation Flag" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="H">
+                    <Alias Name="C81213" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="M">
+                    <Alias Name="C81214" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="S">
+                    <Alias Name="C81215" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C81226" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.PCL01PN" Name="The PTSD Checklist for DSM-5 Questionnaire Parameter Name" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="PCL01-Provisional Diagnosis - Analysis">
+                    <Alias Name="C225250" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="PCL01-Total Score - Analysis">
+                    <Alias Name="C225319" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C225072" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.POOLINT" Name="Pool for Integration" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="OVERALL">
+                    <Alias Name="C165858" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C165644" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.TBUTRS" Name="Tobacco Use Transition Response" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="CESSATION">
+                    <Alias Name="C96001" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="INITIATION">
+                    <Alias Name="C210056" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="RELAPSE">
+                    <Alias Name="C210057" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SWITCHING">
+                    <Alias Name="C210058" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C204412" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.APCH1PN" Name="Acute Physiology and Chronic Health Evaluation II Clinical Classification Parameter Name" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="APCH1-A: Total Acute Physiology Score - Analysis">
+                    <Alias Name="C209274" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="APCH1-Total APACHE II Score - Analysis">
+                    <Alias Name="C209275" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C208381" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.HAMD1PN" Name="Hamilton Depression Rating Scale - 17 Item Clinical Classification Parameter Name" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="HAMD1-Total Score - Analysis">
+                    <Alias Name="C187466" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C187455" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.DATEFL" Name="Date Imputation Flag" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="D">
+                    <Alias Name="C81212" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="M">
+                    <Alias Name="C81211" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Y">
+                    <Alias Name="C81210" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C81223" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.APCH1PC" Name="Acute Physiology and Chronic Health Evaluation II Clinical Classification Parameter Code" DataType="text" nciodm:CodeListExtensible="No">
+                <CodeListItem CodedValue="APCH1TPS">
+                    <Decode>
+                        <TranslatedText>APCH1-A: Total Acute Physiology Score - Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C209274" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="APCH1TS">
+                    <Decode>
+                        <TranslatedText>APCH1-Total APACHE II Score - Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C209275" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <Alias Name="C208382" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.TPUSRS" Name="Tobacco Product Use Status Response" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="CURRENT">
+                    <Alias Name="C25471" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="FORMER">
+                    <Alias Name="C25627" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="NEVER">
+                    <Alias Name="C70543" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C204413" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.NEWS1PC" Name="National Early Warning Score 2 Clinical Classification Parameter Code" DataType="text" nciodm:CodeListExtensible="No">
+                <CodeListItem CodedValue="NEWS1TRG">
+                    <Decode>
+                        <TranslatedText>NEWS1-Trigger - Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C193374" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <CodeListItem CodedValue="NEWS1TS">
+                    <Decode>
+                        <TranslatedText>NEWS1-Total Score - Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C193373" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <Alias Name="C193278" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.INPRM" Name="Input Parameter" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="BIRTH RATE">
+                    <Alias Name="C53345" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MORTALITY PROBABILITY">
+                    <Alias Name="C210047" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="NET MIGRATION RATE">
+                    <Alias Name="C210048" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="POPULATION COUNT">
+                    <Alias Name="C210049" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="PREVALENCE">
+                    <Alias Name="C17010" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="TRANSITION PROBABILITY">
+                    <Alias Name="C210050" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C204410" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.GAD02PN" Name="Generalized Anxiety Disorder - 7 Version 2 Questionnaire Parameter Name" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="GAD02-Total Score - Analysis">
+                    <Alias Name="C172451" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C172335" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.STRATA" Name="Analysis Stratum" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="AGE">
+                    <Alias Name="C25150" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="RACE">
+                    <Alias Name="C17049" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SEX">
+                    <Alias Name="C28421" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="TOBACCO PRODUCT CATEGORY">
+                    <Alias Name="C210051" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="TOBACCO PRODUCT USE STATUS POST-TRANSITION">
+                    <Alias Name="C210052" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="TOBACCO PRODUCT USE STATUS PRE-TRANSITION">
+                    <Alias Name="C210053" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="TOBACCO PRODUCT USE STATUS">
+                    <Alias Name="C210042" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="TOBACCO PRODUCT USE TRANSITION TYPE">
+                    <Alias Name="C210054" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="YEAR">
+                    <Alias Name="C210055" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C204411" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.HAMD1PC" Name="Hamilton Depression Rating Scale - 17 Item Clinical Classification Parameter Code" DataType="text" nciodm:CodeListExtensible="No">
+                <CodeListItem CodedValue="HAMD1TS">
+                    <Decode>
+                        <TranslatedText>HAMD1-Total Score - Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C187466" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <Alias Name="C187456" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.CHSFPN" Name="Craig Handicap Assessment and Reporting Technique-Short Form Questionnaires Parameter Name" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="CHSF-Associates Contacted per Month">
+                    <Alias Name="C187483" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Away Cognitive Assistance per Day">
+                    <Alias Name="C187470" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Cognitive Independence Subscore-Analysis">
+                    <Alias Name="C187489" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Combined Household Income Last Yr">
+                    <Alias Name="C187486" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Days Out of the House per Week">
+                    <Alias Name="C187472" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Economic Self-Sufficiency Subscore-Analysis">
+                    <Alias Name="C187493" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Friends Contacted per Month">
+                    <Alias Name="C187484" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Home Cognitive Assistance per Day">
+                    <Alias Name="C187469" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Hours of Home Maintenance per Week">
+                    <Alias Name="C187478" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Hours of Homemaking per Week">
+                    <Alias Name="C187477" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Hours of Paid Work per Week">
+                    <Alias Name="C187474" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Hours of Recreation per Week">
+                    <Alias Name="C187479" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Hours of Schoolwork per Week">
+                    <Alias Name="C187476" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Hours Out of Bed per Day">
+                    <Alias Name="C187471" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Live With Spouse or Signif Other">
+                    <Alias Name="C187481" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Medical Care Expenses Last Year">
+                    <Alias Name="C187487" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Mobility Subscore-Analysis">
+                    <Alias Name="C187490" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Nights Away From Home Last Year">
+                    <Alias Name="C187473" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Number of People You Live With">
+                    <Alias Name="C187480" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Number of Relatives You Live With">
+                    <Alias Name="C187482" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Occupation of Paid Work">
+                    <Alias Name="C187475" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Occupation Subscore-Analysis">
+                    <Alias Name="C187491" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Paid Personal Care per Day">
+                    <Alias Name="C187467" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Physical Independence Subscore-Analysis">
+                    <Alias Name="C187488" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Social Integration Subscore-Analysis">
+                    <Alias Name="C187492" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Strangers Spoke with Last Month">
+                    <Alias Name="C187485" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Total Score-Analysis">
+                    <Alias Name="C187494" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CHSF-Unpaid Personal Care per Day">
+                    <Alias Name="C187468" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C187457" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.GDS02PN" Name="Geriatric Depression Scale Short Form Questionnaire Parameter Name" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="GDS02-Total Score - Analysis">
+                    <Alias Name="C158155" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C158115" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.GDS02PC" Name="Geriatric Depression Scale Short Form Questionnaire Parameter Code" DataType="text" nciodm:CodeListExtensible="No">
+                <CodeListItem CodedValue="GDS02TS">
+                    <Decode>
+                        <TranslatedText>GDS02-Total Score - Analysis</TranslatedText>
+                    </Decode>
+                    <Alias Name="C158155" Context="nci:ExtCodeID"/>
+                </CodeListItem>
+                <Alias Name="C158114" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.TPCATRS" Name="Tobacco Product Category Response" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="CIGARETTES">
+                    <Alias Name="C1802" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CIGARS">
+                    <Alias Name="C1813" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ELECTRONIC NICOTINE DELIVERY SYSTEMS (ENDS)">
+                    <Alias Name="C128795" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="HEATED TOBACCO PRODUCTS">
+                    <Alias Name="C175552" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="PIPE TOBACCO PRODUCTS">
+                    <Alias Name="C214744" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ROLL-YOUR-OWN TOBACCO PRODUCTS">
+                    <Alias Name="C214742" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SMOKELESS TOBACCO PRODUCTS">
+                    <Alias Name="C214743" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="WATERPIPE TOBACCO PRODUCTS">
+                    <Alias Name="C214745" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C204414" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.SBJTSTAT" Name="Subject Trial Status" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="COMPLETED">
+                    <Alias Name="C25250" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="DISCONTINUED">
+                    <Alias Name="C25484" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ONGOING">
+                    <Alias Name="C53279" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C124296" Context="nci:ExtCodeID"/>
+            </CodeList>
+        </MetaDataVersion>
+    </Study>
+</ODM>

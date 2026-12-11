@@ -90,6 +90,8 @@ public partial class VariableDto:BaseDto
     
     
     [ObservableProperty] private int _datasetId;
+
+    [ObservableProperty] private bool _isDuplicate;
     
     //[ObservableProperty] private bool _hasChanged;
     

@@ -13,7 +13,7 @@ public sealed class DialogService(IDialogHostService dialogHostService)
     {
         var parameters = new DialogParameters
         {
-            { "Title", "Add Comment" }
+            { "Title", UiText.Get(UiTextKey.AddCommentTitle) }
         };
         if (!string.IsNullOrWhiteSpace(defaultId))
             parameters.Add("DefaultId", defaultId);
@@ -25,7 +25,7 @@ public sealed class DialogService(IDialogHostService dialogHostService)
     {
         return dialogHostService.ShowDialogAsync("CommentDialog", new DialogParameters
         {
-            { "Title", "Modify Comment" },
+            { "Title", UiText.Get(UiTextKey.ModifyCommentTitle) },
             { "Model", comment }
         });
     }
@@ -34,7 +34,7 @@ public sealed class DialogService(IDialogHostService dialogHostService)
     {
         var parameters = new DialogParameters
         {
-            { "Title", "Add Document" }
+            { "Title", UiText.Get(UiTextKey.AddDocumentTitle) }
         };
         if (document is not null)
             parameters.Add("Model", document);
@@ -46,7 +46,7 @@ public sealed class DialogService(IDialogHostService dialogHostService)
     {
         return dialogHostService.ShowDialogAsync("DocumentDialog", new DialogParameters
         {
-            { "Title", "Edit Document" },
+            { "Title", UiText.Get(UiTextKey.EditDocumentTitle) },
             { "Model", document }
         });
     }
@@ -55,7 +55,7 @@ public sealed class DialogService(IDialogHostService dialogHostService)
     {
         return dialogHostService.ShowDialogAsync("DictionaryDialog", new DialogParameters
         {
-            { "Title", "Add Dictionary" }
+            { "Title", UiText.Get(UiTextKey.AddDictionary) }
         });
     }
 
@@ -63,7 +63,7 @@ public sealed class DialogService(IDialogHostService dialogHostService)
     {
         return dialogHostService.ShowDialogAsync("DictionaryDialog", new DialogParameters
         {
-            { "Title", "Modify Dictionary" },
+            { "Title", UiText.Get(UiTextKey.ModifyDictionaryTitle) },
             { "Model", dictionary }
         });
     }
@@ -72,7 +72,7 @@ public sealed class DialogService(IDialogHostService dialogHostService)
     {
         return dialogHostService.ShowDialogAsync("MethodDialog", new DialogParameters
         {
-            { "Title", "Add Method" },
+            { "Title", UiText.Get(UiTextKey.AddMethodTitle) },
             { "Model", method }
         });
     }
@@ -81,7 +81,7 @@ public sealed class DialogService(IDialogHostService dialogHostService)
     {
         return dialogHostService.ShowDialogAsync("MethodDialog", new DialogParameters
         {
-            { "Title", "Edit Method" },
+            { "Title", UiText.Get(UiTextKey.EditMethodTitle) },
             { "Model", method }
         });
     }

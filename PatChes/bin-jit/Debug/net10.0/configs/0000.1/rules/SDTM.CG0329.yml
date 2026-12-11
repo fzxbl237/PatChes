@@ -1,0 +1,47 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: TEENRL
+      operator: empty
+    - name: TEDUR
+      operator: empty
+Citations:
+  - Cited Guidance: 'Either TEENRL or TEDUR must be populated for each
+      Element.'
+    Document: IG v3.4
+    Item: Specification
+    Section: 7.2.2
+  - Cited Guidance: At least one of TEENRL and TEDUR must be populated. Both may be
+      populated.
+    Document: IG v3.4
+    Item: Assumption 12
+    Section: 7.2.2
+Core:
+  Id: CDISC.SDTMIG.CG0329
+  Version: '1'
+Description: Raise an error if TEDUR is null when TEENRL is null
+Outcome:
+  Message: TEDUR cannot be null when TEENRL is null
+  Output Variables:
+    - "TEENRL"
+    - "TEDUR"
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0329
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Trial Design
+  Domains:
+    Include:
+      - TE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

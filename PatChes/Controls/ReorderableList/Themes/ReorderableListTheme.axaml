@@ -1,0 +1,77 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:arc="using:PatChes.Controls.Arc">
+    <ControlTheme x:Key="{x:Type arc:ReorderableList}" TargetType="arc:ReorderableList">
+        <Setter Property="Template">
+            <ControlTemplate TargetType="arc:ReorderableList">
+                <Panel>
+                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" ClipToBounds="False" />
+                    <TextBlock Name="PART_Announcer"
+                               Width="1"
+                               Height="1"
+                               Opacity="0"
+                               IsHitTestVisible="False"
+                               ClipToBounds="True"
+                               HorizontalAlignment="Left"
+                               VerticalAlignment="Top"
+                               AutomationProperties.LiveSetting="Polite" />
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Spacing="8" ClipToBounds="False" />
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="ItemContainerTheme">
+            <ControlTheme TargetType="arc:ReorderableListItem">
+                <Setter Property="Template">
+                    <ControlTemplate TargetType="arc:ReorderableListItem">
+                        <Border Name="PART_Row"
+                                Background="{DynamicResource PatChesSurfaceBrush}"
+                                BorderBrush="{DynamicResource PatChesDividerBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                MinHeight="52"
+                                Padding="7">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <arc:ReorderableListHandle Name="PART_Handle"
+                                                           Width="38"
+                                                           Height="38"
+                                                           CornerRadius="7"
+                                                           FocusRingBrush="{DynamicResource PatChesTextBrush}"
+                                                           VerticalAlignment="Center">
+                                    <TextBlock Text="⠿"
+                                               FontSize="19"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </arc:ReorderableListHandle>
+                                <ContentPresenter Grid.Column="1"
+                                                  Margin="12,0"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}" />
+                                <TextBlock Grid.Column="2"
+                                           Margin="8,0"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                           Text="{TemplateBinding PositionText}" />
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+                <Setter Property="ClipToBounds" Value="False" />
+                <Style Selector="^ /template/ arc|ReorderableListHandle#PART_Handle">
+                    <Setter Property="Background" Value="{DynamicResource PatChesSubtleBrush}" />
+                </Style>
+                <Style Selector="^:lifted /template/ Border#PART_Row">
+                    <Setter Property="BoxShadow" Value="0 5 18 0 #40000000" />
+                </Style>
+                <Style Selector="^:dragging /template/ arc|ReorderableListHandle#PART_Handle">
+                    <Setter Property="Background" Value="{DynamicResource PatChesDividerBrush}" />
+                </Style>
+            </ControlTheme>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

@@ -1,0 +1,46 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - any:
+        - name: --ORREF
+          operator: non_empty
+        - name: --DRVFL
+          operator: equal_to
+          value: Y
+    - name: --STREFC
+      operator: empty
+Citations:
+  - Cited Guidance: Reference value for the result or finding copied or derived from --ORREF in a standard format.
+    Document: SDTM v2.0
+    Item: --STREFC
+    Section: Findings
+Core:
+  Id: CDISC.SDTMIG.CG0549
+  Version: '1'
+Description: Raise an error when (--ORREF ^= null or --DRVFL='Y') and --STREFC is null.
+Outcome:
+  Message: --STREFC is null when --ORREF is non-empty or --DRVFL is equal to 'Y'
+  Output Variables:
+    - --ORREF
+    - --DRVFL
+    - --STREFC
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0549
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Warning

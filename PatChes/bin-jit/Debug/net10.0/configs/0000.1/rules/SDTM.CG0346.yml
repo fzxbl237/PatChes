@@ -1,0 +1,42 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --TERM
+      operator: equal_to
+      value: MULTIPLE
+Citations:
+  - Cited Guidance: If multiple values are reported for a topic variable (i.e., --TRT
+      in an Interventions general-observation-class dataset or --TERM in an Events
+      general-observation-class dataset), it is expected that the sponsor will split
+      the values into multiple records or otherwise resolve the multiplicity per the
+      sponsor's data management standard operating procedures.
+    Document: IG v3.4
+    Section: 4.2.8.1
+Core:
+  Id: CDISC.SDTMIG.CG0346
+  Version: '1'
+Description: Raise an error when --TERM = 'MULTIPLE'
+Outcome:
+  Message: --TERM is equal to 'MULTIPLE'
+  Output Variables:
+    - "--TERM"
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0346
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Events
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

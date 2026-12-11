@@ -1,0 +1,603 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ODM xmlns="http://www.cdisc.org/ns/odm/v1.3" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:def="http://www.cdisc.org/ns/def/v2.0" xmlns:nciodm="http://ncicb.nci.nih.gov/xml/odm/EVS/CDISC" ODMVersion="1.3.2" FileType="Snapshot" FileOID="CDISC_CT.Define-XML.2025-09-26" CreationDateTime="2025-10-28T21:07:31.466-04:00">
+    <Study OID="CDISC_CT.Define-XML.2025-09-26">
+        <GlobalVariables>
+            <StudyName>CDISC Define-XML Controlled Terminology</StudyName>
+            <StudyDescription>CDISC Define-XML Controlled Terminology, 2025-09-26</StudyDescription>
+            <ProtocolName>CDISC Define-XML Controlled Terminology</ProtocolName>
+        </GlobalVariables>
+        <MetaDataVersion OID="CDISC_CT_MetaDataVersion.Define-XML.2025-09-26" Name="CDISC Define-XML Controlled Terminology" Description="CDISC Define-XML Controlled Terminology, 2025-09-26" def:StandardVersion="2.1.0">
+            <CodeList OID="CL.SDTMIGOC" Name="SDTM Observation Class" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="EVENTS">
+                    <Alias Name="C103372" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="FINDINGS">
+                    <Alias Name="C103373" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="FINDINGS ABOUT">
+                    <Alias Name="C135396" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="INTERVENTIONS">
+                    <Alias Name="C103374" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="RELATIONSHIP">
+                    <Alias Name="C103376" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SPECIAL PURPOSE">
+                    <Alias Name="C103377" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="STUDY REFERENCE">
+                    <Alias Name="C147271" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="TRIAL DESIGN">
+                    <Alias Name="C103379" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C103329" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.SENDIGOC" Name="SEND Observation Class" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="EVENTS">
+                    <Alias Name="C103372" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="FINDINGS">
+                    <Alias Name="C103373" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="FINDINGS ABOUT">
+                    <Alias Name="C135396" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="INTERVENTIONS">
+                    <Alias Name="C103374" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="RELATIONSHIP">
+                    <Alias Name="C103376" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SPECIAL PURPOSE">
+                    <Alias Name="C103377" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="STUDY REFERENCE">
+                    <Alias Name="C147271" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="TRIAL DESIGN">
+                    <Alias Name="C103379" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C103329" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.ADAMIGOC" Name="ADaM Observation Class" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="ADAM OTHER">
+                    <Alias Name="C103375" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="BASIC DATA STRUCTURE">
+                    <Alias Name="C103371" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="OCCURRENCE DATA STRUCTURE">
+                    <Alias Name="C123454" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="REFERENCE DATA STRUCTURE">
+                    <Alias Name="C204611" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SUBJECT LEVEL ANALYSIS DATASET">
+                    <Alias Name="C103378" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="DEVICE LEVEL ANALYSIS DATASET">
+                    <Alias Name="C177921" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MEDICAL DEVICE BASIC DATA STRUCTURE">
+                    <Alias Name="C177922" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MEDICAL DEVICE OCCURRENCE DATA STRUCTURE">
+                    <Alias Name="C177923" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C103329" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.SDTMIGOS" Name="SDTM Origin Source" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Investigator">
+                    <Alias Name="C25936" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Sponsor">
+                    <Alias Name="C70793" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Subject">
+                    <Alias Name="C41189" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Vendor">
+                    <Alias Name="C68608" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170450" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.SENDIGOS" Name="SEND Origin Source" nciodm:CodeListExtensible="No" DataType="text">
+                <Alias Name="C170450" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.ADAMIGOS" Name="ADaM Origin Source" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Sponsor">
+                    <Alias Name="C70793" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170450" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.SDTMIGOT" Name="SDTM Origin Type" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Assigned">
+                    <Alias Name="C170547" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Collected">
+                    <Alias Name="C170548" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Derived">
+                    <Alias Name="C170549" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Predecessor">
+                    <Alias Name="C170550" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Protocol">
+                    <Alias Name="C170551" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170449" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.SENDIGOT" Name="SEND Origin Type" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Assigned">
+                    <Alias Name="C170547" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Collected">
+                    <Alias Name="C170548" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Derived">
+                    <Alias Name="C170549" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Predecessor">
+                    <Alias Name="C170550" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Protocol">
+                    <Alias Name="C170551" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170449" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.ADAMIGOT" Name="ADaM Origin Type" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Assigned">
+                    <Alias Name="C170547" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Derived">
+                    <Alias Name="C170549" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Predecessor">
+                    <Alias Name="C170550" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170449" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.IGSTDNAM" Name="IG Standard Name" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="ADaMIG">
+                    <Alias Name="C170552" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ADaMIG-MD">
+                    <Alias Name="C214532" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ADaMIG-NCA">
+                    <Alias Name="C214533" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ADaMIG-popPK">
+                    <Alias Name="C214534" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="BIMO">
+                    <Alias Name="C191213" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SDTMIG">
+                    <Alias Name="C170455" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SDTMIG-AP">
+                    <Alias Name="C170553" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SDTMIG-MD">
+                    <Alias Name="C170554" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SENDIG">
+                    <Alias Name="C170456" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SENDIG-AR">
+                    <Alias Name="C181230" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SENDIG-DART">
+                    <Alias Name="C170556" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SENDIG-GENETOX">
+                    <Alias Name="C199687" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170452" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.CTSTDNAM" Name="CT Standard Name" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="CDISC/NCI">
+                    <Alias Name="C163415" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170452" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.ITDTYPE" Name="Item Data Type" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="text"/>
+                <EnumeratedItem CodedValue="integer"/>
+                <EnumeratedItem CodedValue="float"/>
+                <EnumeratedItem CodedValue="datetime"/>
+                <EnumeratedItem CodedValue="date"/>
+                <EnumeratedItem CodedValue="time"/>
+                <EnumeratedItem CodedValue="partialDate"/>
+                <EnumeratedItem CodedValue="partialTime"/>
+                <EnumeratedItem CodedValue="partialDatetime"/>
+                <EnumeratedItem CodedValue="incompleteDatetime"/>
+                <EnumeratedItem CodedValue="durationDatetime"/>
+                <EnumeratedItem CodedValue="intervalDatetime"/>
+            </CodeList>
+            <CodeList OID="CL.CLDTYPE" Name="Code List Data Type" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="text"/>
+                <EnumeratedItem CodedValue="integer"/>
+                <EnumeratedItem CodedValue="float"/>
+            </CodeList>
+            <CodeList OID="CL.METHODOT" Name="Origin Type Requiring Method" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Derived"/>
+            </CodeList>
+            <CodeList OID="CL.MTTYPE" Name="Method Type" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Computation"/>
+                <EnumeratedItem CodedValue="Imputation"/>
+            </CodeList>
+            <CodeList OID="CL.IGPURP" Name="Domain/Dataset Purpose" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Tabulation"/>
+                <EnumeratedItem CodedValue="Analysis"/>
+            </CodeList>
+            <CodeList OID="CL.SDTMIGPR" Name="SDTM Domain/Dataset Purpose" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Tabulation"/>
+            </CodeList>
+            <CodeList OID="CL.SENDIGPR" Name="SEND Domain/Dataset Purpose" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Tabulation"/>
+            </CodeList>
+            <CodeList OID="CL.ADAMIGPR" Name="ADaM Domain/Dataset Purpose" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="Analysis"/>
+            </CodeList>
+            <CodeList OID="CL.CSCCLMAP" Name="Observation Class to Subclass Code List Mapping" nciodm:CodeListExtensible="No" DataType="text">
+                <CodeListItem CodedValue="BASIC DATA STRUCTURE">
+                    <Decode>
+                        <TranslatedText>CL.BDSSC</TranslatedText>
+                    </Decode>
+                </CodeListItem>
+                <CodeListItem CodedValue="OCCURRENCE DATA STRUCTURE">
+                    <Decode>
+                        <TranslatedText>CL.OCCSC</TranslatedText>
+                    </Decode>
+                </CodeListItem>
+                <CodeListItem CodedValue="MEDICAL DEVICE BASIC DATA STRUCTURE">
+                    <Decode>
+                        <TranslatedText>CL.MDBDSSC</TranslatedText>
+                    </Decode>
+                </CodeListItem>
+            </CodeList>
+            <CodeList OID="CL.PGREFTYP" Name="PDF Page Reference Type" nciodm:CodeListExtensible="No" DataType="text">
+                <EnumeratedItem CodedValue="PhysicalRef"/>
+                <EnumeratedItem CodedValue="NamedDestination"/>
+            </CodeList>
+            <CodeList OID="CL.ODMCNTX" Name="ODM Context" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="Other">
+                    <Alias Name="C17649" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Submission">
+                    <Alias Name="C70885" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170448" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.DICTNAM" Name="Dictionary Name" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="CDISC CT">
+                    <Alias Name="C163415" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ClinicalTrials.gov">
+                    <Alias Name="C124233" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="COSTART">
+                    <Alias Name="C49471" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CTCAE">
+                    <Alias Name="C49704" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CTIS">
+                    <Alias Name="C221530" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="D-U-N-S NUMBER">
+                    <Alias Name="C134003" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="EudraCT">
+                    <Alias Name="C132782" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="EUDRAVIGILANCE">
+                    <Alias Name="C221532" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="GENC">
+                    <Alias Name="C221529" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ICD">
+                    <Alias Name="C49474" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ICD-O">
+                    <Alias Name="C37978" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ISO 21090">
+                    <Alias Name="C81895" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ISO 3166">
+                    <Alias Name="C209537" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="jRCT">
+                    <Alias Name="C221531" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="LOINC">
+                    <Alias Name="C49476" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MED-RT">
+                    <Alias Name="C163416" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MedDRA">
+                    <Alias Name="C43820" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MeSH">
+                    <Alias Name="C82845" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="PubMed">
+                    <Alias Name="C42881" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SNOMED">
+                    <Alias Name="C53489" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="UNII">
+                    <Alias Name="C163417" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="WHO ATC CLASSIFICATION SYSTEM">
+                    <Alias Name="C154331" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="WHOART">
+                    <Alias Name="C49468" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="WHODD">
+                    <Alias Name="C49475" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C66788" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.CTSTDTYP" Name="CDISC Controlled Terminology Standard Type" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="ADaM">
+                    <Alias Name="C180548" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CDASH">
+                    <Alias Name="C180549" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="DEFINE-XML">
+                    <Alias Name="C180550" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SDTM">
+                    <Alias Name="C180551" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SEND">
+                    <Alias Name="C180552" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C172331" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.BDSSC" Name="ADaM Basic Data Structure Subclass" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="NON-COMPARTMENTAL ANALYSIS">
+                    <Alias Name="C172452" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="POPULATION PHARMACOKINETIC ANALYSIS">
+                    <Alias Name="C189348" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="TIME-TO-EVENT">
+                    <Alias Name="C165637" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C165635" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.SDTMIGRS" Name="SDTMIG Version Response" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="3.1.1">
+                    <Alias Name="C161432" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="3.1.2">
+                    <Alias Name="C161433" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="3.1.3">
+                    <Alias Name="C161435" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="3.2">
+                    <Alias Name="C161436" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="3.3">
+                    <Alias Name="C161437" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="3.4">
+                    <Alias Name="C189638" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Version 3.1.2 Amendment 1">
+                    <Alias Name="C161434" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C160924" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.ANLREAS" Name="Analysis Reason" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="DATA DRIVEN">
+                    <Alias Name="C117750" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="REQUESTED BY REGULATORY AGENCY">
+                    <Alias Name="C117751" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SPECIFIED IN PROTOCOL">
+                    <Alias Name="C117752" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SPECIFIED IN SAP">
+                    <Alias Name="C117753" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C117744" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.OCCSC" Name="ADaM Occurrence Data Structure Subclass" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="ADVERSE EVENT">
+                    <Alias Name="C176265" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C176227" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.STDNAM" Name="Standard Name" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="ADaM-OCCDSIG">
+                    <Alias Name="C214535" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ADaMIG">
+                    <Alias Name="C170552" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ADaMIG-MD">
+                    <Alias Name="C214532" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ADaMIG-NCA">
+                    <Alias Name="C214533" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="ADaMIG-popPK">
+                    <Alias Name="C214534" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="BIMO">
+                    <Alias Name="C191213" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="CDISC/NCI">
+                    <Alias Name="C163415" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SDTMIG">
+                    <Alias Name="C170455" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SDTMIG-AP">
+                    <Alias Name="C170553" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SDTMIG-MD">
+                    <Alias Name="C170554" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SENDIG">
+                    <Alias Name="C170456" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SENDIG-AR">
+                    <Alias Name="C181230" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SENDIG-DART">
+                    <Alias Name="C170556" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SENDIG-GENETOX">
+                    <Alias Name="C199687" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170452" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.ANLPURP" Name="Analysis Purpose" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="EXPLORATORY OUTCOME MEASURE">
+                    <Alias Name="C98724" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="PRIMARY OUTCOME MEASURE">
+                    <Alias Name="C98772" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SECONDARY OUTCOME MEASURE">
+                    <Alias Name="C98781" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C117745" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.ORIGINT" Name="Origin Type" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="Assigned">
+                    <Alias Name="C170547" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Collected">
+                    <Alias Name="C170548" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Derived">
+                    <Alias Name="C170549" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Not Available">
+                    <Alias Name="C126101" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Other">
+                    <Alias Name="C17649" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Predecessor">
+                    <Alias Name="C170550" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Protocol">
+                    <Alias Name="C170551" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170449" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.GNRLOBSC" Name="General Observation Class" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="ADAM OTHER">
+                    <Alias Name="C103375" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="BASIC DATA STRUCTURE">
+                    <Alias Name="C103371" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="DEVICE LEVEL ANALYSIS DATASET">
+                    <Alias Name="C177921" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="EVENTS">
+                    <Alias Name="C103372" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="FINDINGS ABOUT">
+                    <Alias Name="C135396" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="FINDINGS">
+                    <Alias Name="C103373" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="INTERVENTIONS">
+                    <Alias Name="C103374" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MEDICAL DEVICE BASIC DATA STRUCTURE">
+                    <Alias Name="C177922" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="MEDICAL DEVICE OCCURRENCE DATA STRUCTURE">
+                    <Alias Name="C177923" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="OCCURRENCE DATA STRUCTURE">
+                    <Alias Name="C123454" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="REFERENCE DATA STRUCTURE">
+                    <Alias Name="C204611" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="RELATIONSHIP">
+                    <Alias Name="C103376" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SPECIAL PURPOSE">
+                    <Alias Name="C103377" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="STUDY REFERENCE">
+                    <Alias Name="C147271" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="SUBJECT LEVEL ANALYSIS DATASET">
+                    <Alias Name="C103378" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="TRIAL DESIGN">
+                    <Alias Name="C103379" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C103329" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.ORIGINS" Name="Origin Source" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="Investigator">
+                    <Alias Name="C25936" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Sponsor">
+                    <Alias Name="C70793" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Subject">
+                    <Alias Name="C41189" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="Vendor">
+                    <Alias Name="C68608" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170450" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.STDSTAT" Name="Standard Status" DataType="text" nciodm:CodeListExtensible="Yes">
+                <EnumeratedItem CodedValue="DRAFT">
+                    <Alias Name="C172453" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="FINAL">
+                    <Alias Name="C172455" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="PROVISIONAL">
+                    <Alias Name="C172454" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C172332" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.MDBDSSC" Name="ADaM Medical Device Basic Data Structure Subclass" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="MEDICAL DEVICE TIME-TO-EVENT">
+                    <Alias Name="C177920" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C177903" Context="nci:ExtCodeID"/>
+            </CodeList>
+            <CodeList OID="CL.STDTYP" Name="Standard Type" DataType="text" nciodm:CodeListExtensible="No">
+                <EnumeratedItem CodedValue="CT">
+                    <Alias Name="C163415" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <EnumeratedItem CodedValue="IG">
+                    <Alias Name="C170454" Context="nci:ExtCodeID"/>
+                </EnumeratedItem>
+                <Alias Name="C170451" Context="nci:ExtCodeID"/>
+            </CodeList>
+        </MetaDataVersion>
+    </Study>
+</ODM>

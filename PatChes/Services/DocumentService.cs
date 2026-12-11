@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading.Tasks;
 using PatChes.Extensions;
@@ -8,12 +9,12 @@ using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Models.Settings;
 using PatChes.Services.Interface;
-using MapsterMapper;
 using SqlSugar;
+using static PatChes.Services.VariableService;
 
 namespace PatChes.Services;
 
-public class DocumentService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentProjectService currentProjectService, ILookupStore lookupStore) : IDocumentService
+public class DocumentService(ISqlSugarClient sqlSugar, ICurrentProjectService currentProjectService, ILookupStore lookupStore) : IDocumentService
 {
     private (int ProjectId, CdiscDataType DataType) GetCurrentProjectContext()
     {
@@ -22,13 +23,46 @@ public class DocumentService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
         return (projectId, dataType);
     }
 
+    internal const string DocumentColumns = """
+        d.Id AS DocumentRowId, d.UniqueId, d.Title, d.Href, d.ProjectId, d.CdiscDataType, d.HasErrors
+        """;
+
+    internal static Document ReadDocument(IDataRecord row, int start, int id) => new()
+    {
+        Id = id,
+        UniqueId = GetStringOrNull(row, start + 1),
+        Title = GetStringOrNull(row, start + 2),
+        Href = GetStringOrNull(row, start + 3),
+        ProjectId = row.GetInt32(start + 4),
+        CdiscDataType = (CdiscDataType)row.GetInt32(start + 5),
+        HasErrors = GetBooleanOrDefault(row, start + 6)
+    };
+
     public async Task<List<DocumentDto>> GetAllDocumentDtosAsync()
     {
+        const string sql = $"""
+            SELECT {DocumentColumns}
+            FROM [Document] AS d
+            WHERE d.ProjectId = @projectId AND d.CdiscDataType = @dataType
+            ORDER BY d.Id
+            """;
         var (projectId, dataType) = GetCurrentProjectContext();
-        return await sqlSugar.Queryable<Document>()
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType)
-            .Select<DocumentDto>()
-            .ToListAsync();
+        using var reader = await OpenProjectMetadataReaderAsync(sqlSugar, sql, projectId, dataType);
+        var documents = new List<DocumentDto>();
+        while (reader.Read())
+        {
+            documents.Add(new DocumentDto
+            {
+                Id = reader.GetInt32(0),
+                UniqueId = GetStringOrNull(reader, 1),
+                Title = GetStringOrNull(reader, 2),
+                Href = GetStringOrNull(reader, 3),
+                ProjectId = reader.GetInt32(4),
+                CdiscDataType = (CdiscDataType)reader.GetInt32(5),
+                HasErrors = GetBooleanOrDefault(reader, 6)
+            });
+        }
+        return documents;
     }
 
     public async Task<List<DocumentDto>> GetAllDocumentDtosWithoutErrorAsync()
@@ -100,7 +134,7 @@ public class DocumentService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
         if (clearReferences)
             await ClearDocumentReferencesAsync(document.Id, document.ProjectId, document.CdiscDataType);
 
-        var result = await sqlSugar.Deleteable(mapper.Map<Document>(document)).ExecuteCommandAsync();
+        var result = await sqlSugar.Deleteable(document.ToEntity()).ExecuteCommandAsync();
         await lookupStore.RefreshAsync(LookupKind.Document);
         return result;
     }
@@ -126,9 +160,9 @@ public class DocumentService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
 
     public async Task<DocumentDto> InsertDocumentAsync(DocumentDto documentDto)
     {
-        var document = mapper.Map<Document>(documentDto);
+        var document = documentDto.ToEntity();
         var entity = await InsertDocumentAsync(document);
-        return mapper.Map<DocumentDto>(entity);
+        return entity.ToDto();
     }
 
     public async Task<int> UpdateDocumentAsync(Document document)
@@ -140,7 +174,7 @@ public class DocumentService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
 
     public async Task<int> UpdateDocumentAsync(DocumentDto document)
     {
-        var doc = mapper.Map<Document>(document);
+        var doc = document.ToEntity();
         var result = await sqlSugar.Updateable(doc).ExecuteCommandAsync();
         await lookupStore.RefreshAsync(LookupKind.Document);
         return result;
@@ -202,7 +236,7 @@ public class DocumentService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
 
     public async Task<int> SaveDocumentsAsync(List<DocumentDto> documents)
     {
-        var list = mapper.Map<List<Document>>(documents);
+        var list = documents.Select(static dto => dto.ToEntity()).ToList();
         var storage = await sqlSugar.Storageable(list).ToStorageAsync();
         var inserted = await storage.AsInsertable.ExecuteCommandAsync();
         var updated = await storage.AsUpdateable.ExecuteCommandAsync();

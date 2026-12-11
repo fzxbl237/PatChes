@@ -1,0 +1,41 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: SETCD
+      operator: matches_regex
+      value: ^(.){9,}$
+Citations:
+  - Cited Guidance: Maximum of 8 characters.
+    Document: Model v2.0
+    Item: SETCD
+    Section: Demographics
+Core:
+  Id: CDISC.SDTMIG.CG0149
+  Version: '1'
+Description: Verify that the length of value in SETCD variable is <= 8
+Outcome:
+  Message: SETCD value length is greater than 8
+  Output Variables:
+    - SETCD
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0149
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Length
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+      - Trial Design
+  Domains:
+    Include:
+      - DM
+      - TX
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

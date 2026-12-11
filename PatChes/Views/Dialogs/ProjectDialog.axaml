@@ -8,6 +8,7 @@
     xmlns:atom="https://atomui.net"
     xmlns:converter="using:PatChes.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -15,105 +16,59 @@
         <converter:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
     </UserControl.Resources>
     <StackPanel MinWidth="700" Spacing="15">
+        <atom:Alert
+            IsShowIcon="True"
+            IsVisible="{Binding HasValidationError}"
+            Message="{Binding ValidationError}"
+            Type="Error" />
 
         <atom:Form
             HorizontalAlignment="Stretch"
-            LabelColInfo="4*"
-            WrapperColInfo="17*">
-            <Interaction.Behaviors>
-                <EventTriggerBehavior EventName="Submitted">
-                    <InvokeCommandAction Command="{Binding ConfirmCommand}" />
-                </EventTriggerBehavior>
-            </Interaction.Behaviors>
+            LabelAlign="Right"
+            LabelColInfo="180"
+            LabelWrapping="Wrap"
+            WrapperColInfo="*">
             <atom:FormItem
                 FieldName="ProjectCode"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Project Code"
+                LabelText="{loc:UiText ProjectCode}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
                     IsEnabled="{Binding IsNotEditMode}"
-                    PlaceholderText="Enter project code"
+                    PlaceholderText="{loc:UiText EnterProjectCode}"
                     Text="{Binding Project.ProjectCode, Mode=TwoWay}" />
             </atom:FormItem>
             <atom:FormItem
                 FieldName="ProtocolCode"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Project Name"
+                LabelText="{loc:UiText ProtocolCode}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="Enter project name" Text="{Binding Project.ProtocolCode, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="{loc:UiText EnterProtocolCode}" Text="{Binding Project.ProtocolCode, Mode=TwoWay}" />
             </atom:FormItem>
             <atom:FormItem
                 FieldName="ProtocolDescription"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Project Description"
+                LabelText="{loc:UiText ProtocolDescription}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:TextArea
                     Lines="4"
-                    PlaceholderText="Enter project description"
+                    PlaceholderText="{loc:UiText EnterProtocolDescription}"
                     Text="{Binding Project.ProtocolDescription, Mode=TwoWay}" />
             </atom:FormItem>
             <atom:FormItem
                 FieldName="DrugCode"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Drug Code"
+                LabelText="{loc:UiText DrugCode}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="Enter drug code" Text="{Binding Project.DrugCode, Mode=TwoWay}" />
-            </atom:FormItem>
-            <atom:FormItem
-                FieldName="SdtmIgVersion"
-                LabelText="SDTM IG Version"
-                ValidateTrigger="OnChanged"
-                Validators="{Binding Validators}">
-                <atom:ComboBox
-                    ItemsSource="{Binding SdtmIgVersions}"
-                    SelectedItem="{Binding Project.SdtmIgVersion, Mode=TwoWay}"
-                    Width="150">
-                    <atom:ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
-                        </DataTemplate>
-                    </atom:ComboBox.ItemTemplate>
-                </atom:ComboBox>
-            </atom:FormItem>
-            <atom:FormItem
-                FieldName="AdamIgVersion"
-                LabelText="ADaM IG Version"
-                ValidateTrigger="OnChanged"
-                Validators="{Binding Validators}">
-                <atom:ComboBox
-                    ItemsSource="{Binding AdamIgVersions}"
-                    SelectedItem="{Binding Project.AdamIgVersion, Mode=TwoWay}"
-                    Width="150">
-                    <atom:ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
-                        </DataTemplate>
-                    </atom:ComboBox.ItemTemplate>
-                </atom:ComboBox>
-            </atom:FormItem>
-            <atom:FormItem
-                FieldName="Language"
-                LabelText="Language"
-                ValidateTrigger="OnChanged"
-                Validators="{Binding Validators}">
-                <atom:ComboBox
-                    ItemsSource="{Binding Languages}"
-                    SelectedItem="{Binding Project.Language, Mode=TwoWay}"
-                    Width="150">
-                    <atom:ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
-                        </DataTemplate>
-                    </atom:ComboBox.ItemTemplate>
-                </atom:ComboBox>
+                <atom:LineEdit PlaceholderText="{loc:UiText EnterDrugCode}" Text="{Binding Project.DrugCode, Mode=TwoWay}" />
             </atom:FormItem>
             <atom:FormActionsItem>
                 <StackPanel
@@ -123,8 +78,13 @@
                     <atom:Button
                         ButtonType="Default"
                         Command="{Binding CancelCommand}"
-                        Content="Cancel" />
-                    <atom:SubmitButton Content="OK" />
+                        Content="{loc:UiText Cancel}" />
+                    <atom:Button
+                        AutomationProperties.AutomationId="ConfirmProjectEditButton"
+                        Color="Default"
+                        Command="{Binding ConfirmCommand}"
+                        Content="{loc:UiText Confirm}"
+                        Variant="Solid" />
                 </StackPanel>
             </atom:FormActionsItem>
         </atom:Form>

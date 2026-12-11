@@ -1,0 +1,44 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --BDSYCD
+      operator: exists
+    - name: --BODSYS
+      operator: exists
+    - name: --BDSYCD
+      operator: is_not_unique_relationship
+      value: --BODSYS
+Citations:
+  - Cited Guidance: Events[--BODSYSCD][Variable Qualifier of BODSYS]
+    Document: Model v2.0
+    Item: --BODSYS
+    Section: Events
+Core:
+  Id: CDISC.SDTMIG.CG0083
+  Version: '1'
+Description: Trigger error if --BDSYSCD is associated with more than one --BODSYS
+Outcome:
+  Message: There is not a one-to-one relationship between --BODSYS and --BDSYSCD
+  Output Variables:
+    - --BODSYS
+    - --BDSYCD
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0083
+      Version: '2'
+    Version: '2.0'
+Rule Type: Uniqueness
+Scopes:
+  Classes:
+    Include:
+      - Events
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Warning

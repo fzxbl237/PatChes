@@ -1,0 +1,36 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --USCHFL
+      operator: exists
+Citations:
+  - Cited Guidance: Not in human clinical trials.
+    Document: Model v2.0
+    Section: Interventions|Events|Findings
+    Item: --USCHFL
+Core:
+  Id: CDISC.SDTMIG.CG0622
+  Version: '1'
+Description: Raise an error when --USCHFL is present.
+Outcome:
+  Message: --USCHFL is present.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0622
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: AEREASND
+      operator: exists
+Citations:
+  - Cited Guidance: The following Qualifiers would not be used in AE, --OCCUR, --STAT,
+      and--REASND. They are the only Qualifiers from the SDTM Events Class not in
+      the AE domain. They are not permitted because the AE domain contains only records
+      for adverse events that actually occurred.
+    Document: IG v3.4
+    Section: 6.2.1
+Core:
+  Id: CDISC.SDTMIG.CG0304
+  Version: '1'
+Description: Raise an error when AEREASND is present.
+Outcome:
+  Message: AEREASND is present.
+  Output Variables:
+      - AEREASND
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0304
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Events
+  Domains:
+    Include:
+      - AE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

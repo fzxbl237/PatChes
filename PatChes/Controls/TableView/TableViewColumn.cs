@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using AvaloniaTableViewColumn = Avalonia.Controls.TableViewColumn;
 
 namespace PatChes.Controls.TableView;
@@ -16,6 +18,17 @@ public sealed class TableViewColumn : AvaloniaTableViewColumn
     public bool IsFiltered => _activeFilterValues is not null;
     internal TableView? Owner { get; set; }
     internal IReadOnlySet<string>? ActiveFilterValues => _activeFilterValues;
+    internal event Action? FilterChanged;
+
+    internal static TableViewColumn Create<TRow>(UiTextKey header, double width, Func<TRow, string?> getValue,
+        IDataTemplate? template = null) => new()
+    {
+        Header = header,
+        Width = new GridLength(width),
+        Binding = template is null ? global::PatChes.Controls.TableView.TableView.CreateTextBinding(getValue) : null,
+        CellTemplate = template,
+        FilterValueSelector = item => item is TRow row ? getValue(row) ?? string.Empty : string.Empty
+    };
 
     internal string GetFilterValue(object? item)
     {
@@ -48,7 +61,8 @@ public sealed class TableViewColumn : AvaloniaTableViewColumn
     internal void SetFilter(IEnumerable<string> values)
     {
         _activeFilterValues = values.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        Owner?.OnColumnFilterChanged(this);
+        FilterChanged?.Invoke();
+        Owner?.OnColumnFilterChanged();
     }
 
     internal void ClearFilter()
@@ -56,9 +70,13 @@ public sealed class TableViewColumn : AvaloniaTableViewColumn
         if (_activeFilterValues is null)
             return;
 
-        _activeFilterValues = null;
-        Owner?.OnColumnFilterChanged(this);
+        ClearFilterWithoutReapplying();
+        Owner?.OnColumnFilterChanged();
     }
 
-    internal void ClearFilterSilently() => _activeFilterValues = null;
+    internal void ClearFilterWithoutReapplying()
+    {
+        _activeFilterValues = null;
+        FilterChanged?.Invoke();
+    }
 }

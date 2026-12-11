@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: TSPARM
+      operator: longer_than
+      value: 40
+Citations:
+  - Cited Guidance: The value in TSPARM cannot be longer than 40 characters.
+    Document: IG v3.4
+    Item: Specification
+    Section: 7.4.2
+Core:
+  Id: CDISC.SDTMIG.CG0258
+  Version: '1'
+Description: Trigger error when length of TSPARM value is greater than 40
+Outcome:
+  Message: Length of TSPARM is greater than 40
+  Output Variables:
+    - TSPARM
+    - TSPARMCD
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0258
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Length
+Scopes:
+  Classes:
+    Include:
+      - Trial Design
+  Domains:
+    Include:
+      - TS
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

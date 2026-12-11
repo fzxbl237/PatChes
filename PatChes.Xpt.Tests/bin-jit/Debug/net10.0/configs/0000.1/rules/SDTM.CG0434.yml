@@ -1,0 +1,44 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: AGEU
+      operator: non_empty
+    - name: AGE
+      operator: empty
+    - name: AGETXT
+      operator: empty
+Citations:
+  - Cited Guidance: Variable Qualifier of AGE or AGETXT.
+    Document: Model v2.0
+    Item: AGEU
+    Section: Demographics
+Core:
+  Id: CDISC.SDTMIG.CG0434
+  Version: '1'
+Description: Raise an error when both AGETXT and AGE are empty, but AGEU is populated.
+Outcome:
+  Message: AGEU not empty, but AGE empty and AGETXT empty
+  Output Variables:
+    - AGE
+    - AGEU
+    - AGETXT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0434
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - DM
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

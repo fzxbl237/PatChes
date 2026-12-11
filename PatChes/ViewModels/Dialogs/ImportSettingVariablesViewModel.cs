@@ -26,7 +26,7 @@ public partial class ImportSettingVariablesViewModel(IVariableService variableSe
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "从设置导入 Variable");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.ImportSettingVariablesTitle));
         var templates = await variableService.GetAvailableSettingVariableTemplatesAsync();
         Variables = templates
             .Select(template => (IListItemData)new ListItemData

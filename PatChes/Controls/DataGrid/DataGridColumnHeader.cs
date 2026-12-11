@@ -61,10 +61,10 @@ public class DataGridColumnHeader : Control
         "M368 480h288a16 16 0 0 1 2.88 31.744L656 512h-288a16 16 0 0 1-2.88-31.744L368 480z " +
         "M832 288a96 96 0 1 1-192 0 96 96 0 0 1 192 0z";
 
-    private static readonly IBrush FilterBgHover = new SolidColorBrush(Color.Parse("#E0E0E0"));
+    private static readonly IBrush FilterBgHover = ThemeBrushes.Pressed;
     private static readonly IBrush FilterBgDefault = new SolidColorBrush(Colors.Transparent);
-    private static readonly IBrush FilterIconDefaultBrush = new SolidColorBrush(Color.Parse("#888888"));
-    private static readonly IBrush FilterIconActiveBrush = new SolidColorBrush(Color.Parse("#0078D4"));
+    private static readonly IBrush FilterIconDefaultBrush = ThemeBrushes.MutedText;
+    private static readonly IBrush FilterIconActiveBrush = ThemeBrushes.Link;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -144,8 +144,8 @@ public class DataGridColumnHeader : Control
         _root = new Border
         {
             ClipToBounds = true,
-            Background = new SolidColorBrush(Color.Parse("#F0F0F0")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#E8E8E8")),
+            Background = OwningColumn?.DataGridOwner?.HeaderBackground ?? ThemeBrushes.Header,
+            BorderBrush = ThemeBrushes.Divider,
         };
 
         if (OwningColumn is DataGridCheckBoxColumn checkBoxColumn)
@@ -169,7 +169,7 @@ public class DataGridColumnHeader : Control
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
                 FontWeight = FontWeight.SemiBold,
                 FontSize = 13,
-                Foreground = new SolidColorBrush(Color.Parse("#333333")),
+                Foreground = ThemeBrushes.Text,
                 Margin = new Thickness(HeaderTextLeftMargin, 0, HeaderTextRightMargin, 0),
             };
             _root.Child = _headerText;
@@ -177,7 +177,7 @@ public class DataGridColumnHeader : Control
 
         _resizeIndicator = new Border
         {
-            Background = new SolidColorBrush(Color.Parse("#999999")),
+            Background = ThemeBrushes.MutedText,
             CornerRadius = new CornerRadius(1),
             IsVisible = true,
         };
@@ -222,11 +222,18 @@ public class DataGridColumnHeader : Control
         SyncSeparators();
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        SyncSeparators();
+    }
+
     internal void SyncSeparators()
     {
         if (_root == null) return;
         bool showVertical = AreSeparatorsVisible && OwningColumn?.DataGridOwner?.ShowsVerticalGridLines == true;
-        _root.BorderThickness = new Thickness(0, 0, showVertical ? 0.5 : 0, 0);
+        double hairline = OwningColumn?.DataGridOwner?.GridLineThickness ?? DataGridHairline.GetThickness(this);
+        _root.BorderThickness = new Thickness(0, 0, showVertical ? hairline : 0, 0);
         if (_resizeIndicator != null)
             _resizeIndicator.IsVisible = !showVertical;
         InvalidateArrange();
@@ -416,7 +423,7 @@ public class DataGridColumnHeader : Control
             Text = "列选择",
             FontSize = 15,
             FontWeight = FontWeight.SemiBold,
-            Foreground = new SolidColorBrush(Color.Parse("#1A1A1A")),
+            Foreground = ThemeBrushes.Text,
             Margin = new Thickness(0, 0, 0, 4),
         });
 

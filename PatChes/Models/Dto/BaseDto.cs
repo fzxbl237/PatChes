@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using PatChes.Controls.DataGrid;
 using PatChes.Models.Enums;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -35,7 +36,9 @@ public partial class BaseDto:ObservableObject,INotifyDataErrorInfo
     {
         if (Errors.Remove(propertyName))
         {
+            HasErrors = Errors.Count > 0;
             OnErrorsChanged(propertyName);
+            return;
         }
         HasErrors = Errors.Count > 0;
     }
@@ -56,10 +59,7 @@ public partial class BaseDto:ObservableObject,INotifyDataErrorInfo
     {
         if (error == null)
         {
-            if (Errors.Remove(propertyName))
-            {
-                OnErrorsChanged(propertyName);
-            }
+            RemoveError(propertyName);
             return;
         }
 
@@ -73,13 +73,44 @@ public partial class BaseDto:ObservableObject,INotifyDataErrorInfo
             Errors.Add(propertyName, [error]);
         }
 
-        OnErrorsChanged(propertyName);
         HasErrors = Errors.Count > 0;
+        OnErrorsChanged(propertyName);
+    }
+
+    public void SetErrors(string propertyName, IReadOnlyList<DataGridValidationResult>? errors)
+    {
+        if (errors is null || errors.Count == 0)
+        {
+            RemoveError(propertyName);
+            return;
+        }
+
+        if (Errors.TryGetValue(propertyName, out var errorList))
+        {
+            errorList.Clear();
+            errorList.AddRange(errors);
+        }
+        else
+        {
+            Errors.Add(propertyName, [.. errors]);
+        }
+
+        HasErrors = Errors.Count > 0;
+        OnErrorsChanged(propertyName);
     }
     
     public void SetErrorDictionary(Dictionary<string, List<DataGridValidationResult>> errorDictionary)
     {
-        Errors = errorDictionary ?? new Dictionary<string, List<DataGridValidationResult>>();
+        var updatedErrors = errorDictionary ?? new Dictionary<string, List<DataGridValidationResult>>();
+        var changedProperties = Errors.Keys.Concat(updatedErrors.Keys).Distinct().ToList();
+
+        Errors = updatedErrors;
+        HasErrors = Errors.Count > 0;
+
+        foreach (var propertyName in changedProperties)
+        {
+            OnErrorsChanged(propertyName);
+        }
     }
     
     private void OnErrorsChanged(string propertyName)

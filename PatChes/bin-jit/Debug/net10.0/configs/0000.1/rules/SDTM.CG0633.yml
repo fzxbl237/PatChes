@@ -1,0 +1,35 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: RPPLSTDY
+      operator: exists
+Citations:
+  - Cited Guidance: RPPLSTDY is not be used in human clinical trials.
+    Document: SDTM v2.0
+    Section: Timing
+Core:
+  Id: CDISC.SDTMIG.CG0633
+  Version: '1'
+Description: Raise an error when RPPLSTDY is present.
+Outcome:
+  Message: RPPLSTDY is present.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0633
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

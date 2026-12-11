@@ -1,0 +1,47 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: RFENDTC
+      operator: empty
+    - name: --ENRF
+      operator: non_empty
+Citations:
+  - Cited Guidance: "The characterization of the end of an observation relative\
+      \ to the study reference period.\_ The sponsor-defined reference period is a\
+      \ continuous period of time defined by a discrete starting point and a discrete\
+      \ ending point represented by RFSTDTC and RFENDTC in Demographics."
+    Document: Model 2.0
+    Item: --ENRF
+    Section: Timing
+Core:
+  Id: CDISC.SDTMIG.CG0227
+  Version: '1'
+Description: Raise an error when DM.RFENDTC is empty and --ENRF is not empty.
+Match Datasets:
+  - Name: DM
+    Keys:
+      - USUBJID
+Outcome:
+  Message: DM.RFENDTC is empty, but --ENRF is completed.
+  Output Variables:
+    - --ENRF
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0227
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Exclude:
+      - DM
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

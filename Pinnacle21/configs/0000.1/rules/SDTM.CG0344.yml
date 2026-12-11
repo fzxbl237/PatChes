@@ -1,0 +1,39 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --TESTCD
+      operator: equal_to
+      value: MULTIPLE
+Citations:
+  - Cited Guidance: If multiple result values (--ORRES) are reported for a test in
+      a Findings class dataset, multiple records should be submitted for that --TESTCD.
+    Document: IG v3.4
+    Section: 4.2.8.2
+Core:
+  Id: CDISC.SDTMIG.CG0344
+  Version: '1'
+Description: Raise an error when --TESTCD = 'MULTIPLE'
+Outcome:
+  Message: --TESTCD is equal to 'MULTIPLE'
+  Output Variables:
+    - "--TESTCD"
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0344
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

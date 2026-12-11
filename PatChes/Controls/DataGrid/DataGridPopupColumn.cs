@@ -68,12 +68,12 @@ public class DataGridPopupColumn : DataGridBoundColumn
 
         var panel = new Panel
         {
-            Background = new SolidColorBrush(Color.Parse("#EAF4FF")),
+            Background = ThemeBrushes.InfoFill,
         };
         panel.Children.Add(new TextBlock
         {
             Text = "Editing...",
-            Foreground = new SolidColorBrush(Color.Parse("#A6A6A6")),
+            Foreground = ThemeBrushes.MutedText,
             FontSize = 12,
             Margin = new Thickness(4, 0),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
@@ -106,7 +106,7 @@ public class DataGridPopupColumn : DataGridBoundColumn
 
         var validationText = new TextBlock
         {
-            Foreground = new SolidColorBrush(Color.Parse("#E81123")),
+            Foreground = ThemeBrushes.DangerText,
             FontSize = 12,
             Margin = new Thickness(0, 0, 0, 8),
             IsVisible = false,
@@ -130,7 +130,8 @@ public class DataGridPopupColumn : DataGridBoundColumn
         var saveButton = new AtomUI.Desktop.Controls.Button
         {
             Content = "Save",
-            ButtonType = ButtonType.Primary,
+            Color = AtomUI.Desktop.Controls.ButtonColor.Default,
+            Variant = AtomUI.Desktop.Controls.ButtonVariant.Solid,
             SizeType = CustomizableSizeType.Small,
             FontSize = 13,
         };
@@ -174,7 +175,7 @@ public class DataGridPopupColumn : DataGridBoundColumn
             Text = Title,
             FontSize = 15,
             FontWeight = FontWeight.SemiBold,
-            Foreground = new SolidColorBrush(Color.Parse("#1A1A1A")),
+            Foreground = ThemeBrushes.Text,
             Margin = new Thickness(0, 0, 0, 12),
         };
 

@@ -1,0 +1,313 @@
+<UserControl
+    d:DesignHeight="580"
+    d:DesignWidth="740"
+    mc:Ignorable="d"
+    x:Class="PatChes.Views.Dialogs.NewProjectDialog"
+    x:DataType="vm:NewProjectViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:atom="https://atomui.net"
+    xmlns:converter="using:PatChes.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:PatChes.Models"
+    xmlns:toggles="using:PatChes.Controls.Toggles"
+    xmlns:vm="using:PatChes.ViewModels.Dialogs"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <converter:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
+    </UserControl.Resources>
+    <StackPanel Spacing="20" Width="720">
+        <atom:Steps
+            Current="{Binding CurrentStep}"
+            CurrentChangeRequested="HandleCurrentChangeRequested"
+            IsItemClickable="True">
+            <atom:StepsItem Content="填写项目基本信息" Header="基本信息" />
+            <atom:StepsItem Content="配置 Define 与验证参数" Header="Define 配置" />
+            <atom:StepsItem Content="上传初始项目文件" Header="上传文件" />
+        </atom:Steps>
+
+        <atom:Alert
+            IsShowIcon="True"
+            IsVisible="{Binding HasStepError}"
+            Message="{Binding StepErrorMessage}"
+            Type="Error" />
+
+        <Border
+            Background="{DynamicResource PatChesSubtleBrush}"
+            BorderBrush="{atom:SharedTokenResource ColorBorderSecondary}"
+            BorderThickness="1"
+            CornerRadius="{atom:SharedTokenResource BorderRadiusLG}"
+            MinHeight="350"
+            Padding="24,20">
+            <Grid>
+                <!-- Step 1: Project Basic Info -->
+                <atom:Form
+                    HorizontalAlignment="Stretch"
+                    IsVisible="{Binding IsStep0}"
+                    LabelAlign="Right"
+                    LabelColInfo="180"
+                    LabelWrapping="Wrap"
+                    WrapperColInfo="*">
+                    <atom:FormItem
+                        FieldName="ProjectCode"
+                        IsRequired="True"
+                        IsValidateFeedbackEnabled="True"
+                        LabelText="{loc:UiText ProjectCode}"
+                        ValidateTrigger="OnChanged"
+                        Validators="{Binding Validators}">
+                        <atom:LineEdit
+                            PlaceholderText="{loc:UiText EnterProjectCode}"
+                            Text="{Binding Project.ProjectCode, Mode=TwoWay}" />
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="ProtocolCode"
+                        IsRequired="True"
+                        IsValidateFeedbackEnabled="True"
+                        LabelText="{loc:UiText ProtocolCode}"
+                        ValidateTrigger="OnChanged"
+                        Validators="{Binding Validators}">
+                        <atom:LineEdit
+                            PlaceholderText="{loc:UiText EnterProtocolCode}"
+                            Text="{Binding Project.ProtocolCode, Mode=TwoWay}" />
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="ProtocolDescription"
+                        IsRequired="True"
+                        IsValidateFeedbackEnabled="True"
+                        LabelText="{loc:UiText ProtocolDescription}"
+                        ValidateTrigger="OnChanged"
+                        Validators="{Binding Validators}">
+                        <atom:TextArea
+                            Lines="4"
+                            PlaceholderText="{loc:UiText EnterProtocolDescription}"
+                            Text="{Binding Project.ProtocolDescription, Mode=TwoWay}" />
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="DrugCode"
+                        IsRequired="True"
+                        IsValidateFeedbackEnabled="True"
+                        LabelText="{loc:UiText DrugCode}"
+                        ValidateTrigger="OnChanged"
+                        Validators="{Binding Validators}">
+                        <atom:LineEdit
+                            PlaceholderText="{loc:UiText EnterDrugCode}"
+                            Text="{Binding Project.DrugCode, Mode=TwoWay}" />
+                    </atom:FormItem>
+                </atom:Form>
+
+                <!-- Step 2: Define Configuration -->
+                <atom:Form
+                    HorizontalAlignment="Stretch"
+                    IsVisible="{Binding IsStep1}"
+                    LabelAlign="Right"
+                    LabelColInfo="180"
+                    LabelWrapping="Wrap"
+                    WrapperColInfo="*">
+                    <atom:FormItem
+                        FieldName="SdtmIgVersion"
+                        LabelText="SDTM IG 版本">
+                        <atom:ComboBox
+                            ItemsSource="{Binding SdtmIgVersions}"
+                            SelectedItem="{Binding Config.SdtmIgVersion, Mode=TwoWay}"
+                            Width="280">
+                            <atom:ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:SdtmIgVersion">
+                                    <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
+                                </DataTemplate>
+                            </atom:ComboBox.ItemTemplate>
+                        </atom:ComboBox>
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="AdamIgVersion"
+                        LabelText="ADaM IG 版本">
+                        <atom:ComboBox
+                            ItemsSource="{Binding AdamIgVersions}"
+                            SelectedItem="{Binding Config.AdamIgVersion, Mode=TwoWay}"
+                            Width="280">
+                            <atom:ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:AdamIgVersion">
+                                    <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
+                                </DataTemplate>
+                            </atom:ComboBox.ItemTemplate>
+                        </atom:ComboBox>
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="Language"
+                        LabelText="语言">
+                        <atom:ComboBox
+                            ItemsSource="{Binding Languages}"
+                            SelectedItem="{Binding Config.Language, Mode=TwoWay}"
+                            Width="280">
+                            <atom:ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:Language">
+                                    <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
+                                </DataTemplate>
+                            </atom:ComboBox.ItemTemplate>
+                        </atom:ComboBox>
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="ValidationEngine"
+                        LabelText="验证引擎">
+                        <atom:ComboBox
+                            ItemsSource="{Binding ValidationEngines}"
+                            SelectedItem="{Binding Config.ValidationEngine, Mode=TwoWay}"
+                            Width="280" />
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="DataStandardVersion"
+                        LabelText="数据标准版本">
+                        <atom:ComboBox
+                            ItemsSource="{Binding DataStandardVersions}"
+                            SelectedItem="{Binding Config.DataStandardVersion, Mode=TwoWay}"
+                            Width="280" />
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="SdtmCtVersion"
+                        LabelText="SDTM CT 版本">
+                        <atom:ComboBox
+                            ItemsSource="{Binding SdtmCtVersions}"
+                            SelectedItem="{Binding Config.SdtmCtVersion, Mode=TwoWay}"
+                            Width="280" />
+                    </atom:FormItem>
+                </atom:Form>
+
+                <!-- Step 3: Upload Project Files -->
+                <Grid
+                    IsVisible="{Binding IsStep2}"
+                    RowDefinitions="Auto,*,Auto"
+                    RowSpacing="14">
+                    <toggles:SegmentedControl
+                        Grid.Row="0"
+                        HorizontalAlignment="Left"
+                        ItemsSource="{Binding UploadFileTypeSegments}"
+                        SelectedItem="{Binding SelectedUploadSegment}" />
+
+                    <Grid Grid.Row="1">
+                        <atom:Upload
+                            AllowedFileTypes="{Binding PdfFileTypes}"
+                            AutoUpload="False"
+                            CountOverflowBehavior="ReplaceExisting"
+                            Files="{Binding ProtocolFiles}"
+                            HorizontalAlignment="Stretch"
+                            IsVisible="{Binding IsProtocolUploadSelected}"
+                            ListMaxHeight="130"
+                            ListScrollBarVisibility="Auto"
+                            MaxCount="1"
+                            PendingText="待保存"
+                            UploadTaskAboutToScheduling="HandlePdfUploadAboutToScheduling">
+                            <atom:Upload.TriggerContent>
+                                <atom:UploadDropZone>
+                                    <atom:UploadDefaultDropArea
+                                        Header="点击或拖拽上传 Protocol 文件"
+                                        SubHeader="支持单个 .pdf 文件，再次选择将自动替换" />
+                                </atom:UploadDropZone>
+                            </atom:Upload.TriggerContent>
+                        </atom:Upload>
+
+                        <atom:Upload
+                            AllowedFileTypes="{Binding PdfFileTypes}"
+                            AutoUpload="False"
+                            CountOverflowBehavior="ReplaceExisting"
+                            Files="{Binding AcrfFiles}"
+                            HorizontalAlignment="Stretch"
+                            IsVisible="{Binding IsAcrfUploadSelected}"
+                            ListMaxHeight="130"
+                            ListScrollBarVisibility="Auto"
+                            MaxCount="1"
+                            PendingText="待保存"
+                            UploadTaskAboutToScheduling="HandlePdfUploadAboutToScheduling">
+                            <atom:Upload.TriggerContent>
+                                <atom:UploadDropZone>
+                                    <atom:UploadDefaultDropArea
+                                        Header="点击或拖拽上传 aCRF 文件"
+                                        SubHeader="支持单个 .pdf 文件，再次选择将自动替换" />
+                                </atom:UploadDropZone>
+                            </atom:Upload.TriggerContent>
+                        </atom:Upload>
+
+                        <atom:Upload
+                            AllowedFileTypes="{Binding XptFileTypes}"
+                            AutoUpload="False"
+                            Files="{Binding SdtmFiles}"
+                            HorizontalAlignment="Stretch"
+                            IsMultipleEnabled="True"
+                            IsVisible="{Binding IsSdtmUploadSelected}"
+                            ListMaxHeight="140"
+                            ListScrollBarVisibility="Auto"
+                            PendingText="待保存"
+                            UploadTaskAboutToScheduling="HandleXptUploadAboutToScheduling">
+                            <atom:Upload.TriggerContent>
+                                <atom:UploadDropZone>
+                                    <atom:UploadDefaultDropArea
+                                        Header="点击或拖拽上传 SDTM XPT 文件"
+                                        SubHeader="支持批量选择或拖拽多个 .xpt 文件（可跳过稍后在 Files 中上传）" />
+                                </atom:UploadDropZone>
+                            </atom:Upload.TriggerContent>
+                        </atom:Upload>
+
+                        <atom:Upload
+                            AllowedFileTypes="{Binding XptFileTypes}"
+                            AutoUpload="False"
+                            Files="{Binding AdamFiles}"
+                            HorizontalAlignment="Stretch"
+                            IsMultipleEnabled="True"
+                            IsVisible="{Binding IsAdamUploadSelected}"
+                            ListMaxHeight="140"
+                            ListScrollBarVisibility="Auto"
+                            PendingText="待保存"
+                            UploadTaskAboutToScheduling="HandleXptUploadAboutToScheduling">
+                            <atom:Upload.TriggerContent>
+                                <atom:UploadDropZone>
+                                    <atom:UploadDefaultDropArea
+                                        Header="点击或拖拽上传 ADaM XPT 文件"
+                                        SubHeader="支持批量选择或拖拽多个 .xpt 文件（可跳过稍后在 Files 中上传）" />
+                                </atom:UploadDropZone>
+                            </atom:Upload.TriggerContent>
+                        </atom:Upload>
+                    </Grid>
+
+                    <atom:TextBlock
+                        Foreground="{DynamicResource PatChesMutedTextBrush}"
+                        Grid.Row="2"
+                        Text="{Binding UploadSummaryText}" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <atom:Button
+                ButtonType="Default"
+                Command="{Binding CancelCommand}"
+                Content="取消"
+                Grid.Column="0"
+                IsEnabled="{Binding !IsSubmitting}" />
+            <StackPanel
+                Grid.Column="2"
+                Orientation="Horizontal"
+                Spacing="10">
+                <atom:Button
+                    ButtonType="Default"
+                    Command="{Binding PreviousStepCommand}"
+                    Content="上一步"
+                    IsVisible="{Binding CanGoPrevious}" />
+                <atom:Button
+                    Color="Default"
+                    Command="{Binding NextStepCommand}"
+                    Content="下一步"
+                    IsLoading="{Binding IsValidatingStep}"
+                    IsVisible="{Binding CanGoNext}"
+                    Variant="Solid" />
+                <atom:Button
+                    Color="Default"
+                    Command="{Binding FinishCommand}"
+                    Content="完成创建"
+                    Icon="{antd-icons:AntDesignIconProvider Kind=CheckOutlined}"
+                    IsLoading="{Binding IsSubmitting}"
+                    IsVisible="{Binding IsLastStep}"
+                    Variant="Solid" />
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>

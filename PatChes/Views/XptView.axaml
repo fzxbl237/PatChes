@@ -19,7 +19,7 @@
                 Text="XPT 数据"
                 VerticalAlignment="Center" />
             <atom:TextBlock
-                Foreground="#7A7A7A"
+                Foreground="{DynamicResource PatChesMutedTextBrush}"
                 Text="{Binding StatusText}"
                 VerticalAlignment="Center" />
         </StackPanel>
@@ -29,13 +29,14 @@
             ColumnSpacing="12"
             Grid.Row="1">
             <Border
-                Background="White"
-                BorderBrush="#D9D9D9"
-                BorderThickness="1"
+                Background="{DynamicResource PatChesSurfaceBrush}"
+                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                BorderThickness="{DynamicResource PatChesHairlineThickness}"
                 CornerRadius="4"
                 Padding="10">
                 <Grid RowDefinitions="Auto,*" RowSpacing="10">
                     <atom:LineEdit
+                        BorderThickness="{DynamicResource PatChesHairlineThickness}"
                         IsAllowClear="True"
                         PlaceholderText="搜索 XPT 文件"
                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
@@ -55,23 +56,13 @@
                 </Grid>
             </Border>
 
-            <Border
-                Background="White"
-                BorderBrush="#D9D9D9"
-                BorderThickness="1"
-                CornerRadius="4"
+            <tv:TableView
                 Grid.Column="1"
-                Padding="1">
-                <tv:TableView
-                    Background="White"
-                    CanUserResizeColumns="True"
-                    ItemsSource="{Binding Rows}"
-                    SelectionMode="Single"
-                    x:Name="DataTable" />
-            </Border>
+                SourceItems="{Binding Rows}"
+                x:Name="DataTable" />
 
             <Border
-                Background="#CCFFFFFF"
+                Background="{DynamicResource PatChesLoadingBrush}"
                 Grid.Column="1"
                 IsVisible="{Binding IsLoading}"
                 ZIndex="2">

@@ -1,0 +1,35 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --NOMLBL
+      operator: exists
+Citations:
+  - Cited Guidance: --NOMLBL is not be used in human clinical trials.
+    Document: SDTM v2.0
+    Section: Timing
+Core:
+  Id: CDISC.SDTMIG.CG0636
+  Version: '1'
+Description: Raise an error when --NOMLBL is present.
+Outcome:
+  Message: --NOMLBL is present.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0636
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

@@ -1,0 +1,46 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --PRESP
+      operator: non_empty
+    - name: --PRESP
+      operator: not_equal_to
+      value: 'Y'
+Citations:
+  - Cited Guidance: Events[--PRESP][Value is "Y" for prespecified events, null for
+      spontaneously reported events.] Interventions[--PRESP][Values should be "Y"
+      or null.]
+    Document: Model v2.0
+    Item: --PRESP
+    Section: Events|Interventions
+Core:
+  Id: CDISC.SDTMIG.CG0085
+  Version: '1'
+Description: Raise an error when --PRESP does not equal 'Y' or is not empty.
+Outcome:
+  Message: --PRESP does not equal 'Y' or is not empty.
+  Output Variables:
+    - --PRESP
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0085
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Events
+      - Interventions
+  Domains:
+    Exclude:
+      - DS
+      - DV
+      - EX
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

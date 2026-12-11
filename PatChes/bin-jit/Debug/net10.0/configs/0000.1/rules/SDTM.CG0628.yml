@@ -1,0 +1,35 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --EXCLFL
+      operator: exists
+Citations:
+  - Cited Guidance: --EXCLFL is not be used in human clinical trials.
+    Document: SDTM v2.0
+    Section: Findings
+Core:
+  Id: CDISC.SDTMIG.CG0628
+  Version: '1'
+Description: Raise an error when --EXCLFL is present.
+Outcome:
+  Message: --EXCLFL is present.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0628
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

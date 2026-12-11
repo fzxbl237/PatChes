@@ -1,0 +1,42 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --RESCAT
+      operator: non_empty
+    - name: --STRESC
+      operator: empty
+Citations:
+  - Cited Guidance: A grouping or classification of the results of an assessment.
+      The result is in --STRESC.
+    Document: Model v2.0
+    Item: --RESCAT
+    Section: Findings
+Core:
+  Id: CDISC.SDTMIG.CG0427
+  Version: '1'
+Description: Raise an error when --RESCAT is not empty, but --STRESC is empty
+Outcome:
+  Message: Missing --STRESC value, when --RESCAT value is populated.
+  Output Variables:
+    - --RESCAT
+    - --STRESC
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0427
+      Version: '1'
+    Version: '2.0'
+Rule Type: Populated Values
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

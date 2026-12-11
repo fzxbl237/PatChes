@@ -1,0 +1,28 @@
+<UserControl
+    d:DesignHeight="450"
+    d:DesignWidth="600"
+    mc:Ignorable="d"
+    x:Class="PatChes.Views.Dialogs.ReorderKeyVariablesDialog"
+    x:DataType="vm:ReorderKeyVariablesViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:arc="using:PatChes.Controls.Arc"
+    xmlns:atom="https://atomui.net"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:PatChes.ViewModels.Dialogs"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel MinWidth="500" Spacing="15">
+        <TextBlock Text="{loc:UiText ReorderKeyVariablesHint}" TextWrapping="Wrap" />
+        <Border MaxHeight="420" Padding="2" ClipToBounds="True">
+            <ScrollViewer MaxHeight="416" VerticalScrollBarVisibility="Auto">
+                <arc:ReorderableList ItemsSource="{Binding Entries}"
+                                     Label="{loc:UiText ReorderKeyVariablesTitle}" />
+            </ScrollViewer>
+        </Border>
+        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Spacing="12">
+            <atom:Button ButtonType="Default" Command="{Binding CancelCommand}" Content="{loc:UiText Cancel}" />
+            <atom:Button Color="Default" Variant="Solid" Command="{Binding SaveCommand}" Content="{loc:UiText Confirm}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

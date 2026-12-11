@@ -8,6 +8,7 @@
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dialogs="using:PatChes.ViewModels.Dialogs"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
@@ -17,24 +18,22 @@
         Spacing="15">
         <atom:Form
             HorizontalAlignment="Stretch"
-            LabelColInfo="5*"
-            WrapperColInfo="17*">
-            <Interaction.Behaviors>
-                <EventTriggerBehavior EventName="Submitted">
-                    <InvokeCommandAction Command="{Binding ConfirmCommand}" />
-                </EventTriggerBehavior>
-            </Interaction.Behaviors>
+            LabelAlign="Right"
+            LabelColInfo="160"
+            LabelWrapping="Wrap"
+            Submitted="OnFormSubmitted"
+            WrapperColInfo="*">
 
             <atom:FormItem
                 FieldName="UniqueId"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Id"
+                LabelText="{loc:UiText IdLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
                     IsEnabled="{Binding !IsInEditMode}"
-                    PlaceholderText="Enter Id"
+                    PlaceholderText="{loc:UiText EnterId}"
                     Text="{Binding Comment.UniqueId, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -42,16 +41,16 @@
                 FieldName="Description"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Description"
+                LabelText="{loc:UiText DescriptionLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:TextArea PlaceholderText="Enter Description" Text="{Binding Comment.Description, Mode=TwoWay}" />
+                <atom:TextArea PlaceholderText="{loc:UiText EnterDescription}" Text="{Binding Comment.Description, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormItem
                 FieldName="DocumentUniqueId"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Document"
+                LabelText="{loc:UiText DocumentLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:Select
@@ -72,7 +71,7 @@
                                     TextWrapping="Wrap" />
                                 <atom:TextBlock
                                     FontSize="12"
-                                    Foreground="#1677ff"
+                                    Foreground="{DynamicResource PatChesLinkBrush}"
                                     HorizontalAlignment="Left"
                                     Text="{Binding Title}"
                                     TextWrapping="Wrap" />
@@ -85,10 +84,10 @@
             <atom:FormItem
                 FieldName="Pages"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Pages"
+                LabelText="{loc:UiText PagesLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
-                <atom:LineEdit PlaceholderText="Enter page numbers separated by spaces" Text="{Binding Comment.Pages, Mode=TwoWay}" />
+                <atom:LineEdit PlaceholderText="{loc:UiText EnterPagesHint}" Text="{Binding Comment.Pages, Mode=TwoWay}" />
             </atom:FormItem>
 
             <atom:FormActionsItem>
@@ -100,8 +99,8 @@
                     <atom:Button
                         ButtonType="Default"
                         Command="{Binding CancelCommand}"
-                        Content="Cancel" />
-                    <atom:SubmitButton Content="OK" />
+                        Content="{loc:UiText Cancel}" />
+                    <atom:SubmitButton Content="{loc:UiText Confirm}" />
                 </StackPanel>
             </atom:FormActionsItem>
         </atom:Form>

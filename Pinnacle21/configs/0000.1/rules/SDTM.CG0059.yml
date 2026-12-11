@@ -1,0 +1,42 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --STTPT
+      operator: non_empty
+    - name: --STRTPT
+      operator: empty
+Citations:
+  - Cited Guidance: (--STRTPT) The characterization of the start of an observation
+      relative to a reference time point. The sponsor-defined reference time point
+      is in --STTPT.
+    Document: Model v2.0
+    Section: 2.2.5. Timing
+Core:
+  Id: CDISC.SDTMIG.CG0059
+  Version: '1'
+Description: Raise an error when --STTPT is completed and --STRTPT is empty
+Outcome:
+  Message: --STTPT is completed and --STRTPT is empty
+  Output Variables:
+    - --STTPT
+    - --STRTPT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0059
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

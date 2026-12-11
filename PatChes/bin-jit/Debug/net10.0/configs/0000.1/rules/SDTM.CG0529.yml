@@ -1,0 +1,41 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: ARM
+      operator: non_empty
+    - name: RFENDTC
+      operator: empty
+Citations:
+  - Cited Guidance: 'Required for all randomized subjects; null for screen failures or unassigned subjects.'
+    Document: IG v3.4
+    Item: Specification
+    Section: '5.2'
+Core:
+  Id: CDISC.SDTMIG.CG0529
+  Version: '1'
+Description: Raise an error when ARM is not empty and RFENDTC is empty.
+Outcome:
+  Message: RFENDTC is missing when ARM is provided.
+  Output Variables:
+    - ARM
+    - RFENDTC
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0529
+      Version: '1'
+    Version: '2.0'
+Rule Type: Consistency
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - DM
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

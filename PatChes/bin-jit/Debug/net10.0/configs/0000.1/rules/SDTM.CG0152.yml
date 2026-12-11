@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: ETCD
+      operator: equal_to
+      value: UNPLAN
+    - name: ELEMENT
+      operator: non_empty
+Citations:
+  - Cited Guidance: The name of the Element. If ETCD has a value of 'UNPLAN' then
+      ELEMENT should be null.
+    Document: SDTMIG v3.4
+    Item: Specification
+    Section: 5.3 Specification
+Core:
+  Id: CDISC.SDTMIG.CG0152
+  Version: '1'
+Description: Verify that ELEMENT value is blank when ETCD is equal to UNPLAN
+Outcome:
+  Message: ELEMENT variable has a non-null value when ETCD has a value of 'UNPLAN'
+  Output Variables:
+    - ETCD
+    - ELEMENT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0152
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - SE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

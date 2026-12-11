@@ -26,9 +26,6 @@ public static class ProjectGridFields
     public static DataGridFieldId ProtocolCode { get; } = new("protocolCode");
     public static DataGridFieldId ProtocolDescription { get; } = new("protocolDescription");
     public static DataGridFieldId DrugCode { get; } = new("drugCode");
-    public static DataGridFieldId SdtmIgVersion { get; } = new("sdtmIgVersion");
-    public static DataGridFieldId AdamIgVersion { get; } = new("adamIgVersion");
-    public static DataGridFieldId Language { get; } = new("language");
 }
 
 public partial class ProjectViewModel : ViewModelBase
@@ -53,10 +50,7 @@ public partial class ProjectViewModel : ViewModelBase
             .Field(ProjectGridFields.ProjectCode, static project => project.ProjectCode ?? string.Empty, StringComparer.Ordinal)
             .Field(ProjectGridFields.ProtocolCode, static project => project.ProtocolCode ?? string.Empty, StringComparer.Ordinal)
             .Field(ProjectGridFields.ProtocolDescription, static project => project.ProtocolDescription ?? string.Empty, StringComparer.Ordinal)
-            .Field(ProjectGridFields.DrugCode, static project => project.DrugCode ?? string.Empty, StringComparer.Ordinal)
-            .Field(ProjectGridFields.SdtmIgVersion, static project => (int)project.SdtmIgVersion)
-            .Field(ProjectGridFields.AdamIgVersion, static project => (int)project.AdamIgVersion)
-            .Field(ProjectGridFields.Language, static project => (int)project.Language);
+            .Field(ProjectGridFields.DrugCode, static project => project.DrugCode ?? string.Empty, StringComparer.Ordinal);
 
     public ProjectViewModel(IProjectService projectService, IDialogHostService dialogHostService,IMessageService messageService)
     {
@@ -70,7 +64,7 @@ public partial class ProjectViewModel : ViewModelBase
             .Subscribe();
 
         DataGridSource = DataGridLocalSource.Create(_projects, DataGridSourceDescriptor);
-        LoadProjectsAsync().AwaitWithOpt();
+        LoadProjectsAsync().AwaitWithOpt(onError: exception => _messageService.Error($"Failed to load projects: {exception.Message}"));
     }
 
     private async Task LoadProjectsAsync()
@@ -86,9 +80,42 @@ public partial class ProjectViewModel : ViewModelBase
     [RelayCommand]
     private async Task Delete(ProjectDto project)
     {
-        await _projectService.DeleteProjectAsync(project);
+        if (!await UiDialog.ConfirmAsync(
+                UiText.Get(UiTextKey.DeleteProjectPrompt),
+                UiText.Get(UiTextKey.Delete)))
+        {
+            return;
+        }
+
+        int deleted;
+        try
+        {
+            deleted = await _projectService.DeleteProjectAsync(project);
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                await LoadProjectsAsync();
+            }
+            catch (Exception refreshException)
+            {
+                Console.Error.WriteLine($"Failed to refresh projects after delete error: {refreshException}");
+            }
+
+            await WeakReferenceMessenger.Default.Send(new ProjectChangedMessage());
+            _messageService.Error($"Failed to delete project: {exception.Message}");
+            return;
+        }
+
         _sourceCache.Remove(project);
         await WeakReferenceMessenger.Default.Send(new ProjectChangedMessage());
+        if (deleted == 0)
+        {
+            _messageService.Warning("Project was already deleted");
+            return;
+        }
+
         _messageService.Success("Project deleted successfully");
     }
 
@@ -97,7 +124,7 @@ public partial class ProjectViewModel : ViewModelBase
     {
         var parameters = new DialogParameters
         {
-            { "Title", "Modify Project" },
+            { "Title", UiText.Get(UiTextKey.ModifyProject) },
             { "Project", project },
             { "IsNotEditMode", false }
         };
@@ -107,10 +134,25 @@ public partial class ProjectViewModel : ViewModelBase
             return;
 
         var updatedProject = result.Parameters.GetValue<ProjectDto>("Project");
-        
-        await _projectService.UpdateProjectAsync(updatedProject);
-        await WeakReferenceMessenger.Default.Send(new ProjectChangedMessage());
-        _messageService.Success("Project updated successfully");
+
+        try
+        {
+            var updated = await _projectService.UpdateProjectAsync(updatedProject);
+            if (updated == 0)
+            {
+                _messageService.Warning("Project was not updated because it no longer exists");
+                await LoadProjectsAsync();
+                return;
+            }
+
+            _sourceCache.AddOrUpdate(updatedProject);
+            await WeakReferenceMessenger.Default.Send(new ProjectChangedMessage());
+            _messageService.Success("Project updated successfully");
+        }
+        catch (Exception exception)
+        {
+            _messageService.Error($"Failed to update project: {exception.Message}");
+        }
     }
     
     [RelayCommand]
@@ -118,23 +160,23 @@ public partial class ProjectViewModel : ViewModelBase
     {
         var parameters = new DialogParameters
         {
-            { "Title", "New Project" },
-            { "IsNotEditMode", true }
+            { "Title", UiText.Get(UiTextKey.NewProject) }
         };
-        var result = await _dialogHostService.ShowDialogAsync("ProjectDialog", parameters);
-        if (result.Result != DialogButtonResult.Yes || !result.Parameters.ContainsKey("Project"))
+        var result = await _dialogHostService.ShowDialogAsync("NewProjectDialog", parameters);
+        if (result.Result != DialogButtonResult.Yes ||
+            result.Parameters == null ||
+            !result.Parameters.ContainsKey("Project"))
             return;
 
-        var project = result.Parameters.GetValue<ProjectDto>("Project");
-        if (await _projectService.ProjectCodeExistsAsync(project.ProjectCode))
-        {
-            _messageService.Error("ProjectCode already exists and cannot be added");
-            return;
-        }
+        var insertedProject = result.Parameters.GetValue<ProjectDto>("Project");
+        var uploadedFileCount = result.Parameters.ContainsKey("UploadedFileCount")
+            ? result.Parameters.GetValue<int>("UploadedFileCount")
+            : 0;
 
-        var insertedProject = await _projectService.InsertProjectAsync(project);
         _sourceCache.AddOrUpdate(insertedProject);
-        await WeakReferenceMessenger.Default.Send(new ProjectChangedMessage());
-        _messageService.Success("Project added successfully");
+        await WeakReferenceMessenger.Default.Send(new ProjectChangedMessage(insertedProject.Id));
+        _messageService.Success(uploadedFileCount > 0
+            ? $"Project added successfully ({uploadedFileCount} file(s) uploaded)"
+            : "Project added successfully");
     }
 }

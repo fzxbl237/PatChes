@@ -1,0 +1,109 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "Define.Validator/4.0.0": {
+        "dependencies": {
+          "Define.Core": "4.0.0",
+          "Define.WhereClause": "4.0.0",
+          "Pinnacle21.Validator.Core": "4.10.0",
+          "Pinnacle21.Validator.Core.Reference": "4.10.0.0",
+          "Pinnacle21.Validator.Data.Reference": "4.10.0.0"
+        },
+        "runtime": {
+          "Define.Validator.dll": {}
+        }
+      },
+      "Define.Core/4.0.0": {
+        "runtime": {
+          "Define.Core.dll": {
+            "assemblyVersion": "4.0.0.0",
+            "fileVersion": "4.0.0.0"
+          }
+        }
+      },
+      "Define.WhereClause/4.0.0": {
+        "runtime": {
+          "Define.WhereClause.dll": {
+            "assemblyVersion": "4.0.0.0",
+            "fileVersion": "4.0.0.0"
+          }
+        }
+      },
+      "Pinnacle21.Validator.Core/4.10.0": {
+        "dependencies": {
+          "Pinnacle21.Validator.Data": "4.10.0"
+        },
+        "runtime": {
+          "Pinnacle21.Validator.Core.dll": {
+            "fileVersion": "0.0.0.0"
+          }
+        }
+      },
+      "Pinnacle21.Validator.Data/4.10.0": {
+        "runtime": {
+          "Pinnacle21.Validator.Data.dll": {
+            "fileVersion": "0.0.0.0"
+          }
+        }
+      },
+      "Pinnacle21.Validator.Core.Reference/4.10.0.0": {
+        "runtime": {
+          "Pinnacle21.Validator.Core.dll": {
+            "assemblyVersion": "4.10.0.0",
+            "fileVersion": "4.10.0.0"
+          }
+        }
+      },
+      "Pinnacle21.Validator.Data.Reference/4.10.0.0": {
+        "runtime": {
+          "Pinnacle21.Validator.Data.dll": {
+            "assemblyVersion": "4.10.0.0",
+            "fileVersion": "4.10.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Define.Validator/4.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Define.Core/4.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Define.WhereClause/4.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Pinnacle21.Validator.Core/4.10.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Pinnacle21.Validator.Data/4.10.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Pinnacle21.Validator.Core.Reference/4.10.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "Pinnacle21.Validator.Data.Reference/4.10.0.0": {
+      "type": "reference",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

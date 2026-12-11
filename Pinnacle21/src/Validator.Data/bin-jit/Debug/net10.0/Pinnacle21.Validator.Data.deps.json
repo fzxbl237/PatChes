@@ -1,0 +1,23 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "Pinnacle21.Validator.Data/4.10.0": {
+        "runtime": {
+          "Pinnacle21.Validator.Data.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Pinnacle21.Validator.Data/4.10.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

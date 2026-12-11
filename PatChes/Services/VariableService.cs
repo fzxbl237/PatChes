@@ -1,18 +1,19 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Linq;
 using System.Threading.Tasks;
+using PatChes.Extensions;
 using PatChes.Models;
 using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Models.Settings;
 using PatChes.Services.Interface;
-using MapsterMapper;
 using SqlSugar;
 
 namespace PatChes.Services;
 
-public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentProjectService currentProjectService) : IVariableService
+public class VariableService(ISqlSugarClient sqlSugar, ICurrentProjectService currentProjectService) : IVariableService
 {
     private static readonly HashSet<string> ImportableCoreValues = new(StringComparer.Ordinal)
     {
@@ -29,42 +30,197 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
         return (projectId, dataType);
     }
 
-    public async Task<List<VariableDto>> GetAllVariableDtosAsync()
+    public Task<List<VariableDto>> GetAllVariableDtosAsync() => GetVariableDtosAsync(excludeErrors: false);
+
+    public Task<List<VariableDto>> GetAllVariableDtosWithoutErrorAsync() => GetVariableDtosAsync(excludeErrors: true);
+
+    private async Task<List<VariableDto>> GetVariableDtosAsync(bool excludeErrors)
     {
-        var (currentProjectId, currentDataType) = GetCurrentProjectContext();
-        var list = await sqlSugar.Queryable<Variable>()
-            .Includes(o=>o.Comment)
-            .Includes(o=>o.Method)
-            .Includes(o=>o.CodeList)
-            .Includes(o=>o.Dictionary)
-            .Where(x => x.ProjectId == currentProjectId && x.CdiscDataType == currentDataType)
-            .Select(o=> new VariableDto(){
-                CodeList = o.CodeList,
-                Method = o.Method,
-                Dictionary = o.Dictionary,
-                Comment = o.Comment
-            },true).ToListAsync();
-        return list;
+        var (projectId, dataType) = GetCurrentProjectContext();
+        // Keep the project connection and transaction, but bypass SqlSugar's reflection-heavy AOT binder.
+        // Includes uses the related primary key and materializes nullable integer FKs as zero.
+        var sql = """
+            SELECT v.Id, v.ProjectId, v.CdiscDataType, v.DatasetId, v.[Order],
+                   v.DatasetName, v.VariableName, v.Label, v.DataType, v.Length, v.SignificantDigits,
+                   v.Format, v.Mandatory, v.AssignedValue, v.CodeListId, v.CodeListUniqueId,
+                   v.Common, v.Origin, v.Source, v.Pages, v.MethodId, v.MethodUniqueId,
+                   v.DictionaryId, v.DictionaryUniqueId, v.Predecessor, v.Role, v.HasNoData,
+                   v.CommentId, v.CommentUniqueId, v.Core, v.DefaultCodeList, v.DeveloperNotes, v.HasErrors,
+                   c.Id AS CommentRowId, c.UniqueId, c.Description, c.DocumentId, c.DocumentUniqueId,
+                   c.Pages, c.HasErrors, c.CdiscDataType, c.ProjectId,
+                   m.Id AS MethodRowId, m.UniqueId, m.Name, m.Type, m.Description, m.ExpressionContext,
+                   m.ExpressionCode, m.Pages, m.DocumentId, m.DocumentUniqueId, m.HasErrors,
+                   m.HasUniqueIdDuplicate, m.HasNameDuplicate, m.CdiscDataType, m.ProjectId,
+                   l.Id AS CodeListRowId, l.UniqueId, l.CodeListRef, l.Name, l.Code, l.Type, l.Terminology,
+                   l.CommentId, l.CommentUniqueId, l.DeveloperNotes, l.HasErrors, l.CdiscDataType, l.ProjectId,
+                   d.Id AS DictionaryRowId, d.UniqueId, d.Name, d.DataType, d.DictionaryName, d.Version,
+                   d.HasErrors, d.CdiscDataType, d.ProjectId
+            FROM [Variable] AS v
+            LEFT JOIN [Comment] AS c ON c.Id = COALESCE(v.CommentId, 0)
+            LEFT JOIN [Method] AS m ON m.Id = COALESCE(v.MethodId, 0)
+            LEFT JOIN [CodeList] AS l ON l.Id = COALESCE(v.CodeListId, 0)
+            LEFT JOIN [Dictionary] AS d ON d.Id = COALESCE(v.DictionaryId, 0)
+            WHERE v.ProjectId = @projectId AND v.CdiscDataType = @dataType
+            """;
+        if (excludeErrors)
+            sql += " AND v.HasErrors = 0";
+
+        using var reader = await sqlSugar.AsTenant().GetConnectionScope("project").Ado.GetDataReaderAsync(sql,
+            new SugarParameter("@projectId", projectId), new SugarParameter("@dataType", (int)dataType));
+
+        // Each related row starts at its aliased primary key; the reader methods follow the SELECT order.
+        var commentColumn = reader.GetOrdinal("CommentRowId");
+        var methodColumn = reader.GetOrdinal("MethodRowId");
+        var codeListColumn = reader.GetOrdinal("CodeListRowId");
+        var dictionaryColumn = reader.GetOrdinal("DictionaryRowId");
+
+        // Like Includes, reuse related objects within a query, not across refreshes.
+        var comments = new Dictionary<int, Comment>();
+        var methods = new Dictionary<int, Method>();
+        var codeLists = new Dictionary<int, CodeList>();
+        var dictionaries = new Dictionary<int, Models.Dictionary>();
+        var variables = new List<VariableDto>();
+        while (reader.Read())
+        {
+            variables.Add(new VariableDto
+            {
+                Id = reader.GetInt32(0),
+                ProjectId = reader.GetInt32(1),
+                CdiscDataType = (CdiscDataType)reader.GetInt32(2),
+                DatasetId = GetInt32OrNull(reader, 3) ?? 0,
+                Order = GetInt32OrNull(reader, 4) ?? 0,
+                DatasetName = GetStringOrNull(reader, 5),
+                VariableName = GetStringOrNull(reader, 6),
+                Label = GetStringOrNull(reader, 7),
+                DataType = GetStringOrNull(reader, 8),
+                Length = GetInt32OrNull(reader, 9),
+                SignificantDigits = GetInt32OrNull(reader, 10),
+                Format = GetStringOrNull(reader, 11),
+                Mandatory = GetStringOrNull(reader, 12),
+                AssignedValue = GetStringOrNull(reader, 13),
+                CodeListId = GetInt32OrNull(reader, 14) ?? 0,
+                CodeListUniqueId = GetStringOrNull(reader, 15),
+                Common = GetStringOrNull(reader, 16),
+                Origin = GetStringOrNull(reader, 17),
+                Source = GetStringOrNull(reader, 18),
+                Pages = GetStringOrNull(reader, 19),
+                MethodId = GetInt32OrNull(reader, 20) ?? 0,
+                MethodUniqueId = GetStringOrNull(reader, 21),
+                DictionaryId = GetInt32OrNull(reader, 22) ?? 0,
+                DictionaryUniqueId = GetStringOrNull(reader, 23),
+                Predecessor = GetStringOrNull(reader, 24),
+                Role = GetStringOrNull(reader, 25),
+                HasNoData = GetStringOrNull(reader, 26),
+                CommentId = GetInt32OrNull(reader, 27) ?? 0,
+                CommentUniqueId = GetStringOrNull(reader, 28),
+                Core = GetStringOrNull(reader, 29),
+                DefaultCodeList = GetStringOrNull(reader, 30),
+                DeveloperNotes = GetStringOrNull(reader, 31),
+                HasErrors = GetBooleanOrDefault(reader, 32),
+                Comment = ReadRelated(reader, commentColumn, comments, ReadComment),
+                Method = ReadRelated(reader, methodColumn, methods, ReadMethod),
+                CodeList = ReadRelated(reader, codeListColumn, codeLists, ReadCodeList),
+                Dictionary = ReadRelated(reader, dictionaryColumn, dictionaries, ReadDictionary)
+            });
+        }
+
+        return variables;
     }
 
-    public async Task<List<VariableDto>> GetAllVariableDtosWithoutErrorAsync()
+    // Shared by Define navigation readers. Use the scoped connection so reads see any active transaction.
+    internal static async Task<IDataReader> OpenProjectMetadataReaderAsync(ISqlSugarClient client, string sql,
+        int projectId, CdiscDataType dataType) =>
+        await client.AsTenant().GetConnectionScope("project").Ado.GetDataReaderAsync(sql,
+            new SugarParameter("@projectId", projectId), new SugarParameter("@dataType", (int)dataType));
+
+    internal const string CommentColumns = """
+        c.Id AS CommentRowId, c.UniqueId, c.Description, c.DocumentId, c.DocumentUniqueId,
+        c.Pages, c.HasErrors, c.CdiscDataType, c.ProjectId
+        """;
+
+    internal const string CodeListColumns = """
+        l.Id AS CodeListRowId, l.UniqueId, l.CodeListRef, l.Name, l.Code, l.Type, l.Terminology,
+        l.CommentId, l.CommentUniqueId, l.DeveloperNotes, l.HasErrors, l.CdiscDataType, l.ProjectId
+        """;
+
+    // Like Includes, reuse related objects within a query, not across refreshes.
+    internal static T? ReadRelated<T>(IDataRecord row, int start, Dictionary<int, T> items,
+        Func<IDataRecord, int, int, T> map) where T : class
     {
-        var (currentProjectId, currentDataType) = GetCurrentProjectContext();
-        return await sqlSugar.Queryable<Variable>()
-            .Includes(o=>o.Comment)
-            .Includes(o=>o.Method)
-            .Includes(o=>o.CodeList)
-            .Includes(o=>o.Dictionary)
-            .Where(x => x.ProjectId == currentProjectId && x.CdiscDataType == currentDataType && !x.HasErrors)
-            .Select(o => new VariableDto
-            {
-                CodeList = o.CodeList,
-                Method = o.Method,
-                Dictionary = o.Dictionary,
-                Comment = o.Comment
-            }, true)
-            .ToListAsync();
+        if (row.IsDBNull(start))
+            return null;
+
+        var id = row.GetInt32(start);
+        if (!items.TryGetValue(id, out var item))
+            items.Add(id, item = map(row, start, id));
+        return item;
     }
+
+    internal static string? GetStringOrNull(IDataRecord row, int index) => row.IsDBNull(index) ? null : row.GetString(index);
+    internal static int? GetInt32OrNull(IDataRecord row, int index) => row.IsDBNull(index) ? null : row.GetInt32(index);
+    internal static bool GetBooleanOrDefault(IDataRecord row, int index) => !row.IsDBNull(index) && row.GetBoolean(index);
+
+    internal static Comment ReadComment(IDataRecord row, int start, int id) => new()
+    {
+        Id = id,
+        UniqueId = GetStringOrNull(row, start + 1),
+        Description = GetStringOrNull(row, start + 2),
+        DocumentId = GetInt32OrNull(row, start + 3) ?? 0,
+        DocumentUniqueId = GetStringOrNull(row, start + 4),
+        Pages = GetStringOrNull(row, start + 5),
+        HasErrors = GetBooleanOrDefault(row, start + 6),
+        CdiscDataType = (CdiscDataType)(GetInt32OrNull(row, start + 7) ?? 0),
+        ProjectId = GetInt32OrNull(row, start + 8) ?? 0
+    };
+
+    internal static Method ReadMethod(IDataRecord row, int start, int id) => new()
+    {
+        Id = id,
+        UniqueId = GetStringOrNull(row, start + 1),
+        Name = GetStringOrNull(row, start + 2),
+        Type = GetStringOrNull(row, start + 3),
+        Description = GetStringOrNull(row, start + 4),
+        ExpressionContext = GetStringOrNull(row, start + 5),
+        ExpressionCode = GetStringOrNull(row, start + 6),
+        Pages = GetStringOrNull(row, start + 7),
+        DocumentId = GetInt32OrNull(row, start + 8) ?? 0,
+        DocumentUniqueId = GetStringOrNull(row, start + 9),
+        HasErrors = GetBooleanOrDefault(row, start + 10),
+        IsUniqueIdDuplicate = GetBooleanOrDefault(row, start + 11),
+        HasNameDuplicate = GetBooleanOrDefault(row, start + 12),
+        CdiscDataType = (CdiscDataType)(GetInt32OrNull(row, start + 13) ?? 0),
+        ProjectId = GetInt32OrNull(row, start + 14) ?? 0
+    };
+
+    internal static CodeList ReadCodeList(IDataRecord row, int start, int id) => new()
+    {
+        Id = id,
+        UniqueId = GetStringOrNull(row, start + 1),
+        CodeListRef = GetStringOrNull(row, start + 2),
+        Name = GetStringOrNull(row, start + 3),
+        Code = GetStringOrNull(row, start + 4),
+        Type = GetStringOrNull(row, start + 5),
+        Terminology = GetStringOrNull(row, start + 6),
+        CommentId = GetInt32OrNull(row, start + 7) ?? 0,
+        CommentUniqueId = GetStringOrNull(row, start + 8),
+        DeveloperNotes = GetStringOrNull(row, start + 9),
+        HasErrors = GetBooleanOrDefault(row, start + 10),
+        CdiscDataType = (CdiscDataType)(GetInt32OrNull(row, start + 11) ?? 0),
+        ProjectId = GetInt32OrNull(row, start + 12) ?? 0
+    };
+
+    internal static Models.Dictionary ReadDictionary(IDataRecord row, int start, int id) => new()
+    {
+        Id = id,
+        UniqueId = GetStringOrNull(row, start + 1),
+        Name = GetStringOrNull(row, start + 2),
+        DataType = GetStringOrNull(row, start + 3),
+        DictionaryName = GetStringOrNull(row, start + 4),
+        Version = GetStringOrNull(row, start + 5),
+        HasErrors = GetBooleanOrDefault(row, start + 6),
+        CdiscDataType = (CdiscDataType)(GetInt32OrNull(row, start + 7) ?? 0),
+        ProjectId = GetInt32OrNull(row, start + 8) ?? 0
+    };
 
     public async Task<List<Variable>> GetAllVariablesWithoutErrorAsync()
     {
@@ -117,10 +273,11 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
         if (string.IsNullOrWhiteSpace(datasetName) || string.IsNullOrWhiteSpace(variableName))
             return null;
 
+        var standardDatasetName = ResolveStandardDatasetName(datasetName);
         return await sqlSugar.AsTenant().QueryableWithAttr<VariableTemplate>()
             .Where(x =>
                         x.CdiscDataType == cdiscDataType &&
-                        x.DatasetName == datasetName &&
+                        x.DatasetName == standardDatasetName &&
                         x.VariableName == variableName)
             .Select<Variable>()
             .FirstAsync();
@@ -132,6 +289,7 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
 
         var projectId = currentProjectService.CurrentProject?.Id ?? 0;
         var dataType = currentProjectService.CdiscDataType;
+        var standardDatasetName = ResolveStandardDatasetName(datasetName);
 
         var existingVariableNames = await sqlSugar.Queryable<Variable>()
             .Where(o => o.ProjectId == projectId &&
@@ -143,7 +301,7 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
 
         var list = await sqlSugar.AsTenant().QueryableWithAttr<VariableTemplate>()
             .Where(o => o.CdiscDataType == dataType &&
-                        o.DatasetName == datasetName &&
+                        o.DatasetName == standardDatasetName &&
                         !string.IsNullOrWhiteSpace(o.VariableName) &&
                         !existingVariableNames.Contains(o.VariableName))
             .Select<VariableDto>()
@@ -152,30 +310,34 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
         return list;
     }
 
+    private static string ResolveStandardDatasetName(string datasetName) =>
+        datasetName.StartsWith("SUPP", StringComparison.OrdinalIgnoreCase)
+            ? "SUPPQUAL"
+            : datasetName;
+
     public async Task<IReadOnlyDictionary<TemplateVariableKey, TemplateVariableDefinition>>
         GetTemplateVariableDefinitionsAsync(CdiscDataType cdiscDataType)
     {
-        var templates = await sqlSugar.AsTenant()
-            .QueryableWithAttr<VariableTemplate>()
-            .Where(template => template.CdiscDataType == cdiscDataType &&
-                               template.DatasetName != null &&
-                               template.VariableName != null)
-            .Select(template => new
-            {
-                template.DatasetName,
-                template.VariableName,
-                template.Label,
-                template.Core
-            })
-            .ToListAsync();
+        const string sql = """
+            SELECT DatasetName, VariableName, Label, Core
+            FROM [template_variable]
+            WHERE CdiscDataType = @dataType AND DatasetName IS NOT NULL AND VariableName IS NOT NULL
+            """;
+        var templates = new List<(string DatasetName, string VariableName, string? Label, string? Core)>();
+        using (var reader = await sqlSugar.AsTenant().GetConnectionScope("setting").Ado.GetDataReaderAsync(sql,
+                   new SugarParameter("@dataType", (int)cdiscDataType)))
+        {
+            while (reader.Read())
+                templates.Add((reader.GetString(0), reader.GetString(1), GetStringOrNull(reader, 2), GetStringOrNull(reader, 3)));
+        }
 
         return templates
             .Where(template =>
                 !string.IsNullOrWhiteSpace(template.DatasetName) &&
                 !string.IsNullOrWhiteSpace(template.VariableName))
             .GroupBy(template => new TemplateVariableKey(
-                template.DatasetName!.Trim().ToUpperInvariant(),
-                template.VariableName!.Trim().ToUpperInvariant()))
+                template.DatasetName.Trim().ToUpperInvariant(),
+                template.VariableName.Trim().ToUpperInvariant()))
             .ToDictionary(
                 group => group.Key,
                 group => new TemplateVariableDefinition(
@@ -364,20 +526,20 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
 
     public async Task<VariableDto> InsertVariableAsync(VariableDto variableDto)
     {
-        var variable = mapper.Map<Variable>(variableDto);
+        var variable = variableDto.ToEntity();
         var entity = await sqlSugar.Insertable(variable).ExecuteReturnEntityAsync();
-        return mapper.Map<VariableDto>(entity);
+        return entity.ToDto();
     }
 
     public async Task<int> UpdateVariableAsync(VariableDto variableDto)
     {
-        var variable = mapper.Map<Variable>(variableDto);
+        var variable = variableDto.ToEntity();
         return await sqlSugar.Updateable(variable).ExecuteCommandAsync();
     }
 
     public async Task<int> SaveVariablesAsync(IReadOnlyList<VariableDto> variableDtos)
     {
-        var list = await Task.Run(() => mapper.Map<List<Variable>>(variableDtos));
+        var list = await Task.Run(() => variableDtos.Select(static dto => dto.ToEntity()).ToList());
         await sqlSugar.Utilities.PageEachAsync(list, 200, async pageList =>
         {
             var storage = await sqlSugar.Storageable(pageList).ToStorageAsync();
@@ -389,7 +551,7 @@ public class VariableService(ISqlSugarClient sqlSugar, IMapper mapper, ICurrentP
 
     public async Task<int> DeleteVariableAsync(VariableDto variable)
     {
-        return await sqlSugar.Deleteable<Variable>(mapper.Map<Variable>(variable))
+        return await sqlSugar.Deleteable<Variable>(variable.ToEntity())
             .ExecuteCommandAsync();
     }
 }

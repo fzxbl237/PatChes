@@ -1,0 +1,39 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --TPTNUM
+      operator: exists
+    - name: --TPT
+      operator: not_exists
+Citations:
+  - Cited Guidance: When time points are represented in SDTMIG domains, both --TPT
+      and --TPTNUM must be used.
+    Document: IG v3.4
+    Section: 4.4.10
+Core:
+  Id: CDISC.SDTMIG.CG0661
+  Version: '1'
+Description: Raise an error when --TPTNUM exists in a dataset and --TPT does not exist.
+Outcome:
+  Message: --TPTNUM exists in a dataset, but --TPT does not exist. When time points
+    are represented in SDTMIG domains, both --TPT and --TPTNUM must be used.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0661
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

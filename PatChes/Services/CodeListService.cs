@@ -8,12 +8,13 @@ using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Models.Settings;
 using PatChes.Services.Interface;
-using MapsterMapper;
 using SqlSugar;
+using static PatChes.Services.TermService;
+using static PatChes.Services.VariableService;
 
 namespace PatChes.Services;
 
-public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueService issueService,ICurrentProjectService currentProjectService, ILookupStore lookupStore) : ICodeListService
+public class CodeListService(SqlSugarScope sqlSugar, IIssueService issueService,ICurrentProjectService currentProjectService, ILookupStore lookupStore) : ICodeListService
 {
 
     private (int ProjectId, CdiscDataType DataType) GetCurrentProjectContext()
@@ -25,18 +26,51 @@ public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueServi
     
     public async Task<List<CodeListDto>> GetAllCodeListDtosAsync()
     {
-        var (currentProjectId, currentDataType) = GetCurrentProjectContext();
-        var list = await sqlSugar.Queryable<CodeList>()
-            .Includes(o=>o.Comment)
-            .Includes(o=>o.Terms)
-            .Where(x => x.ProjectId == currentProjectId && x.CdiscDataType==currentDataType)
-            .Select(o =>
-                new CodeListDto()
-                {
-                    Terms = o.Terms
-                }
-            ,true).ToListAsync();
-        await issueService.RestoreIssuesAsync(list.Cast<BaseDto>(), nameof(CodeListDto), dto => dto.Id);
+        const string listSql = $"""
+            SELECT {CodeListColumns}, {CommentColumns}
+            FROM [CodeList] AS l
+            LEFT JOIN [Comment] AS c ON c.Id = COALESCE(l.CommentId, 0)
+            WHERE l.ProjectId = @projectId AND l.CdiscDataType = @dataType
+            ORDER BY l.Id
+            """;
+        const string termSql = $"""
+            SELECT {TermColumns}
+            FROM [Term] AS t
+            INNER JOIN [CodeList] AS l ON l.Id = t.CodeListId
+            WHERE l.ProjectId = @projectId AND l.CdiscDataType = @dataType
+            ORDER BY t.Id
+            """;
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var list = new List<CodeListDto>();
+        var byId = new Dictionary<int, CodeListDto>();
+        using (var reader = await OpenProjectMetadataReaderAsync(sqlSugar, listSql, projectId, dataType))
+        {
+            var comments = new Dictionary<int, Comment>();
+            var commentColumn = reader.GetOrdinal("CommentRowId");
+            while (reader.Read())
+            {
+                var id = reader.GetInt32(0);
+                var dto = ReadCodeList(reader, 0, id).ToDto();
+                dto.Comment = ReadRelated(reader, commentColumn, comments, ReadComment);
+                dto.Terms = [];
+                list.Add(dto);
+                byId.Add(id, dto);
+            }
+        }
+        if (list.Count == 0)
+            return list;
+
+        // Load children in one pass without repeating the parent fields for each term.
+        using (var reader = await OpenProjectMetadataReaderAsync(sqlSugar, termSql, projectId, dataType))
+        {
+            while (reader.Read())
+            {
+                var term = ReadTerm(reader);
+                if (byId.TryGetValue(term.CodeListId, out var parent))
+                    parent.Terms!.Add(term);
+            }
+        }
+        await issueService.RestoreErrorsAsync(list, nameof(CodeListDto), static dto => dto.Id);
         return list;
     }
     public async Task<List<CodeListDto>> GetAllCodeListDtosWithoutErrorAsync()
@@ -125,23 +159,59 @@ public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueServi
                 .ExecuteCommandAsync();
         }
 
-        var result = await sqlSugar.DeleteNav(mapper.Map<CodeList>(codeList))
+        var result = await sqlSugar.DeleteNav(codeList.ToEntity())
             .Include(o => o.Terms)
             .ExecuteCommandAsync();
         await lookupStore.RefreshAsync(LookupKind.CodeList);
         return result;
     }
 
-    public async Task<int> UpdateCodeListAsync(CodeListDto codeListDto)
+    public async Task<int> UpdateCodeListAsync(CodeListDto codeListDto, bool updateReferenceIds = false)
     {
-        var result = await sqlSugar.Updateable(mapper.Map<CodeList>(codeListDto)).ExecuteCommandAsync();
+        var codeList = codeListDto.ToEntity();
+        var result = updateReferenceIds
+            ? await UpdateCodeListWithReferenceIdsAsync(codeList)
+            : await sqlSugar.Updateable(codeList).ExecuteCommandAsync();
         await lookupStore.RefreshAsync(LookupKind.CodeList);
         return result;
     }
 
+    private async Task<int> UpdateCodeListWithReferenceIdsAsync(CodeList codeList)
+    {
+        using var isolatedClient = sqlSugar.CreateIsolatedClient();
+        var projectDb = isolatedClient.GetConnection("project");
+        await projectDb.Ado.BeginTranAsync();
+        try
+        {
+            var result = await projectDb.Updateable(codeList).ExecuteCommandAsync();
+            if (result > 0)
+            {
+                // Update the cached IDs without replacing terms or changing their content.
+                foreach (var table in new[] { "Term", "Variable", "ValueLevel" })
+                {
+                    await projectDb.Ado.ExecuteCommandAsync($"""
+                        UPDATE [{table}] SET CodeListUniqueId = @uniqueId
+                        WHERE CodeListId = @id AND ProjectId = @projectId AND CdiscDataType = @dataType
+                        """,
+                        new SugarParameter("@uniqueId", codeList.UniqueId),
+                        new SugarParameter("@id", codeList.Id),
+                        new SugarParameter("@projectId", codeList.ProjectId),
+                        new SugarParameter("@dataType", (int)codeList.CdiscDataType));
+                }
+            }
+            await projectDb.Ado.CommitTranAsync();
+            return result;
+        }
+        catch
+        {
+            await projectDb.Ado.RollbackTranAsync();
+            throw;
+        }
+    }
+
     public async Task<int> UpdateCodeListWithTermsAsync(CodeListDto codeListDto)
     {
-        var codeList = mapper.Map<CodeList>(codeListDto);
+        var codeList = codeListDto.ToEntity();
         var terms = codeList.Terms ?? [];
         foreach (var term in terms)
         {
@@ -152,7 +222,8 @@ public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueServi
             term.CdiscDataType = codeList.CdiscDataType;
         }
 
-        var projectDb = sqlSugar.GetConnectionScope("project");
+        using var isolatedClient = sqlSugar.CreateIsolatedClient();
+        var projectDb = isolatedClient.GetConnection("project");
         await projectDb.Ado.BeginTranAsync();
         try
         {
@@ -181,12 +252,12 @@ public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueServi
             .Include(o => o.Terms)
             .ExecuteReturnEntityAsync();
         await lookupStore.RefreshAsync(LookupKind.CodeList);
-        return mapper.Map<CodeListDto>(entity);
+        return entity.ToDto();
     }
 
     public async Task<CodeListDto> InsertCodeListAsync(CodeListDto codeListDto)
     {
-        var codeList = mapper.Map<CodeList>(codeListDto);
+        var codeList = codeListDto.ToEntity();
         return await InsertCodeListAsync(codeList);
     }
 
@@ -235,7 +306,8 @@ public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueServi
             .ToList();
         var deletedCodeListIds = sourceIds.Where(o => o != retainedCodeList.Id).ToList();
 
-        var projectDb = sqlSugar.GetConnectionScope("project");
+        using var isolatedClient = sqlSugar.CreateIsolatedClient();
+        var projectDb = isolatedClient.GetConnection("project");
         await projectDb.Ado.BeginTranAsync();
         try
         {
@@ -283,7 +355,7 @@ public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueServi
 
     public async Task<int> SaveCodeListsAsync(List<CodeListDto> codeLists)
     {
-        var updateDynamicObject = mapper.Map<List<CodeList>>(codeLists);
+        var updateDynamicObject = codeLists.Select(static dto => dto.ToEntity()).ToList();
         var result = await sqlSugar.Updateable(updateDynamicObject).ExecuteCommandAsync();
 
         await issueService.SyncIssuesAsync(codeLists, nameof(CodeListDto), dto => dto.Id);
@@ -370,6 +442,227 @@ public class CodeListService(SqlSugarScope sqlSugar, IMapper mapper, IIssueServi
             .OrderBy(o => o.CodeListRef)
             .ToListAsync();
     }
-    
-    
+
+    public async Task<List<string>> GetSdtmCtVersionsAsync()
+    {
+        var setting = sqlSugar.AsTenant().GetConnectionScope("setting");
+        // Older settings overrides can have the compatibility views but no release catalog.
+        using (var catalog = await setting.Ado.GetDataReaderAsync(
+                   "SELECT 1 FROM sqlite_master WHERE name = 'sdtm_ct_version' AND type IN ('table', 'view')"))
+        {
+            if (!catalog.Read())
+                return [];
+        }
+
+        const string sql = "SELECT version_date FROM sdtm_ct_version ORDER BY bit_index DESC";
+        var versions = new List<string>();
+        using var reader = await setting.Ado.GetDataReaderAsync(sql);
+        while (reader.Read())
+        {
+            if (!reader.IsDBNull(0))
+                versions.Add(reader.GetString(0));
+        }
+        return versions;
+    }
+
+    public async Task<List<CodeListReference>> GetAllCodeListReferencesAsync(string? sdtmCtVersion)
+    {
+        if (string.IsNullOrWhiteSpace(sdtmCtVersion))
+            return await GetAllCodeListReferencesAsync();
+
+        var mask = await ResolveSdtmCtVersionMaskAsync(sdtmCtVersion);
+        if (mask is not { } m)
+            return [];
+
+        const string sql = """
+            SELECT code_list_ref, code_list_code, code_list_name, extensible
+            FROM sdtm_ct_code_list
+            WHERE ((version_mask_lo & @maskLo) != 0 OR (version_mask_hi & @maskHi) != 0)
+              AND code_list_ref IS NOT NULL AND code_list_ref != ''
+            ORDER BY code_list_ref
+            """;
+        var result = new List<CodeListReference>();
+        using var reader = await sqlSugar.AsTenant().GetConnectionScope("setting").Ado.GetDataReaderAsync(sql,
+            new SugarParameter("@maskLo", m.MaskLo),
+            new SugarParameter("@maskHi", m.MaskHi));
+        while (reader.Read())
+        {
+            result.Add(new CodeListReference
+            {
+                CodeListRef = reader.IsDBNull(0) ? null : reader.GetString(0),
+                CodeListCode = reader.IsDBNull(1) ? null : reader.GetString(1),
+                CodeListName = reader.IsDBNull(2) ? null : reader.GetString(2),
+                Extensible = reader.IsDBNull(3) ? null : reader.GetString(3),
+            });
+        }
+        return result;
+    }
+
+    public async Task<CodeListReference?> GetCodeListReferenceByOidAsync(string? codeListOid, string? sdtmCtVersion)
+    {
+        if (string.IsNullOrWhiteSpace(sdtmCtVersion))
+            return await GetCodeListReferenceByOidAsync(codeListOid);
+        if (string.IsNullOrWhiteSpace(codeListOid))
+            return null;
+
+        var mask = await ResolveSdtmCtVersionMaskAsync(sdtmCtVersion);
+        if (mask is not { } m)
+            return null;
+
+        const string sql = """
+            SELECT code_list_ref, code_list_code, code_list_name, extensible
+            FROM sdtm_ct_code_list
+            WHERE code_list_ref = @oid
+              AND ((version_mask_lo & @maskLo) != 0 OR (version_mask_hi & @maskHi) != 0)
+            LIMIT 1
+            """;
+        using var reader = await sqlSugar.AsTenant().GetConnectionScope("setting").Ado.GetDataReaderAsync(sql,
+            new SugarParameter("@oid", codeListOid),
+            new SugarParameter("@maskLo", m.MaskLo),
+            new SugarParameter("@maskHi", m.MaskHi));
+        if (!reader.Read())
+            return null;
+
+        return new CodeListReference
+        {
+            CodeListRef = reader.IsDBNull(0) ? null : reader.GetString(0),
+            CodeListCode = reader.IsDBNull(1) ? null : reader.GetString(1),
+            CodeListName = reader.IsDBNull(2) ? null : reader.GetString(2),
+            Extensible = reader.IsDBNull(3) ? null : reader.GetString(3),
+        };
+    }
+
+    public async Task<List<CodeListTerm>> GetCodeListTermsAsync(string? codeListOid, string? sdtmCtVersion)
+    {
+        if (string.IsNullOrWhiteSpace(sdtmCtVersion))
+            return await GetCodeListTermsAsync(codeListOid);
+        if (string.IsNullOrWhiteSpace(codeListOid))
+            return [];
+
+        var mask = await ResolveSdtmCtVersionMaskAsync(sdtmCtVersion);
+        if (mask is not { } m)
+            return [];
+
+        const string sql = """
+            SELECT id, code_list_ref, code_value, code, decoded_value
+            FROM sdtm_ct_term
+            WHERE code_list_ref = @oid
+              AND ((version_mask_lo & @maskLo) != 0 OR (version_mask_hi & @maskHi) != 0)
+            """;
+        var result = new List<CodeListTerm>();
+        using var reader = await sqlSugar.AsTenant().GetConnectionScope("setting").Ado.GetDataReaderAsync(sql,
+            new SugarParameter("@oid", codeListOid),
+            new SugarParameter("@maskLo", m.MaskLo),
+            new SugarParameter("@maskHi", m.MaskHi));
+        while (reader.Read())
+        {
+            result.Add(new CodeListTerm
+            {
+                Id = reader.GetInt32(0),
+                CodeListRef = reader.IsDBNull(1) ? null : reader.GetString(1),
+                CodeValue = reader.IsDBNull(2) ? null : reader.GetString(2),
+                Code = reader.IsDBNull(3) ? null : reader.GetString(3),
+                DecodedValue = reader.IsDBNull(4) ? null : reader.GetString(4),
+            });
+        }
+        return result;
+    }
+
+    public async Task<List<CodeListTerm>> GetCodeListTermsByCodeAsync(string? codeListCode, string? sdtmCtVersion)
+    {
+        if (string.IsNullOrWhiteSpace(sdtmCtVersion))
+            return await GetCodeListTermsByCodeAsync(codeListCode);
+        if (string.IsNullOrWhiteSpace(codeListCode))
+            return [];
+
+        var mask = await ResolveSdtmCtVersionMaskAsync(sdtmCtVersion);
+        if (mask is not { } m)
+            return [];
+
+        const string sql = """
+            SELECT t.id, t.code_list_ref, t.code_value, t.code, t.decoded_value
+            FROM sdtm_ct_term t
+            INNER JOIN sdtm_ct_code_list c ON c.code_list_ref = t.code_list_ref
+            WHERE c.code_list_code = @code
+              AND ((c.version_mask_lo & @maskLo) != 0 OR (c.version_mask_hi & @maskHi) != 0)
+              AND ((t.version_mask_lo & @maskLo) != 0 OR (t.version_mask_hi & @maskHi) != 0)
+            """;
+        var terms = new List<CodeListTerm>();
+        using var reader = await sqlSugar.AsTenant().GetConnectionScope("setting").Ado.GetDataReaderAsync(sql,
+            new SugarParameter("@code", codeListCode),
+            new SugarParameter("@maskLo", m.MaskLo),
+            new SugarParameter("@maskHi", m.MaskHi));
+        while (reader.Read())
+        {
+            terms.Add(new CodeListTerm
+            {
+                Id = reader.GetInt32(0),
+                CodeListRef = reader.IsDBNull(1) ? null : reader.GetString(1),
+                CodeValue = reader.IsDBNull(2) ? null : reader.GetString(2),
+                Code = reader.IsDBNull(3) ? null : reader.GetString(3),
+                DecodedValue = reader.IsDBNull(4) ? null : reader.GetString(4),
+            });
+        }
+
+        return terms
+            .GroupBy(term => new { term.CodeValue, term.Code, term.DecodedValue })
+            .Select(group => group.First())
+            .ToList();
+    }
+
+    public async Task<CodeListTerm?> GetCodeListTermAsync(string? codeListOid, string? term, string? sdtmCtVersion)
+    {
+        if (string.IsNullOrWhiteSpace(sdtmCtVersion))
+            return await GetCodeListTermAsync(codeListOid, term);
+        if (string.IsNullOrWhiteSpace(codeListOid) || string.IsNullOrWhiteSpace(term))
+            return null;
+
+        var mask = await ResolveSdtmCtVersionMaskAsync(sdtmCtVersion);
+        if (mask is not { } m)
+            return null;
+
+        const string sql = """
+            SELECT id, code_list_ref, code_value, code, decoded_value
+            FROM sdtm_ct_term
+            WHERE code_list_ref = @oid AND code_value = @term
+              AND ((version_mask_lo & @maskLo) != 0 OR (version_mask_hi & @maskHi) != 0)
+            LIMIT 1
+            """;
+        using var reader = await sqlSugar.AsTenant().GetConnectionScope("setting").Ado.GetDataReaderAsync(sql,
+            new SugarParameter("@oid", codeListOid),
+            new SugarParameter("@term", term),
+            new SugarParameter("@maskLo", m.MaskLo),
+            new SugarParameter("@maskHi", m.MaskHi));
+        if (!reader.Read())
+            return null;
+
+        return new CodeListTerm
+        {
+            Id = reader.GetInt32(0),
+            CodeListRef = reader.IsDBNull(1) ? null : reader.GetString(1),
+            CodeValue = reader.IsDBNull(2) ? null : reader.GetString(2),
+            Code = reader.IsDBNull(3) ? null : reader.GetString(3),
+            DecodedValue = reader.IsDBNull(4) ? null : reader.GetString(4),
+        };
+    }
+
+    private async Task<(long MaskLo, long MaskHi)?> ResolveSdtmCtVersionMaskAsync(string sdtmCtVersion)
+    {
+        var setting = sqlSugar.AsTenant().GetConnectionScope("setting");
+        using (var catalog = await setting.Ado.GetDataReaderAsync(
+                   "SELECT 1 FROM sqlite_master WHERE name = 'sdtm_ct_version' AND type IN ('table', 'view')"))
+        {
+            if (!catalog.Read())
+                return null;
+        }
+
+        var normalized = sdtmCtVersion.Trim();
+        const string sql = "SELECT bit_index FROM sdtm_ct_version WHERE version_date = @version LIMIT 1";
+        using var reader = await setting.Ado.GetDataReaderAsync(sql,
+            new SugarParameter("@version", normalized));
+        if (!reader.Read())
+            return null;
+
+        return SdtmCtVersion.GetVersionMask(reader.GetInt32(0));
+    }
 }

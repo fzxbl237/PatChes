@@ -100,10 +100,14 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
             _activeRefreshCancellation = cancellation;
         }
 
-        Dispatcher.UIThread.Post(() =>
+        var dispatcher = Dispatcher.UIThread;
+        // Post from a clean execution context so concurrent page refreshes don't inherit
+        // the same AsyncLocal SQLite connection from the import or project-change notification.
+        ThreadPool.UnsafeQueueUserWorkItem(source =>
         {
-            RunActiveProjectRefreshAsync(cancellation).AwaitWithOpt();
-        });
+            dispatcher.Post(() => RunActiveProjectRefreshAsync(source).AwaitWithOpt(onError: exception =>
+                Console.Error.WriteLine($"Failed to refresh {GetType().Name}: {exception}")));
+        }, cancellation, preferLocal: false);
     }
 
     private async Task RunActiveProjectRefreshAsync(CancellationTokenSource cancellation)
@@ -226,8 +230,8 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
 
         var result = await dialogHostService.ShowDialogAsync("UnsavedChangesDialog", new DialogParameters
         {
-            { "Title", "You have unsaved changes" },
-            { "Message", "Do you want to save changes before leaving?" }
+            { "Title", UiText.Get(UiTextKey.UnsavedChangesTitle) },
+            { "Message", UiText.Get(UiTextKey.UnsavedChangesMessage) }
         });
 
         switch (result.Result)

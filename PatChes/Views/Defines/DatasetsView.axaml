@@ -7,11 +7,15 @@
     x:Name="Root"
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:arc="using:PatChes.Controls.Arc"
     xmlns:atom="https://atomui.net"
     xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
+    xmlns:buttons="using:PatChes.Controls.Buttons"
     xmlns:controls="using:PatChes.Controls.DataGrid"
     xmlns:converter="using:PatChes.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:ip-icons="using:PatChes.Controls.Buttons"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="clr-namespace:PatChes.Models.Dto"
     xmlns:vm="using:PatChes.ViewModels.Defines"
@@ -31,9 +35,9 @@
         <Grid RowDefinitions="*,50">
 
             <controls:DataGrid
-                Background="White"
-                BorderBrush="#D0D0D0"
-                BorderThickness="0.5"
+                Background="{DynamicResource PatChesSurfaceBrush}"
+                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                BorderThickness="{DynamicResource PatChesHairlineThickness}"
                 ColumnHeaderHeight="34"
                 Grid.Row="0"
                 ItemsSource="{Binding Datasets}"
@@ -83,11 +87,11 @@
                         <ToggleButton
                             Classes="status-filter"
                             IsChecked="{Binding IsErrorOnly}"
-                            atom:ToolTip.Tip="Toggle error-only filter" />
+                            arc:Tooltip.Tip="Toggle error-only filter" />
                         <atom:Button
                             Color="Default"
                             Command="{Binding ImportSettingDatasetsCommand}"
-                            Content="Import from Settings"
+                            Content="{loc:UiText ImportFromSettings}"
                             Variant="Solid" />
                     </StackPanel>
                 </controls:DataGrid.SearchBarRightContent>
@@ -126,30 +130,21 @@
                         Width="400">
                         <controls:FloatingBar.FloatingBarTemplate>
                             <DataTemplate x:DataType="model:DatasetDto">
-                                <Border
-                                    Background="White"
-                                    BorderBrush="{atom:SharedTokenResource ColorPrimary}"
-                                    BorderThickness="0.5"
-                                    BoxShadow="0 1 6 0 #18000000"
-                                    CornerRadius="4"
-                                    Padding="2">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <atom:TextBlock
-                                            FontSize="13"
-                                            Margin="6,0"
-                                            Text="{Binding Name}"
-                                            VerticalAlignment="Center" />
-                                        <atom:VerticalSeparator Height="20" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).EditKeyVariablesCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Open in Editor"
-                                            SizeType="Small"
-                                            VerticalAlignment="Center" />
-
-                                    </StackPanel>
-                                </Border>
+                                <buttons:ButtonGroup
+                                    Label="{loc:UiText Actions}"
+                                    Size="Small"
+                                    Variant="Solid">
+                                    <buttons:ButtonGroupItem
+                                        Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).EditKeyVariablesCommand}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Edit}"
+                                        Label="{loc:UiText OpenInEditor}" />
+                                    <buttons:ButtonGroupItem
+                                        Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).ReorderKeyVariablesCommand}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=ListCheckbox}"
+                                        Label="{loc:UiText Reorder}" />
+                                </buttons:ButtonGroup>
                             </DataTemplate>
                         </controls:FloatingBar.FloatingBarTemplate>
                     </controls:DataGridTextColumn>
@@ -192,7 +187,7 @@
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
-                                        Foreground="#1677ff"
+                                        Foreground="{DynamicResource PatChesLinkBrush}"
                                         HorizontalAlignment="Left"
                                         Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
@@ -201,64 +196,42 @@
                         </controls:DataGridAutoCompleteColumn.OptionTemplate>
                         <controls:FloatingBar.FloatingBarTemplate>
                             <DataTemplate x:DataType="model:DatasetDto">
-                                <Border
-                                    Background="White"
-                                    BorderBrush="{atom:SharedTokenResource ColorPrimary}"
-                                    BorderThickness="0.5"
-                                    BoxShadow="0 1 6 0 #18000000"
-                                    CornerRadius="4"
-                                    Padding="2">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).AddCommentCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Add New"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNull}}"
-                                            SizeType="Small" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).EditCommentCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Open in Editor"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).AssignCommentVariablesCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Link Variables"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).AssignCommentValueLevelsCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Link ValueLevels"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).DeleteCommentCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Delete"
-                                            IsDanger="True"
-                                            IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
-                                            SizeType="Small" />
-                                    </StackPanel>
-                                </Border>
+                                <buttons:ButtonGroup
+                                    Label="{loc:UiText Actions}"
+                                    Size="Small"
+                                    Variant="Solid">
+                                    <buttons:ButtonGroupItem
+                                        Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).AddCommentCommand}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Plus}"
+                                        IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNull}}"
+                                        Label="{loc:UiText AddNew}" />
+                                    <buttons:ButtonGroupItem
+                                        Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).EditCommentCommand}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Edit}"
+                                        IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
+                                        Label="{loc:UiText OpenInEditor}" />
+                                    <buttons:ButtonGroupItem
+                                        Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).AssignCommentVariablesCommand}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Link}"
+                                        IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
+                                        Label="{loc:UiText LinkVariables}" />
+                                    <buttons:ButtonGroupItem
+                                        Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).AssignCommentValueLevelsCommand}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Link}"
+                                        IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
+                                        Label="{loc:UiText LinkValueLevels}" />
+                                    <buttons:ButtonGroupItem
+                                        Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).DeleteCommentCommand}"
+                                        CommandParameter="{Binding}"
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Delete}"
+                                        IsDanger="True"
+                                        IsVisible="{Binding Comment, Converter={x:Static converter:Converters.IsNotNull}}"
+                                        Label="{loc:UiText Delete}" />
+                                </buttons:ButtonGroup>
                             </DataTemplate>
                         </controls:FloatingBar.FloatingBarTemplate>
                     </controls:DataGridAutoCompleteColumn>
@@ -278,20 +251,21 @@
                 Spacing="15"
                 VerticalAlignment="Center">
                 <atom:Button
-                    ButtonType="Primary"
+                    Color="Default"
                     Command="{Binding SaveCommand}"
-                    Content="Save"
+                    Content="{loc:UiText Save}"
                     IsEnabled="{Binding HasChanges}"
                     SizeType="Middle"
-                    atom:ToolTip.Tip="Save(Ctrl+S)" />
+                    Variant="Solid"
+                    arc:Tooltip.Tip="{loc:UiText SaveShortcutTip}" />
                 <atom:Button
                     ButtonType="Primary"
                     Command="{Binding DiscardCommand}"
-                    Content="Discard"
+                    Content="{loc:UiText Discard}"
                     IsDanger="True"
                     IsEnabled="{Binding HasChanges}"
                     SizeType="Middle"
-                    atom:ToolTip.Tip="Discard(Esc)" />
+                    arc:Tooltip.Tip="{loc:UiText DiscardShortcutTip}" />
             </StackPanel>
         </Grid>
     </atom:Skeleton>

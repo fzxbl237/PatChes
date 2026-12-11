@@ -12,10 +12,10 @@ public partial class UnsavedChangesViewModel : DialogViewModelBase
 {
     
     [ObservableProperty]
-    private string _title = "You have unsaved changes";
+    private string _title = UiText.Get(UiTextKey.UnsavedChangesTitle);
 
     [ObservableProperty]
-    private string _message = "Do you want to save changes before leaving?";
+    private string _message = UiText.Get(UiTextKey.UnsavedChangesMessage);
 
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {

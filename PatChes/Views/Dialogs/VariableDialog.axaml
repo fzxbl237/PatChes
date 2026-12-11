@@ -88,9 +88,10 @@
                 Command="{Binding CancelCommand}"
                 Content="Cancel" />
             <atom:Button
-                ButtonType="Primary"
+                Color="Default"
                 Command="{Binding SaveCommand}"
-                Content="OK" />
+                Content="OK"
+                Variant="Solid" />
         </StackPanel>
     </StackPanel>
 </UserControl>

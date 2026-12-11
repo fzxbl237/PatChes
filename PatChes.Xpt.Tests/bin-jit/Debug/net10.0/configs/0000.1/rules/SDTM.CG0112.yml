@@ -1,0 +1,39 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --DOSTXT
+      operator: matches_regex
+      value: ^\d*\.?\d*$
+    - name: --DOSTXT
+      operator: non_empty
+Citations:
+  - Cited Guidance: A textual description of the quantity of an agent (e.g., drug,
+      substance, radiation) taken or absorbed at a single administration.
+    Document: Model v2.0
+    Section: Interventions
+Core:
+  Id: CDISC.SDTMIG.CG0112
+  Version: '1'
+Description: Raise an error if --DOSTXT value is numeric.
+Outcome:
+  Message: --DOSTXT value is numeric.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0112
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Interventions
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

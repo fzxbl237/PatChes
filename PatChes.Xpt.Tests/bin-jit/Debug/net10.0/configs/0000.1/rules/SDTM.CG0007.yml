@@ -1,0 +1,53 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --DY
+      operator: non_empty
+    - any:
+        - name: --DTC
+          operator: is_incomplete_date
+        - name: RFSTDTC
+          operator: is_incomplete_date
+Citations:
+  - Cited Guidance: The permissible Study Day variables (--DY, --STDY, and --ENDY)
+      . . . are determined by comparing the date portion of the respective date/time
+      variables (--DTC, --STDTC, and --ENDTC) to the date portion of the Subject Reference
+      Start Date (RFSTDTC from the Demographics domain)
+    Document: SDTMIG v3.4
+    Section: 4.4.4
+Core:
+  Id: CDISC.SDTMIG.CG0007
+  Version: '1'
+Description: Raise an error when the date portion of --DTC is an incomplete date and
+  the date portion of DM.RFSTDTC is an incomplete date, but --DY is not empty
+Match Datasets:
+  - Name: DM
+    Keys:
+      - USUBJID
+Outcome:
+  Message: The date portion of --DTC is not complete date or the date portion of DM.RFSTDTC
+    is not complete date, but --DY is not empty
+  Output Variables:
+    - --DY
+    - --DTC
+    - RFSTDTC
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0007
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

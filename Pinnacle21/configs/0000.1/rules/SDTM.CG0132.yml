@@ -1,0 +1,50 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: SSSTRESC
+      operator: equal_to
+      value: 'DEAD'
+    - name: DTHFL
+      operator: not_equal_to
+      value: "Y"
+Match Datasets:
+    - Name: DM
+      Keys:
+         - USUBJID
+Citations:
+  - Cited Guidance: 4.5.8[4. If the subject's survival status is "dead", the Demographics
+      (DM) variables DTHDTC and DTHFL must be appropriately populated.]|6.3.11[For
+      example, if a subject's survival status is "DEAD", the date of death must be
+      stored in DM and within a final disposition record in DS.].
+    Document: IG v3.4
+    Item: Accounting for Long-Term Follow-up|Assumption 1
+    Section: 4.5.8|6.3.11
+Core:
+  Id: CDISC.SDTMIG.CG0132
+  Version: '1'
+Description: Raise an error when DTHFL not equal to "Y" and SS.SSSTRESC = "DEAD".
+Outcome:
+  Message: DTHFL is not "Y", when SS.SSSTRESC equals "DEAD"
+  Output Variables:
+    - DTHFL
+    - SSSTRESC
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0132
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - SS  
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

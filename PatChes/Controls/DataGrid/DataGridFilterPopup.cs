@@ -21,8 +21,8 @@ public class DataGridFilterPopup : TemplatedControl
     private AtomListBox? _filterList;
     private FilterMatchMode _matchMode = FilterMatchMode.Contains;
     private AtomCheckBox? _selectAllCheckBox;
-    private readonly List<FilterItem> _items = new();
-    private readonly Avalonia.Collections.AvaloniaList<FilterItem> _visibleItems = [];
+    private readonly List<DataGridFilterItem> _items = new();
+    private readonly Avalonia.Collections.AvaloniaList<DataGridFilterItem> _visibleItems = [];
     private bool _isUpdatingSelection;
 
     public DataGridColumn? Column { get; set; }
@@ -54,14 +54,14 @@ public class DataGridFilterPopup : TemplatedControl
         {
             bool isChecked = selectedValues == null || selectedValues.Count == 0 || selectedValues.Contains(val);
             var displayText = string.IsNullOrEmpty(val) ? "(\u7A7A\u767D)" : val;
-            _items.Add(new FilterItem(this, val, displayText, isChecked));
+            _items.Add(new DataGridFilterItem(this, val, displayText, isChecked));
         }
 
         RenderMatchingItems(GetSearchText());
         SyncSelectAll();
     }
 
-    private void OnFilterItemCheckedChanged()
+    internal void OnFilterItemCheckedChanged()
     {
         if (!_isUpdatingSelection)
             SyncSelectAll();
@@ -173,7 +173,7 @@ public class DataGridFilterPopup : TemplatedControl
 
     private string GetSearchText() => _searchBox?.Text?.Trim() ?? "";
 
-    private IEnumerable<FilterItem> GetVisibleItems(string? searchText = null)
+    private IEnumerable<DataGridFilterItem> GetVisibleItems(string? searchText = null)
     {
         searchText ??= GetSearchText();
         if (string.IsNullOrEmpty(searchText)) return _items;
@@ -222,38 +222,38 @@ public class DataGridFilterPopup : TemplatedControl
         NotStartsWith,
         NotEndsWith,
     }
+}
 
-    private sealed class FilterItem : INotifyPropertyChanged
+public sealed class DataGridFilterItem : INotifyPropertyChanged
+{
+    private static readonly PropertyChangedEventArgs IsCheckedChangedEventArgs = new(nameof(IsChecked));
+    private readonly DataGridFilterPopup _owner;
+    private bool _isChecked;
+
+    internal DataGridFilterItem(DataGridFilterPopup owner, string value, string displayText, bool isChecked)
     {
-        private static readonly PropertyChangedEventArgs IsCheckedChangedEventArgs = new(nameof(IsChecked));
-        private readonly DataGridFilterPopup _owner;
-        private bool _isChecked;
-
-        public FilterItem(DataGridFilterPopup owner, string value, string displayText, bool isChecked)
-        {
-            _owner = owner;
-            Value = value;
-            DisplayText = displayText;
-            _isChecked = isChecked;
-        }
-
-        public string Value { get; }
-        public string DisplayText { get; }
-
-        public bool IsChecked
-        {
-            get => _isChecked;
-            set
-            {
-                if (_isChecked == value)
-                    return;
-
-                _isChecked = value;
-                PropertyChanged?.Invoke(this, IsCheckedChangedEventArgs);
-                _owner.OnFilterItemCheckedChanged();
-            }
-        }
-
-        public event PropertyChangedEventHandler? PropertyChanged;
+        _owner = owner;
+        Value = value;
+        DisplayText = displayText;
+        _isChecked = isChecked;
     }
+
+    public string Value { get; }
+    public string DisplayText { get; }
+
+    public bool IsChecked
+    {
+        get => _isChecked;
+        set
+        {
+            if (_isChecked == value)
+                return;
+
+            _isChecked = value;
+            PropertyChanged?.Invoke(this, IsCheckedChangedEventArgs);
+            _owner.OnFilterItemCheckedChanged();
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }

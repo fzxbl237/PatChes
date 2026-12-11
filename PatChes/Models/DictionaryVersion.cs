@@ -3,7 +3,7 @@ using SqlSugar;
 namespace PatChes.Models;
 
 [SugarTable("config_dictionary_version")]
-[TenantAttribute("project")]
+[TenantAttribute("setting")]
 public class DictionaryVersion
 {
     [SugarColumn(IsPrimaryKey = true, IsIdentity = true)]

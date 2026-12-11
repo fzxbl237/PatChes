@@ -7,20 +7,21 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel MinWidth="860" Spacing="16">
         <atom:TextBlock
-            Foreground="#667085"
-            Text="Left side lists Documents from the settings database that are not in the current project. Move them right, then confirm to import." />
+            Foreground="{DynamicResource PatChesMutedTextBrush}"
+            Text="{loc:UiText ImportDocumentsHint}" />
         <atom:ListTransfer
             IsFilterEnabled="True"
             ListHeight="360"
             ListWidth="400"
-            SourceTitle="Available Documents"
+            SourceTitle="{loc:UiText AvailableDocuments}"
             TargetKeys="{Binding TargetKeys, Mode=TwoWay}"
-            TargetTitle="Documents to import"
+            TargetTitle="{loc:UiText DocumentsToImport}"
             ItemsSource="{Binding Documents}" />
         <StackPanel
             HorizontalAlignment="Right"
@@ -29,11 +30,12 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="Cancel" />
+                Content="{loc:UiText Cancel}" />
             <atom:Button
-                ButtonType="Primary"
+                Color="Default"
                 Command="{Binding SaveCommand}"
-                Content="Import" />
+                Content="{loc:UiText ImportAction}"
+                Variant="Solid" />
         </StackPanel>
     </StackPanel>
 </UserControl>

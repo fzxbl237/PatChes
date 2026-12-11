@@ -1,0 +1,368 @@
+<UserControl
+    d:DesignHeight="450"
+    d:DesignWidth="1000"
+    mc:Ignorable="d"
+    x:Class="PatChes.Views.TrialDesignView"
+    x:DataType="vm:TrialDesignViewModel"
+    x:Name="Root"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:arc="using:PatChes.Controls.Arc"
+    xmlns:atom="https://atomui.net"
+    xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
+    xmlns:constants="using:PatChes.Constants"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:grid="using:PatChes.Controls.DataGrid"
+    xmlns:loc="using:PatChes"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:validations="using:PatChes.Validations"
+    xmlns:views="using:PatChes.Views"
+    xmlns:vm="using:PatChes.ViewModels"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border
+        Background="{DynamicResource PatChesSurfaceBrush}"
+        BorderBrush="{DynamicResource PatChesBorderBrush}"
+        BorderThickness="{DynamicResource PatChesHairlineThickness}"
+        CornerRadius="{atom:SharedTokenResource BorderRadius}"
+        Padding="16">
+        <Grid>
+            <Border
+                Background="{DynamicResource PatChesSurfaceBrush}"
+                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{atom:SharedTokenResource BorderRadius}"
+                IsVisible="{Binding !HasProject}"
+                Padding="24">
+                <atom:TextBlock
+                    Foreground="{DynamicResource PatChesMutedTextBrush}"
+                    HorizontalAlignment="Center"
+                    Text="{loc:UiText SelectProjectForConfig}"
+                    TextWrapping="Wrap"
+                    VerticalAlignment="Center" />
+            </Border>
+
+            <Grid IsVisible="{Binding HasProject}" RowDefinitions="Auto,*" RowSpacing="12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel
+                        IsVisible="{Binding IsReady}"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+                        <Button
+                            Background="Transparent"
+                            BorderBrush="{DynamicResource PatChesBorderBrush}"
+                            BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                            CornerRadius="4"
+                            Cursor="Hand"
+                            Padding="8,4"
+                            x:Name="ValidationSummaryButton">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Ellipse
+                                    Fill="#52c41a"
+                                    Height="8"
+                                    IsVisible="{Binding !HasValidationIssues}"
+                                    VerticalAlignment="Center"
+                                    Width="8" />
+                                <Ellipse
+                                    Fill="#f56c6c"
+                                    Height="8"
+                                    IsVisible="{Binding HasValidationErrors}"
+                                    VerticalAlignment="Center"
+                                    Width="8" />
+                                <Ellipse
+                                    Fill="#e6a23c"
+                                    Height="8"
+                                    IsVisible="{Binding HasOnlyValidationWarnings}"
+                                    VerticalAlignment="Center"
+                                    Width="8" />
+                                <atom:TextBlock
+                                    FontSize="12"
+                                    Foreground="{DynamicResource PatChesTextBrush}"
+                                    Text="{Binding ValidationSummaryText}"
+                                    VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <Border
+                                        Background="{DynamicResource PatChesSurfaceBrush}"
+                                        BorderBrush="{DynamicResource PatChesBorderBrush}"
+                                        BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                                        CornerRadius="6"
+                                        MaxHeight="380"
+                                        Padding="12"
+                                        Width="480">
+                                        <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <atom:TextBlock
+                                                    FontSize="13"
+                                                    FontWeight="SemiBold"
+                                                    Text="{loc:UiText TrialValidationIssuesTitle}"
+                                                    VerticalAlignment="Center" />
+                                                <atom:Button
+                                                    ButtonType="Default"
+                                                    Command="{Binding ValidateCommand}"
+                                                    Content="{loc:UiText TrialValidate}"
+                                                    Grid.Column="1"
+                                                    Icon="{antd-icons:AntDesignIconProvider Kind=ReloadOutlined}"
+                                                    SizeType="Small" />
+                                            </Grid>
+                                            <atom:TextBlock
+                                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                                Grid.Row="1"
+                                                IsVisible="{Binding !HasValidationIssues}"
+                                                Margin="0,8"
+                                                Text="{loc:UiText TrialValidationNoIssues}" />
+                                            <ScrollViewer
+                                                Grid.Row="1"
+                                                IsVisible="{Binding HasValidationIssues}"
+                                                VerticalScrollBarVisibility="Auto">
+                                                <ItemsControl ItemsSource="{Binding ValidationIssues}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="validations:TrialDesignValidationIssue">
+                                                            <Button
+                                                                Background="Transparent"
+                                                                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                                                                BorderThickness="{DynamicResource PatChesHairlineBottomThickness}"
+                                                                Command="{Binding #Root.((vm:TrialDesignViewModel)DataContext).NavigateToIssueCommand}"
+                                                                CommandParameter="{Binding}"
+                                                                CornerRadius="0"
+                                                                HorizontalAlignment="Stretch"
+                                                                HorizontalContentAlignment="Stretch"
+                                                                Padding="6,6">
+                                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                                    <Border
+                                                                        Background="#f56c6c"
+                                                                        CornerRadius="3"
+                                                                        IsVisible="{Binding IsError}"
+                                                                        Padding="5,1"
+                                                                        VerticalAlignment="Top">
+                                                                        <TextBlock
+                                                                            FontSize="11"
+                                                                            FontWeight="SemiBold"
+                                                                            Foreground="White"
+                                                                            Text="{Binding RuleId}" />
+                                                                    </Border>
+                                                                    <Border
+                                                                        Background="#e6a23c"
+                                                                        CornerRadius="3"
+                                                                        IsVisible="{Binding IsWarning}"
+                                                                        Padding="5,1"
+                                                                        VerticalAlignment="Top">
+                                                                        <TextBlock
+                                                                            FontSize="11"
+                                                                            FontWeight="SemiBold"
+                                                                            Foreground="White"
+                                                                            Text="{Binding RuleId}" />
+                                                                    </Border>
+                                                                    <StackPanel Grid.Column="1" Spacing="2">
+                                                                        <TextBlock
+                                                                            FontSize="11"
+                                                                            FontWeight="SemiBold"
+                                                                            Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                                                            Text="{Binding DisplayLocation}" />
+                                                                        <TextBlock
+                                                                            FontSize="12"
+                                                                            Foreground="{DynamicResource PatChesTextBrush}"
+                                                                            Text="{Binding Message}"
+                                                                            TextWrapping="Wrap" />
+                                                                    </StackPanel>
+                                                                </Grid>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+                                        </Grid>
+                                    </Border>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                        <ToggleButton
+                            Classes="status-filter"
+                            IsChecked="{Binding IsErrorOnly}"
+                            arc:Tooltip.Tip="{loc:UiText TrialValidationErrorsOnly}" />
+                    </StackPanel>
+                    <StackPanel
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+                        <!-- Contextual delete action: only visible when a removable non-required row is selected. -->
+                        <atom:Button
+                            ButtonType="Default"
+                            Command="{Binding RemoveRowCommand}"
+                            CommandParameter="{Binding SelectedRow}"
+                            Content="{loc:UiText TrialDeleteRow}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}"
+                            IsDanger="True"
+                            IsVisible="{Binding CanDeleteSelectedRow}" />
+                        <!-- Unified Export menu consolidating XPT and Excel exports. -->
+                        <atom:Button
+                            ButtonType="Default"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=ExportOutlined}"
+                            IsEnabled="{Binding IsReady}">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Text="{loc:UiText Export}" VerticalAlignment="Center" />
+                                <atom:IconPresenter
+                                    Height="10"
+                                    Icon="{antd-icons:AntDesignIconProvider Kind=DownOutlined}"
+                                    IconBrush="{DynamicResource PatChesMutedTextBrush}"
+                                    VerticalAlignment="Center"
+                                    Width="10" />
+                            </StackPanel>
+                            <atom:Button.Flyout>
+                                <atom:MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <atom:MenuItem
+                                        Command="{Binding ExportCommand}"
+                                        Header="{loc:UiText ExportTsXpt}"
+                                        Icon="{antd-icons:AntDesignIconProvider Kind=DatabaseOutlined}" />
+                                    <atom:MenuItem
+                                        Command="{Binding ExportExcelCommand}"
+                                        Header="{loc:UiText ExportTsExcel}"
+                                        Icon="{antd-icons:AntDesignIconProvider Kind=FileExcelOutlined}" />
+                                </atom:MenuFlyout>
+                            </atom:Button.Flyout>
+                        </atom:Button>
+                        <atom:Button
+                            ButtonType="Default"
+                            Command="{Binding SaveCommand}"
+                            Content="{loc:UiText SaveTrialDraft}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=SaveOutlined}"
+                            arc:Tooltip.Tip="{loc:UiText SaveShortcutTip}" />
+                        <atom:Button
+                            Color="Default"
+                            Command="{Binding AddRowCommand}"
+                            Content="{loc:UiText Add}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
+                            Variant="Solid" />
+                    </StackPanel>
+                </Grid>
+                    <grid:DataGrid
+                        AutomationProperties.Name="{loc:UiText TrialDesign}"
+                        Background="{DynamicResource PatChesSurfaceBrush}"
+                        BorderBrush="{DynamicResource PatChesBorderBrush}"
+                        BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                        CanUserReorderRows="{Binding CanReorderRows}"
+                        ColumnHeaderHeight="34"
+                        Grid.Row="1"
+                        IsEnabled="{Binding IsReady}"
+                        IsSearchBarVisible="False"
+                        ItemsSource="{Binding DisplayedRows}"
+                        RowHeight="32"
+                        SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                        SelectionMode="Single"
+                        SelectionUnit="Cell"
+                        x:Name="TrialDesignGrid">
+                        <grid:DataGrid.RowDragFeedbackTemplate>
+                            <DataTemplate x:DataType="vm:TrialDesignRow">
+                                <Border
+                                    Background="{DynamicResource PatChesSurfaceBrush}"
+                                    BorderBrush="{DynamicResource PatChesBorderBrush}"
+                                    BorderThickness="1"
+                                    BoxShadow="0 4 12 0 #30000000"
+                                    CornerRadius="4"
+                                    Padding="10,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <atom:TextBlock
+                                            FontSize="16"
+                                            Foreground="{DynamicResource PatChesTextBrush}"
+                                            Text="↕"
+                                            VerticalAlignment="Center" />
+                                        <atom:TextBlock
+                                            FontWeight="SemiBold"
+                                            Text="{Binding ParmCode}"
+                                            VerticalAlignment="Center" />
+                                        <atom:TextBlock
+                                            Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                            Text="{Binding Val}"
+                                            TextTrimming="CharacterEllipsis"
+                                            VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </grid:DataGrid.RowDragFeedbackTemplate>
+                        <grid:DataGrid.Columns>
+                            <grid:DataGridTextColumn Binding="{Binding StudyId}" Header="STUDYID" Width="130" />
+                            <grid:DataGridTextColumn Binding="{Binding Seq}" Header="TSSEQ" Width="85" />
+                            <grid:DataGridTextColumn Binding="{Binding GroupId}" Header="TSGRPID" Width="105" />
+                            <views:TrialDesignChoiceColumn Binding="{Binding ParmCode}" Header="TSPARMCD" Width="180">
+                                <views:TrialDesignChoiceColumn.CellTemplate>
+                                    <DataTemplate x:DataType="vm:TrialDesignRow">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="4,0">
+                                            <TextBlock Text="{Binding ParmCode}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <TextBlock
+                                                FontSize="11"
+                                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                                Grid.Column="1"
+                                                IsVisible="{Binding IsRequired}"
+                                                Margin="0,0,4,0"
+                                                Text="{loc:UiText TrialRequiredParameter}"
+                                                VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </views:TrialDesignChoiceColumn.CellTemplate>
+                            </views:TrialDesignChoiceColumn>
+                            <grid:DataGridTextColumn Binding="{Binding Parm}" Header="TSPARM" IsReadOnly="True" ShowToolTip="True" Width="240" />
+                            <views:TrialDesignChoiceColumn Binding="{Binding Val}" Header="TSVAL" IsValue="True" ShowToolTip="True" Width="270" />
+                            <grid:DataGridComboBoxColumn
+                                Binding="{Binding ValNF}"
+                                Header="TSVALNF"
+                                ItemsSource="{x:Static constants:ConstantOptions.TrialValueNullFlavors}"
+                                PopupWidth="500"
+                                SelectedValueBinding="{Binding Code, DataType=constants:CodeDescriptionOption}"
+                                Width="105">
+                                <grid:DataGridComboBoxColumn.SelectionBoxItemTemplate>
+                                    <DataTemplate x:DataType="constants:CodeDescriptionOption">
+                                        <TextBlock Text="{Binding Code}" VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </grid:DataGridComboBoxColumn.SelectionBoxItemTemplate>
+                                <grid:DataGridComboBoxColumn.ItemTemplate>
+                                    <DataTemplate x:DataType="constants:CodeDescriptionOption">
+                                        <StackPanel Margin="0,4" Spacing="2">
+                                            <atom:TextBlock
+                                                FontWeight="SemiBold"
+                                                HorizontalAlignment="Left"
+                                                Text="{Binding Code}"
+                                                TextWrapping="Wrap" />
+                                            <atom:TextBlock
+                                                FontSize="12"
+                                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                                HorizontalAlignment="Left"
+                                                Text="{Binding Description}"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </grid:DataGridComboBoxColumn.ItemTemplate>
+                            </grid:DataGridComboBoxColumn>
+                            <views:TrialDesignValueCodeColumn Binding="{Binding ValCode}" Header="TSVALCD" Width="130" />
+                            <grid:DataGridAutoCompleteColumn
+                                Binding="{Binding Ref}"
+                                Header="TSVCDREF"
+                                OptionsAsyncLoader="{Binding ReferenceOptionsLoader}"
+                                Width="145">
+                                <grid:DataGridAutoCompleteColumn.OptionTemplate>
+                                    <DataTemplate x:DataType="autoOption:TermCompleteOption">
+                                        <StackPanel Margin="0,4" Spacing="2">
+                                            <atom:TextBlock
+                                                FontWeight="SemiBold"
+                                                HorizontalAlignment="Left"
+                                                Text="{Binding Content, FallbackValue=''}"
+                                                TextWrapping="Wrap" />
+                                            <atom:TextBlock
+                                                FontSize="12"
+                                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                                HorizontalAlignment="Left"
+                                                IsVisible="{Binding !SynonymsIsEmpty}"
+                                                Text="{Binding Synonyms, FallbackValue=''}"
+                                                TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </grid:DataGridAutoCompleteColumn.OptionTemplate>
+                            </grid:DataGridAutoCompleteColumn>
+                            <views:TrialDesignVersionColumn Binding="{Binding Version}" Header="TSVCDVER" Width="130" />
+                        </grid:DataGrid.Columns>
+                    </grid:DataGrid>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

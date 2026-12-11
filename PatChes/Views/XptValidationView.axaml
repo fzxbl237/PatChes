@@ -1,0 +1,227 @@
+<UserControl
+    x:Class="PatChes.Views.XptValidationView"
+    x:DataType="vm:XptValidationViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:atom="https://atomui.net"
+    xmlns:converters="using:PatChes.Converters"
+    xmlns:loc="using:PatChes"
+    xmlns:models="using:PatChes.Models"
+    xmlns:toggles="using:PatChes.Controls.Toggles"
+    xmlns:tv="using:PatChes.Controls.TableView"
+    xmlns:views="using:PatChes.Views"
+    xmlns:vm="using:PatChes.ViewModels"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <DataTemplate x:DataType="models:XptValidationFinding" x:Key="SeverityTemplate">
+            <atom:Tag
+                HorizontalAlignment="Left"
+                IsHitTestVisible="False"
+                TagColor="{Binding Severity, Converter={x:Static converters:IssueSeverityTagColorConverter.Instance}}"
+                Text="{Binding Severity}"
+                VerticalAlignment="Center" />
+        </DataTemplate>
+        <DataTemplate x:DataType="models:XptValidationFinding" x:Key="ViewDetailTemplate">
+            <atom:Button
+                ButtonType="Link"
+                Click="OpenDetail"
+                Content="{loc:UiText XptValidationViewDetail}"
+                HorizontalAlignment="Left"
+                SizeType="Small"
+                VerticalAlignment="Center" />
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:XptValidationSummaryRow" x:Key="SummaryMessageTemplate">
+            <TextBlock Text="{Binding Key.Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:XptValidationSummaryRow" x:Key="SummarySeverityTemplate">
+            <atom:Tag
+                HorizontalAlignment="Left"
+                IsHitTestVisible="False"
+                TagColor="{Binding Key.Severity, Converter={x:Static converters:IssueSeverityTagColorConverter.Instance}}"
+                Text="{Binding Key.Severity}"
+                VerticalAlignment="Center" />
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:XptValidationSummaryRow" x:Key="SummaryFoundTemplate">
+            <TextBlock Text="{Binding Found, StringFormat='{}{0:N0}'}" TextAlignment="Right" VerticalAlignment="Center" />
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:XptValidationSummaryRow" x:Key="SummaryExplanationTemplate">
+            <TextBlock Text="{Binding SavedExplanation}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        </DataTemplate>
+        <DataTemplate x:DataType="vm:XptValidationViewModel" x:Key="FindingDetailsTemplate">
+            <Grid Background="{DynamicResource PatChesSurfaceBrush}" Margin="16" RowDefinitions="*,Auto" RowSpacing="12">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding DetailFinding.Source}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding DetailFinding.SourceKind}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding DetailFinding.RuleId}" VerticalAlignment="Center" />
+                            <atom:Tag
+                                Grid.Column="3"
+                                TagColor="{Binding DetailFinding.Severity, Converter={x:Static converters:IssueSeverityTagColorConverter.Instance}}"
+                                Text="{Binding DetailFinding.Severity}"
+                                VerticalAlignment="Center" />
+                        </Grid>
+                        <SelectableTextBlock Text="{Binding DetailFinding.DisplayMessage}" TextWrapping="Wrap" />
+                        <SelectableTextBlock
+                            Foreground="{DynamicResource PatChesMutedTextBrush}"
+                            Text="{Binding DetailFinding.Description}"
+                            TextWrapping="Wrap" />
+                        <StackPanel IsVisible="{Binding DetailFinding.HasContext}" Spacing="4">
+                            <TextBlock FontWeight="SemiBold" Text="{loc:UiText XptValidationContext}" />
+                            <ItemsControl ItemsSource="{Binding DetailFinding.Context}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="models:XptValidationContext">
+                                        <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8" Margin="0,2">
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                            <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding HasPreviewLocation}" Spacing="4" x:Name="RecordPreview">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding PreviewRecordText}" TextWrapping="Wrap" />
+                            <TextBlock FontWeight="SemiBold" Text="{loc:UiText XptValidationRelatedVariables}" />
+                            <SelectableTextBlock Text="{Binding DetailFinding.VariableNames}" TextWrapping="Wrap" />
+                            <TextBlock
+                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                Text="{Binding PreviewStatusText}"
+                                TextWrapping="Wrap" />
+                            <ContentControl
+                                AutomationProperties.Name="{Binding PreviewRecordText}"
+                                Content="{Binding PreviewCells}"
+                                ContentTemplate="{x:Static views:XptValidationView.RecordTableTemplate}"
+                                HorizontalContentAlignment="Stretch"
+                                x:Name="RecordTableHost" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+                <atom:Button
+                    Click="CloseDetail"
+                    Content="{loc:UiText Close}"
+                    Grid.Row="1"
+                    HorizontalAlignment="Right"
+                    IsCancel="True" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
+        <StackPanel Spacing="8">
+            <TextBlock
+                FontSize="20"
+                FontWeight="SemiBold"
+                Text="{loc:UiText XptValidationResults}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="{loc:UiText XptValidationDataType}" VerticalAlignment="Center" />
+                    <atom:ComboBox
+                        AutomationProperties.Name="{loc:UiText XptValidationDataType}"
+                        ItemsSource="{Binding DataTypes}"
+                        SelectedItem="{Binding SelectedDataType, Mode=TwoWay}"
+                        Width="108"
+                        x:Name="ValidationDataType">
+                        <atom:ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:XptValidationDataTypeOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </atom:ComboBox.ItemTemplate>
+                    </atom:ComboBox>
+                    <atom:Button
+                        Color="Default"
+                        Command="{Binding ValidateCommand}"
+                        Content="{loc:UiText XptValidationStart}"
+                        Variant="Solid" />
+                    <atom:Button
+                        Command="{Binding ManageCustomRulesCommand}"
+                        Content="{loc:UiText XptValidationCustomRules}"
+                        x:Name="ManageCustomRulesButton" />
+                    <atom:Button
+                        Command="{Binding CancelValidationCommand}"
+                        Content="{loc:UiText Cancel}"
+                        IsVisible="{Binding IsRunning}" />
+                    <ProgressBar
+                        HorizontalAlignment="Left"
+                        IsIndeterminate="True"
+                        IsVisible="{Binding IsRunning}"
+                        VerticalAlignment="Center"
+                        Width="160" />
+                </StackPanel>
+                <toggles:SegmentedControl
+                    AutomationProperties.Name="{loc:UiText XptValidationViewMode}"
+                    Grid.Column="1"
+                    HorizontalAlignment="Right"
+                    ItemsSource="{Binding ViewModeOptions}"
+                    SelectedItem="{Binding SelectedViewModeOption, Mode=TwoWay}"
+                    VerticalAlignment="Center"
+                    x:Name="ViewModePicker" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock
+                    Foreground="{DynamicResource PatChesMutedTextBrush}"
+                    Text="{Binding StatusText}"
+                    TextWrapping="Wrap" />
+                <TextBlock
+                    Foreground="{DynamicResource PatChesMutedTextBrush}"
+                    IsVisible="{Binding HasSummaryRows}"
+                    Text="{Binding SummaryTotalsText}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock Text="{Binding ConfigurationText}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid Grid.Row="1">
+            <Grid
+                IsVisible="{Binding IsSummarySelected, FallbackValue=False}"
+                RowDefinitions="*,Auto"
+                RowSpacing="12"
+                x:Name="SummaryPanel">
+                <tv:TableView
+                    AutomationProperties.Name="{loc:UiText XptValidationSummary}"
+                    Grid.Row="0"
+                    SelectedItem="{Binding SelectedSummaryIssue, Mode=TwoWay}"
+                    SourceItems="{Binding SummaryRows}"
+                    x:Name="IssuesTable" />
+                <Border
+                    Background="{DynamicResource PatChesSurfaceBrush}"
+                    BorderBrush="{DynamicResource PatChesBorderBrush}"
+                    BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                    CornerRadius="4"
+                    Grid.Row="1"
+                    IsVisible="{Binding HasSummaryRows}"
+                    Padding="10">
+                    <StackPanel Spacing="6">
+                        <TextBlock IsVisible="{Binding !HasSelectedSummaryIssue}" Text="{loc:UiText XptValidationExplanationSelectRow}" TextWrapping="Wrap" />
+                        <StackPanel IsVisible="{Binding HasSelectedSummaryIssue}" Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock FontWeight="SemiBold" Text="{loc:UiText XptValidationExplanation}" />
+                                <TextBlock Foreground="{DynamicResource PatChesMutedTextBrush}" Text="{Binding SelectedSummaryIssue.Key.Source}" />
+                                <TextBlock Foreground="{DynamicResource PatChesMutedTextBrush}" Text="{Binding SelectedSummaryIssue.Key.RuleId}" />
+                            </StackPanel>
+                            <SelectableTextBlock MaxLines="2" Text="{Binding SelectedSummaryIssue.Key.Message}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                            <atom:TextArea
+                                AutomationProperties.Name="{loc:UiText XptValidationExplanation}"
+                                Height="80"
+                                IsEnabled="{Binding !IsSavingExplanation}"
+                                Text="{Binding SelectedSummaryIssue.Draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                x:Name="ExplanationEditor" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Foreground="{DynamicResource PatChesMutedTextBrush}" Text="{loc:UiText XptValidationExplanationHint}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <atom:Button
+                                    Color="Default"
+                                    Command="{Binding SaveExplanationCommand}"
+                                    Content="{loc:UiText Save}"
+                                    Grid.Column="1"
+                                    Variant="Solid"
+                                    x:Name="SaveExplanationButton" />
+                            </Grid>
+                        </StackPanel>
+                        <TextBlock Foreground="{DynamicResource PatChesMutedTextBrush}" Text="{Binding SaveStatusText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <tv:TableView
+                AutomationProperties.Name="{loc:UiText XptValidationFindings}"
+                IsVisible="{Binding IsDetailsSelected, FallbackValue=True}"
+                SourceItems="{Binding Findings}"
+                x:Name="FindingsTable" />
+        </Grid>
+    </Grid>
+</UserControl>

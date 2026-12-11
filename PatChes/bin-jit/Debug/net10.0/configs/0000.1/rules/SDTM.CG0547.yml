@@ -1,0 +1,37 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: SMSTDTC
+      operator: empty
+Citations:
+  - Cited Guidance: "The start date/time of the Disease Milestone is the critical\
+      \ date/time, and must be populated. If the Disease Milestone is an event, then\
+      \ the meaning of \u201Cstart date\u201D for the event may need to be defined."
+    Document: SDTMIG v3.4
+    Section: '5.4'
+Core:
+  Id: CDISC.SDTMIG.CG0547
+  Version: '1'
+Description: Raise an error when SMSTDTC is null.
+Outcome:
+  Message: SMSTDTC is null.
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0547
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - SM
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Warning

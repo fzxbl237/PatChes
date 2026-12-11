@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --TRTV
+      operator: empty
+    - name: --VAMT
+      operator: non_empty
+Citations:
+  - Cited Guidance: '"--TRTV[A carrier or inert medium in which a medicinally active
+      agent is administered.]| --VAMT[Amount of the prepared product (treatment plus
+      vehicle) administered.]"'
+    Document: Model v2.0
+    Item: --TRTV|--VAMT
+    Section: Interventions
+Core:
+  Id: CDISC.SDTMIG.CG0106
+  Version: '1'
+Description: Raise an error when --TRTV is empty, --VAMT is not empty
+Outcome:
+  Message: Value for --VAMT is populated, when --TRTV is NULL.
+  Output Variables:
+    - --TRTV
+    - --VAMT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0106
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Interventions
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

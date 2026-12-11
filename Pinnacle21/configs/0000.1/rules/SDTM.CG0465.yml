@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: IDVAR
+      operator: empty
+    - name: IDVARVAL
+      operator: non_empty
+Citations:
+  - Cited Guidance: Comments[Value of identifying variable of the parent record(s).]|Supplemental
+      Qualifiers[Value of identifying variable of the parent record(s).]
+    Document: Model v2.0
+    Item: IDVARVAL
+    Section: Comments|Supplemental Qualifiers
+Core:
+  Id: CDISC.SDTMIG.CG0465
+  Version: '1'
+Description: Raise an error when IDVAR is empty and IDVARVAL is not empty
+Outcome:
+  Message: IDVAR is empty but IDVARVAL is not empty
+  Output Variables:
+    - "IDVAR"
+    - "IDVARVAL"
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0465
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - CO
+      - SUPP--
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

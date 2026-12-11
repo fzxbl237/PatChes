@@ -9,11 +9,15 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using Avalonia.Data.Core;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Markup.Xaml.MarkupExtensions.CompiledBindings;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Avalonia.Threading;
+using PatChes.Controls.DataGrid;
 using AtomFlyout = AtomUI.Desktop.Controls.Flyout;
 using AvaloniaTableView = Avalonia.Controls.TableView;
 using AvaloniaTableViewColumn = Avalonia.Controls.TableViewColumn;
@@ -23,6 +27,9 @@ namespace PatChes.Controls.TableView;
 
 public sealed class TableView : AvaloniaTableView
 {
+    public static readonly StyledProperty<IEnumerable?> SourceItemsProperty =
+        AvaloniaProperty.Register<TableView, IEnumerable?>(nameof(SourceItems));
+
     public static readonly DirectProperty<TableView, int> SourceItemCountProperty =
         AvaloniaProperty.RegisterDirect<TableView, int>(nameof(SourceItemCount), view => view.SourceItemCount);
 
@@ -32,32 +39,66 @@ public sealed class TableView : AvaloniaTableView
     public static readonly DirectProperty<TableView, int> ActiveFilterCountProperty =
         AvaloniaProperty.RegisterDirect<TableView, int>(nameof(ActiveFilterCount), view => view.ActiveFilterCount);
 
-    private readonly Dictionary<TableViewColumn, object?> _originalHeaders = new();
-    private readonly Dictionary<TableViewColumn, (ExcelFilterFlyout Content, AtomFlyout Flyout)> _filterFlyouts = new();
-    private IEnumerable? _sourceItems;
     private INotifyCollectionChanged? _sourceCollection;
     private IDisposable? _columnsSubscription;
-    private AtomFlyout? _filterFlyout;
+    private (TableViewColumn Column, ExcelFilterFlyout Content, AtomFlyout Flyout)? _filterFlyout;
     private TextBlock? _statusBar;
     private int _sourceItemCount;
     private int _filteredItemCount;
     private int _activeFilterCount;
-    private bool _applyingFilter;
     private bool _starWidthsFrozen;
+    private ScrollViewer? _frozenColumnScrollViewer;
+    private DataGridFrozenEdgeOverlay? _frozenEdgeOverlay;
+    private (double Left, double Width) _frozenColumnViewport;
+    private Border? _statusBarBorder;
+    private Border? _outerBorder;
+    private TopLevel? _attachedTopLevel;
 
-    private static readonly IBrush GridLineBrush = new SolidColorBrush(Color.Parse("#E8E8E8"));
-    private static readonly IBrush RowHoverBrush = new SolidColorBrush(Color.Parse("#F5FAFF"));
-    private static readonly IBrush RowSelectedBrush = new SolidColorBrush(Color.Parse("#B7DBFF"));
+    private const string CellGridLineThicknessResourceKey = "TableViewHairlineGridThickness";
+
+    // Set before applying the template; the XPT browser and record preview keep normal scrolling.
+    internal bool FreezeLastColumn { get; set; }
+    internal bool ResetFiltersOnSourceChange { get; set; }
+
+    private static readonly IBrush GridLineBrush = ThemeBrushes.Divider;
+    private static readonly IBrush RowHoverBrush = ThemeBrushes.Hover;
+    private static readonly IBrush RowSelectedBrush = ThemeBrushes.Selected;
     private static readonly ControlTheme ColumnHeaderTheme = CreateColumnHeaderTheme();
-    private static readonly ControlTheme CellTheme = CreateCellTheme();
+    private static readonly IDataTemplate PlainHeaderTemplate =
+        new FuncDataTemplate<object>((title, _) => new TableViewHeader(title));
+    internal static ControlTheme DefaultCellTheme { get; } = CreateCellTheme();
+
+    static TableView()
+    {
+        BorderThicknessProperty.OverrideDefaultValue<TableView>(new Thickness(1));
+    }
 
     public TableView()
     {
-        Background = Brushes.White;
-        BorderBrush = GridLineBrush;
-        BorderThickness = new Thickness(0);
+        Background = ThemeBrushes.Surface;
+        BorderBrush = ThemeBrushes.Border;
+        CornerRadius = new CornerRadius(4);
+        CanUserResizeColumns = true;
+        SelectionMode = SelectionMode.Single;
         ClipToBounds = true;
+        Resources[CellGridLineThicknessResourceKey] = new Thickness(0, 0, 1, 1);
         Template = CreateTableTemplate();
+    }
+
+    internal static CompiledBinding CreateTextBinding<TRow>(Func<TRow, string?> getValue)
+    {
+        // The binding uses a delegate rather than a reflection path so it also works in NativeAOT.
+        var property = new ClrPropertyInfo("CellValue", row => row is TRow item ? getValue(item) : null, null, typeof(string));
+        var path = new CompiledBindingPathBuilder()
+            .Property(property, PropertyInfoAccessorFactory.CreateInpcPropertyAccessor)
+            .Build();
+        return new CompiledBinding(path) { Mode = BindingMode.OneWay };
+    }
+
+    public IEnumerable? SourceItems
+    {
+        get => GetValue(SourceItemsProperty);
+        set => SetValue(SourceItemsProperty, value);
     }
 
     public int SourceItemCount
@@ -83,18 +124,60 @@ public sealed class TableView : AvaloniaTableView
         base.OnInitialized();
         SubscribeToColumns();
         ApplyFilteredItems();
-        Dispatcher.UIThread.Post(PrewarmFilterFlyouts, DispatcherPriority.Background);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        DataGridHairline.AttachScalingListener(this, ref _attachedTopLevel, OnTopLevelScalingChanged);
+        RefreshGridLineThickness();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        DataGridHairline.DetachScalingListener(ref _attachedTopLevel, OnTopLevelScalingChanged);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnTopLevelScalingChanged(object? sender, EventArgs e) => RefreshGridLineThickness();
+
+    private Thickness EffectiveOuterBorderThickness =>
+        IsSet(BorderThicknessProperty) ? BorderThickness : new Thickness(DataGridHairline.GetThickness(this));
+
+    private void RefreshGridLineThickness()
+    {
+        var hairline = DataGridHairline.GetThickness(this);
+        Resources[CellGridLineThicknessResourceKey] = new Thickness(0, 0, hairline, hairline);
+        if (_statusBarBorder is not null)
+            _statusBarBorder.BorderThickness = new Thickness(0, hairline, 0, 0);
+        if (_outerBorder is not null)
+        {
+            _outerBorder.BorderThickness = EffectiveOuterBorderThickness;
+            _outerBorder.Padding = new Thickness(hairline);
+        }
+        _frozenEdgeOverlay?.InvalidateVisual();
     }
 
     protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey)
-        => new TableViewRow();
+        => new TableViewRow(this);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == ItemsControl.ItemsSourceProperty && !_applyingFilter)
+        if (change.Property == ItemCountProperty)
+            _frozenEdgeOverlay?.InvalidateVisual();
+        if (change.Property == SourceItemsProperty)
         {
-            SetSourceItems(change.NewValue as IEnumerable);
+            CloseFilterFlyout();
+            if (ResetFiltersOnSourceChange)
+                ClearColumnFilters();
+            if (_sourceCollection is not null)
+                _sourceCollection.CollectionChanged -= OnSourceCollectionChanged;
+
+            _sourceCollection = SourceItems as INotifyCollectionChanged;
+            if (_sourceCollection is not null)
+                _sourceCollection.CollectionChanged += OnSourceCollectionChanged;
+
             ApplyFilteredItems();
         }
     }
@@ -143,16 +226,17 @@ public sealed class TableView : AvaloniaTableView
         _columnsSubscription = Columns.ForEachItem(
             column =>
             {
+                column.HeaderTheme ??= ColumnHeaderTheme;
+                column.CellTheme ??= DefaultCellTheme;
+                // Each presenter needs its own header visual when Avalonia rebuilds the table template.
                 if (column is TableViewColumn filterColumn)
                 {
                     filterColumn.Owner = this;
-                    filterColumn.HeaderTheme = ColumnHeaderTheme;
-                    filterColumn.CellTheme = CellTheme;
-                    if (!_originalHeaders.ContainsKey(filterColumn))
-                    {
-                        _originalHeaders[filterColumn] = filterColumn.Header;
-                        filterColumn.Header = new TableViewHeader(filterColumn);
-                    }
+                    column.HeaderTemplate ??= new FuncDataTemplate<object>((title, _) => new TableViewHeader(title, filterColumn));
+                }
+                else
+                {
+                    column.HeaderTemplate ??= PlainHeaderTemplate;
                 }
             },
             column =>
@@ -160,35 +244,16 @@ public sealed class TableView : AvaloniaTableView
                 if (column is TableViewColumn filterColumn)
                 {
                     filterColumn.Owner = null;
-                    if (_filterFlyouts.Remove(filterColumn, out var entry))
-                        entry.Flyout.Hide();
-                    if (_originalHeaders.Remove(filterColumn, out var header))
-                        filterColumn.Header = header;
+                    if (_filterFlyout?.Column == filterColumn)
+                        CloseFilterFlyout();
                 }
             },
             () => { });
     }
 
-    private void SetSourceItems(IEnumerable? source)
-    {
-        if (ReferenceEquals(_sourceItems, source))
-            return;
-
-        if (_sourceCollection is not null)
-            _sourceCollection.CollectionChanged -= OnSourceCollectionChanged;
-
-        _sourceItems = source;
-        _sourceCollection = source as INotifyCollectionChanged;
-        if (_sourceCollection is not null)
-            _sourceCollection.CollectionChanged += OnSourceCollectionChanged;
-    }
-
     private void OnSourceCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) => ApplyFilteredItems();
 
-    private IEnumerable<object> GetSourceItems()
-    {
-        return _sourceItems?.Cast<object>() ?? Enumerable.Empty<object>();
-    }
+    private IEnumerable<object> GetSourceItems() => SourceItems?.Cast<object>() ?? Enumerable.Empty<object>();
 
     internal IEnumerable<object> GetFilterContextItems(TableViewColumn currentColumn)
     {
@@ -198,15 +263,20 @@ public sealed class TableView : AvaloniaTableView
         return items;
     }
 
-    internal void OnColumnFilterChanged(TableViewColumn column)
+    internal void OnColumnFilterChanged() => ApplyFilteredItems(preserveSelection: true);
+
+    internal void RefreshFilterValues(TableViewColumn column)
     {
-        ApplyFilteredItems();
-        foreach (var filterColumn in Columns.OfType<TableViewColumn>())
-            filterColumn.Owner?.RefreshHeader(filterColumn);
+        if (_filterFlyout?.Column == column)
+            CloseFilterFlyout();
+        if (column.IsFiltered)
+            OnColumnFilterChanged();
     }
 
-    private (ExcelFilterFlyout Content, AtomFlyout Flyout) CreateFilterFlyout(TableViewColumn column)
+    internal void ShowFilterFlyout(TableViewColumn column, Control target)
     {
+        CloseFilterFlyout();
+        // Only the visible flyout needs to enumerate and retain the column's distinct values.
         var content = new ExcelFilterFlyout(this, column, GetFilterContextItems(column));
         var flyout = new AtomFlyout
         {
@@ -218,96 +288,85 @@ public sealed class TableView : AvaloniaTableView
         };
         flyout.Closed += (_, _) =>
         {
-            if (ReferenceEquals(_filterFlyout, flyout))
+            if (_filterFlyout?.Flyout == flyout)
                 _filterFlyout = null;
         };
-        return (content, flyout);
-    }
-
-    private void PrewarmFilterFlyouts()
-    {
-        var columns = Columns.OfType<TableViewColumn>().ToList();
-        WarmNextFlyout(columns, 0);
-    }
-
-    private void WarmNextFlyout(IReadOnlyList<TableViewColumn> columns, int index)
-    {
-        if (index >= columns.Count)
-            return;
-
-        var column = columns[index];
-        if (!_filterFlyouts.ContainsKey(column))
-            _filterFlyouts.Add(column, CreateFilterFlyout(column));
-
-        Dispatcher.UIThread.Post(
-            () => WarmNextFlyout(columns, index + 1),
-            DispatcherPriority.Background);
-    }
-
-    internal void ShowFilterFlyout(TableViewColumn column, Control target)
-    {
-        CloseFilterFlyout();
-        if (!_filterFlyouts.TryGetValue(column, out var entry))
-        {
-            entry = CreateFilterFlyout(column);
-            _filterFlyouts.Add(column, entry);
-        }
-
-        entry.Content.Opacity = 1;
-        _filterFlyout = entry.Flyout;
-        _filterFlyout.ShowAt(target);
+        _filterFlyout = (column, content, flyout);
+        flyout.ShowAt(target);
     }
 
     internal void CloseFilterFlyout()
     {
-        _filterFlyout?.Hide();
+        var flyout = _filterFlyout?.Flyout;
         _filterFlyout = null;
+        flyout?.Hide();
     }
 
     public void ClearAllFilters()
+    {
+        if (ClearColumnFilters())
+            OnColumnFilterChanged();
+    }
+
+    private bool ClearColumnFilters()
     {
         var changed = false;
         foreach (var column in Columns.OfType<TableViewColumn>())
         {
             if (!column.IsFiltered)
                 continue;
-            column.ClearFilterSilently();
+            column.ClearFilterWithoutReapplying();
             changed = true;
         }
 
-        if (changed)
-        {
-            ApplyFilteredItems();
-            foreach (var filterColumn in Columns.OfType<TableViewColumn>())
-                filterColumn.Owner?.RefreshHeader(filterColumn);
-        }
+        return changed;
     }
 
-    private void ApplyFilteredItems()
+    private void ApplyFilteredItems(bool preserveSelection = false)
     {
-        var source = GetSourceItems().ToList();
-        var filtered = source.AsEnumerable();
-        var filterColumns = Columns.OfType<TableViewColumn>().Where(column => column.IsFiltered).ToList();
-        foreach (var column in filterColumns)
-            filtered = filtered.Where(column.PassesFilter);
-
-        var filteredList = filtered.ToList();
-        SourceItemCount = source.Count;
-        FilteredItemCount = filteredList.Count;
-        ActiveFilterCount = filterColumns.Count;
-
-        _applyingFilter = true;
-        try
+        var selected = preserveSelection ? SelectedItem : null;
+        var filterColumns = Columns.OfType<TableViewColumn>().Where(column => column.IsFiltered).ToArray();
+        int sourceCount;
+        IList visibleItems;
+        if (filterColumns.Length == 0)
         {
-            base.ItemsSource = filteredList;
+            visibleItems = SourceItems as IList ?? GetSourceItems().ToList();
+            sourceCount = visibleItems.Count;
         }
-        finally
+        else
         {
-            _applyingFilter = false;
+            sourceCount = 0;
+            var filteredItems = new List<object>();
+            foreach (var item in GetSourceItems())
+            {
+                sourceCount++;
+                var index = 0;
+                while (index < filterColumns.Length && filterColumns[index].PassesFilter(item))
+                    index++;
+
+                if (index == filterColumns.Length)
+                    filteredItems.Add(item);
+            }
+            visibleItems = filteredItems;
         }
 
-        foreach (var (column, entry) in _filterFlyouts)
-            entry.Content.RefreshItems(GetFilterContextItems(column));
+        SourceItemCount = sourceCount;
+        FilteredItemCount = visibleItems.Count;
+        ActiveFilterCount = filterColumns.Length;
+        ItemsSource = visibleItems;
+        if (selected is not null && !ReferenceEquals(SelectedItem, selected))
+        {
+            for (var index = 0; index < visibleItems.Count; index++)
+            {
+                if (!ReferenceEquals(visibleItems[index], selected))
+                    continue;
+                SelectedIndex = index;
+                break;
+            }
+        }
+
+        if (_filterFlyout is { } entry)
+            entry.Content.RefreshItems(GetFilterContextItems(entry.Column));
 
         UpdateStatusBar();
     }
@@ -322,14 +381,62 @@ public sealed class TableView : AvaloniaTableView
             : $"{FilteredItemCount:N0} rows (filtered from {SourceItemCount:N0} rows)";
     }
 
+    private void SyncFrozenColumn(ScrollViewer scrollViewer, TableViewColumnHeadersPresenter headers)
+    {
+        if (_frozenColumnScrollViewer != scrollViewer)
+            return;
+
+        var viewport = (scrollViewer.Offset.X, scrollViewer.Viewport.Width);
+        if (_frozenColumnViewport == viewport)
+            return;
+
+        _frozenColumnViewport = viewport;
+        headers.InvalidateArrange();
+        foreach (var container in GetRealizedContainers())
+            if (container is TableViewRow row)
+                row.InvalidateCellsArrange();
+    }
+
+    private void ArrangeFrozenLastColumn(Avalonia.Controls.Controls children)
+    {
+        if (children.Count == 0 || _frozenColumnViewport.Width <= 0)
+            return;
+
+        var frozen = children[^1];
+        var bounds = frozen.Bounds;
+        var (left, width) = _frozenColumnViewport;
+        // In scroll-content coordinates, the visible right edge moves with the horizontal offset.
+        var columnLeft = Math.Min(bounds.X, left + Math.Max(0, width - bounds.Width));
+        if (columnLeft != bounds.X)
+            frozen.Arrange(new Rect(columnLeft, bounds.Y, bounds.Width, bounds.Height));
+
+        // Clip the scrolling cells behind the frozen column so normal row colors still show through.
+        for (var i = 0; i < children.Count - 1; ++i)
+        {
+            var cell = children[i];
+            var cellBounds = cell.Bounds;
+            if (cellBounds.Right <= frozen.Bounds.X)
+                cell.Clip = null;
+            else
+            {
+                var clip = new Rect(0, 0, Math.Max(0, frozen.Bounds.X - cellBounds.X), cellBounds.Height);
+                if (cell.Clip is not RectangleGeometry current || current.Rect != clip)
+                    cell.Clip = new RectangleGeometry(clip);
+            }
+        }
+        frozen.Clip = null;
+    }
+
     private static FuncControlTemplate<TableView> CreateTableTemplate()
     {
         return new FuncControlTemplate<TableView>((view, scope) =>
         {
-            var headersPresenter = new TableViewColumnHeadersPresenter();
+            var headersPresenter = view.FreezeLastColumn
+                ? new FrozenColumnHeadersPresenter(view)
+                : new TableViewColumnHeadersPresenter();
             var headerBorder = new Border
             {
-                Background = new SolidColorBrush(Color.Parse("#F0F0F0")),
+                Background = ThemeBrushes.Header,
                 BorderBrush = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Height = 30,
@@ -368,6 +475,19 @@ public sealed class TableView : AvaloniaTableView
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             };
+
+            DataGridFrozenEdgeOverlay? frozenEdge = null;
+            if (headersPresenter is FrozenColumnHeadersPresenter frozenHeaders)
+            {
+                view._frozenColumnScrollViewer = horizontalScrollViewer;
+                view._frozenColumnViewport = default;
+                frozenEdge = new DataGridFrozenEdgeOverlay((overlay, scale) =>
+                    frozenHeaders.GetEdgeMetrics(overlay, scale, horizontalScrollViewer, rowsScrollViewer));
+                frozenHeaders.EdgeOverlay = frozenEdge;
+                Grid.SetRowSpan(frozenEdge, 2);
+                tableContentGrid.Children.Add(frozenEdge);
+            }
+            view._frozenEdgeOverlay = frozenEdge;
 
             var verticalScrollBar = new ScrollBar
             {
@@ -413,6 +533,8 @@ public sealed class TableView : AvaloniaTableView
                     }
                 }
 
+                view.SyncFrozenColumn(horizontalScrollViewer, headersPresenter);
+                frozenEdge?.InvalidateVisual();
                 SyncVerticalScrollBar();
             }
 
@@ -446,24 +568,26 @@ public sealed class TableView : AvaloniaTableView
             var statusBar = new TextBlock
             {
                 FontSize = 12,
-                Foreground = new SolidColorBrush(Color.Parse("#666666")),
+                Foreground = ThemeBrushes.MutedText,
                 Margin = new Thickness(8, 2),
                 VerticalAlignment = VerticalAlignment.Center,
             };
             view._statusBar = statusBar;
             view.UpdateStatusBar();
+            var hairline = DataGridHairline.GetThickness(view);
             var statusBarBorder = new Border
             {
-                Background = new SolidColorBrush(Color.Parse("#F5F5F5")),
-                BorderBrush = new SolidColorBrush(Color.Parse("#E0E0E0")),
-                BorderThickness = new Thickness(0, 1, 0, 0),
+                Background = ThemeBrushes.Workspace,
+                BorderBrush = ThemeBrushes.Divider,
+                BorderThickness = new Thickness(0, hairline, 0, 0),
                 MinHeight = 24,
                 Child = statusBar,
             };
+            view._statusBarBorder = statusBarBorder;
 
             var grid = new Grid
             {
-                ColumnDefinitions = new ColumnDefinitions("*"),
+                ColumnDefinitions = new ColumnDefinitions(view.FreezeLastColumn ? "*,Auto" : "*"),
                 RowDefinitions = new RowDefinitions("*,Auto"),
             };
             Grid.SetRow(horizontalScrollViewer, 0);
@@ -472,20 +596,25 @@ public sealed class TableView : AvaloniaTableView
             Grid.SetColumn(statusBarBorder, 0);
             Grid.SetRow(verticalScrollBar, 0);
             Grid.SetRowSpan(verticalScrollBar, 1);
-            Grid.SetColumn(verticalScrollBar, 0);
+            // Reserve the scrollbar gutter rather than overlaying the frozen action column.
+            Grid.SetColumn(verticalScrollBar, view.FreezeLastColumn ? 1 : 0);
+            Grid.SetColumnSpan(statusBarBorder, grid.ColumnDefinitions.Count);
             grid.Children.Add(horizontalScrollViewer);
             grid.Children.Add(statusBarBorder);
             grid.Children.Add(verticalScrollBar);
 
-            return new Border
+            var outerBorder = new Border
             {
                 Background = view.Background,
                 BorderBrush = view.BorderBrush,
-                BorderThickness = view.BorderThickness,
+                BorderThickness = view.EffectiveOuterBorderThickness,
                 CornerRadius = view.CornerRadius,
+                Padding = new Thickness(hairline),
                 ClipToBounds = true,
                 Child = grid,
             };
+            view._outerBorder = outerBorder;
+            return outerBorder;
         });
     }
 
@@ -511,18 +640,14 @@ public sealed class TableView : AvaloniaTableView
                 var resizer = new Thumb
                 {
                     Name = "PART_Resizer",
-                    Width = 8,
+                    Width = 6,
                     HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Stretch,
                     Cursor = new Cursor(StandardCursorType.SizeWestEast),
                     IsEnabled = header.Column?.CanUserEffectivelyResize ?? false,
                     Template = new FuncControlTemplate<Thumb>((_, _) => new Border
                     {
-                        Width = 2,
-                        Height = 14,
-                        HorizontalAlignment = HorizontalAlignment.Center,
-                        VerticalAlignment = VerticalAlignment.Center,
-                        Background = new SolidColorBrush(Color.Parse("#999999")),
-                        CornerRadius = new CornerRadius(1),
+                        Background = Brushes.Transparent,
                     }),
                 };
                 scope.Register("PART_Resizer", resizer);
@@ -544,15 +669,58 @@ public sealed class TableView : AvaloniaTableView
         theme.Setters.Add(new Setter(TemplatedControl.PaddingProperty, new Thickness(4, 0)));
         theme.Setters.Add(new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent));
         theme.Setters.Add(new Setter(TemplatedControl.BorderBrushProperty, GridLineBrush));
-        theme.Setters.Add(new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(0, 0, 0.5, 0.5)));
+        theme.Setters.Add(new Setter(TemplatedControl.BorderThicknessProperty, new DynamicResourceExtension(CellGridLineThicknessResourceKey)));
         theme.Setters.Add(new Setter(Layoutable.MinHeightProperty, 28d));
         return theme;
     }
 
-    internal void RefreshHeader(TableViewColumn column)
+    private sealed class FrozenColumnHeadersPresenter(TableView view) : TableViewColumnHeadersPresenter
     {
-        if (column.Header is TableViewHeader header)
-            header.RefreshState();
+        public DataGridFrozenEdgeOverlay? EdgeOverlay { get; set; }
+
+        public FrozenEdgeMetrics GetEdgeMetrics(Control overlay, double scale, ScrollViewer horizontal, ScrollViewer rows)
+        {
+            if (Children.Count < 2 || horizontal.Viewport.Width <= 0 ||
+                Children[^1].TranslatePoint(default, overlay) is not { } edge ||
+                rows.TranslatePoint(default, overlay) is not { } rowOrigin)
+                return default;
+
+            // The overlay scrolls with the content, so both edge and offset use content coordinates.
+            var edgeX = LayoutHelper.RoundLayoutValue(edge.X, scale);
+            var visibleLeft = horizontal.Offset.X;
+            if (edgeX <= visibleLeft || edgeX >= overlay.Bounds.Width)
+                return default;
+
+            var remaining = horizontal.Extent.Width - horizontal.Viewport.Width - visibleLeft;
+            var shadowWidth = remaining > 0.5 ? Math.Min(DataGridFrozenEdgeOverlay.ShadowWidth, edgeX - visibleLeft) : 0;
+            var rowsBottom = rowOrigin.Y + rows.Viewport.Height;
+            var contentBottom = Math.Min(overlay.Bounds.Height, rowsBottom);
+            // A virtualizing panel's scroll extent can include unused viewport space.
+            if (view.ItemCount == 0)
+                contentBottom = rowOrigin.Y;
+            else if (view.ContainerFromIndex(view.ItemCount - 1) is { } lastRow &&
+                     lastRow.TranslatePoint(new Point(0, lastRow.Bounds.Height), overlay) is { } rowEnd)
+                contentBottom = Math.Clamp(rowEnd.Y, rowOrigin.Y, contentBottom);
+            return new FrozenEdgeMetrics(false, false, 0, 0, true, shadowWidth > 0, edgeX, shadowWidth, contentBottom);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            var size = base.ArrangeOverride(finalSize);
+            view.ArrangeFrozenLastColumn(Children);
+            EdgeOverlay?.InvalidateVisual();
+            return size;
+        }
+    }
+
+    private sealed class FrozenColumnCellsPresenter(TableView view) : TableViewCellsPresenter
+    {
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            var size = base.ArrangeOverride(finalSize);
+            view.ArrangeFrozenLastColumn(Children);
+            return size;
+        }
     }
 
     private sealed class TableViewRow : AvaloniaTableViewRow
@@ -560,21 +728,20 @@ public sealed class TableView : AvaloniaTableView
         private Border? _border;
         private bool _isPointerOver;
 
-        public TableViewRow()
+        public TableViewRow(TableView view)
         {
             Template = new FuncControlTemplate<TableViewRow>((_, scope) =>
             {
-                var cells = new TableViewCellsPresenter
-                {
-                    Name = "PART_CellsPresenter",
-                };
+                var cells = view.FreezeLastColumn
+                    ? new FrozenColumnCellsPresenter(view)
+                    : new TableViewCellsPresenter();
+                cells.Name = "PART_CellsPresenter";
                 scope.Register("PART_CellsPresenter", cells);
 
                 _border = new Border
                 {
-                    Background = Brushes.White,
-                    BorderBrush = GridLineBrush,
-                    BorderThickness = new Thickness(0, 0, 0, 0.5),
+                    Background = ThemeBrushes.Surface,
+                    BorderThickness = new Thickness(0),
                     MinHeight = 28,
                     Child = cells,
                 };
@@ -582,6 +749,8 @@ public sealed class TableView : AvaloniaTableView
                 return _border;
             });
         }
+
+        public void InvalidateCellsArrange() => _border?.Child?.InvalidateArrange();
 
         protected override void OnPointerEntered(PointerEventArgs e)
         {
@@ -611,7 +780,7 @@ public sealed class TableView : AvaloniaTableView
 
             _border.Background = IsSelected
                 ? RowSelectedBrush
-                : _isPointerOver ? RowHoverBrush : Brushes.White;
+                : _isPointerOver ? RowHoverBrush : ThemeBrushes.Surface;
         }
     }
 }

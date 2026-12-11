@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --TESTCD
+      operator: equal_to
+      value: OTHER
+Citations:
+  - Cited Guidance: 'Findings: "Other, Specify" for tests may be handled similarly
+      to Interventions. --TESTCD and --TEST should be populated with the code and
+      description of the test found in the specified text. If specific tests are not
+      prespecified on the CRF and the investigator has the option of writing in tests,
+      then the name of the test would have to be coded to ensure that all --TESTCD
+      and --TEST values are consistent with the test controlled terminology.'
+    Document: IG v3.4
+    Section: 4.2.7.3
+Core:
+  Id: CDISC.SDTMIG.CG0341
+  Version: '1'
+Description: Raise an error when --TESTCD = 'OTHER'
+Outcome:
+  Message: --TESTCD is equal to 'OTHER'
+  Output Variables:
+    - --TESTCD
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0341
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

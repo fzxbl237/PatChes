@@ -12,10 +12,10 @@ public partial class ConfirmViewModel : DialogViewModelBase
 {
     
     [ObservableProperty]
-    private string _title = "Confirm";
+    private string _title = UiText.Get(UiTextKey.ConfirmTitle);
 
     [ObservableProperty]
-    private string _message = "Are you sure?";
+    private string _message = UiText.Get(UiTextKey.ConfirmMessage);
 
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {

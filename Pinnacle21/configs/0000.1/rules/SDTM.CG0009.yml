@@ -1,0 +1,46 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: EPOCH
+      operator: is_not_contained_by
+      value: $ta_epoch
+    - name: EPOCH
+      operator: non_empty 
+Citations:
+  - Cited Guidance: "EPOCH may be included as a timing variable as in other general-observation-class domains. In DS, EPOCH is based on DSSTDTC. The values of EPOCH are drawn from the Trial Arms(TA) dataset (Section 7.2.1, Trial Arms)."
+    Document: SDTMIG v3.4
+    Item: DS, Assumption 4.c
+    Section: 6.2.3
+Core:
+  Id: CDISC.SDTMIG.CG0009
+  Version: '1'
+Description: Raise an error when EPOCH is not in TA.EPOCH
+Operations:
+  - domain: TA
+    id: $ta_epoch
+    name: EPOCH
+    operator: distinct
+Outcome:
+  Message: EPOCH is not in TA.EPOCH
+  Output Variables:
+    - EPOCH
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0009
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

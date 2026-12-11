@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la PatChes/Properties 2>/dev/null; find . -path ./obj -prune -o -iname \"*.pubxml\" -print 2>/dev/null; grep -rn \"PublishAot\" --include=\"*.json\" --include=\"*.props\" --include=\"*.targets\" --include=\"*.ps1\" --include=\"*.sh\" --include=\"*.bat\" --include=\"*.cmd\" --include=\"*.pubxml\" . 2>/dev/null | grep -v \"/obj/\" | head -n 20)",
+      "Bash(grep -n \"UseOptimizedPublish\\\\|PublishAot\\\\|win-x64\\\\|optimized\" .build-verify/aot-publish-0.0.7.log | head -n 10; echo ---; dotnet --version; echo ---; grep -n \"dotnet publish\" ~/.bash_history 2>/dev/null | tail -n 10)",
+      "Bash(ls global.json 2>/dev/null && cat global.json; dotnet --list-sdks)"
+    ]
+  }
+}

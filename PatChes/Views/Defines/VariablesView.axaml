@@ -7,14 +7,18 @@
     x:Name="Root"
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:arc="using:PatChes.Controls.Arc"
     xmlns:atom="https://atomui.net"
+    xmlns:buttons="using:PatChes.Controls.Buttons"
     xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
     xmlns:controls="using:PatChes.Controls"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:ip-icons="using:PatChes.Controls.Buttons"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="clr-namespace:PatChes.Models.Dto"
     xmlns:vm="using:PatChes.ViewModels.Defines"
+    xmlns:loc="using:PatChes"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <UserControl.KeyBindings>
@@ -27,9 +31,9 @@
         <Grid RowDefinitions="50,*,50">
 
             <customGrid:DataGrid
-                Background="White"
-                BorderBrush="#D0D0D0"
-                BorderThickness="0.5"
+                Background="{DynamicResource PatChesSurfaceBrush}"
+                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                BorderThickness="{DynamicResource PatChesHairlineThickness}"
                 ColumnHeaderHeight="34"
                 Grid.Row="0"
                 Grid.RowSpan="2"
@@ -90,11 +94,11 @@
                             Classes="status-filter"
                             IsChecked="{Binding IsErrorOnly}"
                             VerticalAlignment="Center"
-                            atom:ToolTip.Tip="Toggle error-only filter" />
+                            arc:Tooltip.Tip="Toggle error-only filter" />
                         <atom:Button
                             Color="Default"
                             Command="{Binding ImportSettingVariablesCommand}"
-                            Content="Add New"
+                            Content="{loc:UiText AddNew}"
                             Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
                             Variant="Solid" />
                     </StackPanel>
@@ -177,7 +181,7 @@
                                     </StackPanel>
                                     <atom:TextBlock
                                         FontSize="12"
-                                        Foreground="#1677ff"
+                                        Foreground="{DynamicResource PatChesLinkBrush}"
                                         HorizontalAlignment="Left"
                                         Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
@@ -186,87 +190,52 @@
                         </customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                         <customGrid:FloatingBar.FloatingBarTemplate>
                             <DataTemplate x:DataType="model:VariableDto">
-                                <Border
-                                    Background="White"
-                                    BorderBrush="{atom:SharedTokenResource ColorPrimary}"
-                                    BorderThickness="0.5"
-                                    BoxShadow="0 1 6 0 #18000000"
-                                    CornerRadius="4"
-                                    Padding="2">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AddCodeListCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Add CodeList"
-                                            IsVisible="{Binding CodeListOrDictionaryEmpty}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding CodeListOrDictionaryEmpty}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AddDictionaryCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Add Dictionary"
-                                            IsVisible="{Binding CodeListOrDictionaryEmpty}"
-                                            SizeType="Small" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditCodeListCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Open in Editor"
-                                            IsVisible="{Binding CodeListExist}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding CodeListExist}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditTermsCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Edit Terms"
-                                            IsVisible="{Binding CodeListExist}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding CodeListExist}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCodeListCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Delete"
-                                            IsDanger="True"
-                                            IsVisible="{Binding CodeListExist}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding CodeListAndDictionaryExist}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditDictionaryCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Open in Editor"
-                                            IsVisible="{Binding DictionaryExist}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding DictionaryExist}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteDictionaryCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Delete"
-                                            IsDanger="True"
-                                            IsVisible="{Binding DictionaryExist}"
-                                            SizeType="Small" />
-                                    </StackPanel>
-                                </Border>
+                                <buttons:ButtonGroup Label="{loc:UiText Actions}" Size="Small" Variant="Solid">
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Plus}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AddCodeListCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText AddCodeList}"
+                                        IsVisible="{Binding CodeListOrDictionaryEmpty}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Plus}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AddDictionaryCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText AddDictionary}"
+                                        IsVisible="{Binding CodeListOrDictionaryEmpty}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Edit}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditCodeListCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText OpenInEditor}"
+                                        IsVisible="{Binding CodeListExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=ListCheckbox}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditTermsCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText EditTerms}"
+                                        IsVisible="{Binding CodeListExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Delete}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCodeListCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText Delete}"
+                                        IsDanger="True"
+                                        IsVisible="{Binding CodeListExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Edit}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditDictionaryCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText OpenInEditor}"
+                                        IsVisible="{Binding DictionaryExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Delete}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteDictionaryCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText Delete}"
+                                        IsDanger="True"
+                                        IsVisible="{Binding DictionaryExist}" />
+                                </buttons:ButtonGroup>
                             </DataTemplate>
                         </customGrid:FloatingBar.FloatingBarTemplate>
                     </customGrid:DataGridAutoCompleteColumn>
@@ -282,7 +251,7 @@
                         IsReadOnly="False"
                         ItemsSource="{Binding SourceOptions}"
                         Width="120" />
-                    <customGrid:DataGridTextColumn
+                    <customGrid:DataGridPagesColumn
                         Binding="{Binding Pages}"
                         Header="Pages"
                         IsReadOnly="False"
@@ -302,7 +271,7 @@
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
-                                        Foreground="#1677ff"
+                                        Foreground="{DynamicResource PatChesLinkBrush}"
                                         HorizontalAlignment="Left"
                                         Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
@@ -311,64 +280,39 @@
                         </customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                         <customGrid:FloatingBar.FloatingBarTemplate>
                             <DataTemplate x:DataType="model:VariableDto">
-                                <Border
-                                    Background="White"
-                                    BorderBrush="{atom:SharedTokenResource ColorPrimary}"
-                                    BorderThickness="0.5"
-                                    BoxShadow="0 1 6 0 #18000000"
-                                    CornerRadius="4"
-                                    Padding="2">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AddMethodCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Add New"
-                                            IsVisible="{Binding !MethodExist}"
-                                            SizeType="Small" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditMethodCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Open in Editor"
-                                            IsVisible="{Binding MethodExist}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding MethodExist}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AssignMethodVariablesCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Link Variables"
-                                            IsVisible="{Binding MethodExist}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding MethodExist}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AssignMethodValueLevelsCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Link ValueLevels"
-                                            IsVisible="{Binding MethodExist}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding MethodExist}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteMethodCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Delete"
-                                            IsDanger="True"
-                                            IsVisible="{Binding MethodExist}"
-                                            SizeType="Small" />
-                                    </StackPanel>
-                                </Border>
+                                <buttons:ButtonGroup Label="{loc:UiText Actions}" Size="Small" Variant="Solid">
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Plus}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AddMethodCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText AddNew}"
+                                        IsVisible="{Binding !MethodExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Edit}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditMethodCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText OpenInEditor}"
+                                        IsVisible="{Binding MethodExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Link}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AssignMethodVariablesCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText LinkVariables}"
+                                        IsVisible="{Binding MethodExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Link}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AssignMethodValueLevelsCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText LinkValueLevels}"
+                                        IsVisible="{Binding MethodExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Delete}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteMethodCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText Delete}"
+                                        IsDanger="True"
+                                        IsVisible="{Binding MethodExist}" />
+                                </buttons:ButtonGroup>
                             </DataTemplate>
                         </customGrid:FloatingBar.FloatingBarTemplate>
                     </customGrid:DataGridAutoCompleteColumn>
@@ -403,7 +347,7 @@
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
-                                        Foreground="#1677ff"
+                                        Foreground="{DynamicResource PatChesLinkBrush}"
                                         HorizontalAlignment="Left"
                                         Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
@@ -412,64 +356,39 @@
                         </customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                         <customGrid:FloatingBar.FloatingBarTemplate>
                             <DataTemplate x:DataType="model:VariableDto">
-                                <Border
-                                    Background="White"
-                                    BorderBrush="{atom:SharedTokenResource ColorPrimary}"
-                                    BorderThickness="0.5"
-                                    BoxShadow="0 1 6 0 #18000000"
-                                    CornerRadius="4"
-                                    Padding="2">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AddCommentCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Add New"
-                                            IsVisible="{Binding !CommentExist}"
-                                            SizeType="Small" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditCommentCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Open in Editor"
-                                            IsVisible="{Binding CommentExist}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding CommentExist}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AssignCommentVariablesCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Link Variables"
-                                            IsVisible="{Binding CommentExist}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding CommentExist}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AssignCommentValueLevelsCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Link ValueLevels"
-                                            IsVisible="{Binding CommentExist}"
-                                            SizeType="Small" />
-                                        <atom:VerticalSeparator
-                                            Height="18"
-                                            IsVisible="{Binding CommentExist}"
-                                            VerticalAlignment="Center" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCommentCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Delete"
-                                            IsDanger="True"
-                                            IsVisible="{Binding CommentExist}"
-                                            SizeType="Small" />
-                                    </StackPanel>
-                                </Border>
+                                <buttons:ButtonGroup Label="{loc:UiText Actions}" Size="Small" Variant="Solid">
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Plus}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AddCommentCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText AddNew}"
+                                        IsVisible="{Binding !CommentExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Edit}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).EditCommentCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText OpenInEditor}"
+                                        IsVisible="{Binding CommentExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Link}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AssignCommentVariablesCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText LinkVariables}"
+                                        IsVisible="{Binding CommentExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Link}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).AssignCommentValueLevelsCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText LinkValueLevels}"
+                                        IsVisible="{Binding CommentExist}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Delete}"
+                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCommentCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText Delete}"
+                                        IsDanger="True"
+                                        IsVisible="{Binding CommentExist}" />
+                                </buttons:ButtonGroup>
                             </DataTemplate>
                         </customGrid:FloatingBar.FloatingBarTemplate>
                     </customGrid:DataGridAutoCompleteColumn>
@@ -489,32 +408,33 @@
                 Spacing="15"
                 VerticalAlignment="Center">
                 <atom:Button
-                    ButtonType="Primary"
+                    Color="Default"
                     Command="{Binding SaveCommand}"
-                    Content="Save"
+                    Content="{loc:UiText Save}"
                     IsEnabled="{Binding HasChanges}"
                     SizeType="Middle"
-                    atom:ToolTip.Tip="Save(Ctrl+S)" />
+                    Variant="Solid"
+                    arc:Tooltip.Tip="{loc:UiText SaveShortcutTip}" />
 
                 <atom:Button
                     ButtonType="Primary"
                     Command="{Binding DiscardCommand}"
-                    Content="Discard"
+                    Content="{loc:UiText Discard}"
                     IsDanger="True"
                     IsEnabled="{Binding HasChanges}"
                     SizeType="Middle"
-                    atom:ToolTip.Tip="Discard(Esc)" />
+                    arc:Tooltip.Tip="{loc:UiText DiscardShortcutTip}" />
             </StackPanel>
         </Grid>
 
-        <Border Background="White" IsVisible="{Binding ShowLoading, FallbackValue=True}">
+        <Border Background="{DynamicResource PatChesSurfaceBrush}" IsVisible="{Binding ShowLoading, FallbackValue=True}">
             <atom:Skeleton
                 HorizontalAlignment="Stretch"
                 IsActive="True"
                 IsLoading="True"
                 ParagraphRows="10"
                 VerticalAlignment="Stretch">
-                <Border Background="White" />
+                <Border Background="{DynamicResource PatChesSurfaceBrush}" />
             </atom:Skeleton>
         </Border>
     </Grid>

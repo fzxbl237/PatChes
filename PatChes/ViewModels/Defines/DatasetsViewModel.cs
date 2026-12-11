@@ -19,14 +19,15 @@ using PatChes.Models.Dto;
 using PatChes.Models.Enums;
 using PatChes.Services;
 using PatChes.Services.Interface;
+using PatChes.Validations;
 using PatChes.ViewModels.Dialogs;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using DynamicData;
 using DynamicData.Binding;
 using FluentValidation;
 using LiteDB;
-using MapsterMapper;
 using PatChes.Messages;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
@@ -46,11 +47,12 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     private readonly IDialogHostService _dialogHostService;
     private readonly PatChes.Services.IDialogService _dialogService;
     private readonly ICurrentProjectService _currentProjectService;
-    private readonly IMapper _mapper;
+    private readonly IProjectConfigService _projectConfigService;
     private readonly IValidator<DatasetDto> _validator;
     private readonly ILookupStore _lookupStore;
     private readonly ILiteDatabase _liteDatabase;
     private readonly ISdtmXptImportService _sdtmXptImportService;
+    private readonly ISdtmDefineSpecImportService _sdtmDefineSpecImportService;
     public AvaloniaList<string> YesNoOptions { get; set; } = [.. ConstantOptions.YesNoOptions];
     public AvaloniaList<string> Classes { get; set; } = [];
     public AvaloniaList<string> Standards { get; set; } = [];
@@ -65,6 +67,9 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     private readonly SourceCache<DatasetDto, int> _sourceCache = new(o => o.Id);
     private readonly ReadOnlyObservableCollection<DatasetDto> _datasets;
     private IDisposable? _activeProjectRefresh;
+    private int? _projectWithStandardLabelsDisabled;
+    private bool _checkEmptyStateAfterLoad;
+    private bool _isPromptingEmptyState;
     public ReadOnlyObservableCollection<DatasetDto> Datasets => _datasets;
 
     public DatasetsViewModel(
@@ -78,11 +83,12 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         ICurrentProjectService currentProjectService,
         IDialogHostService dialogHostService,
         PatChes.Services.IDialogService dialogService,
-        IMapper mapper,
         IValidator<DatasetDto> validator,
         ILookupStore lookupStore,
         ILiteDatabase liteDatabase,
-        ISdtmXptImportService sdtmXptImportService)
+        ISdtmXptImportService sdtmXptImportService,
+        ISdtmDefineSpecImportService sdtmDefineSpecImportService,
+        IProjectConfigService projectConfigService)
     {
         _messageService = messageService;
         _notificationService = notificationService;
@@ -92,13 +98,14 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         _commentService = commentService;
         _referenceDeletionService = referenceDeletionService;
         _currentProjectService = currentProjectService;
+        _projectConfigService = projectConfigService;
         _dialogHostService = dialogHostService;
         _dialogService = dialogService;
-        _mapper = mapper;
         _validator = validator;
         _lookupStore = lookupStore;
         _liteDatabase = liteDatabase;
         _sdtmXptImportService = sdtmXptImportService;
+        _sdtmDefineSpecImportService = sdtmDefineSpecImportService;
         CommentOptionsLoader = CommentOptionsAsyncLoader.ForPlain(commentService);
 
         var errorFilter = this.WhenValueChanged(viewModel => viewModel.IsErrorOnly)
@@ -121,14 +128,44 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         ShowLoading = true;
     }
 
+    internal enum EmptyDatasetsNavigationAction
+    {
+        None,
+        PromptUploadSdtmXpts,
+        PromptGenerateDefineSpec
+    }
+
+    internal static EmptyDatasetsNavigationAction DetermineEmptyDatasetsAction(
+        int datasetCount,
+        CdiscDataType dataType,
+        int projectId,
+        int uploadedSdtmFileCount)
+    {
+        if (datasetCount > 0 || dataType != CdiscDataType.Sdtm || projectId <= 0)
+            return EmptyDatasetsNavigationAction.None;
+
+        return uploadedSdtmFileCount > 0
+            ? EmptyDatasetsNavigationAction.PromptGenerateDefineSpec
+            : EmptyDatasetsNavigationAction.PromptUploadSdtmXpts;
+    }
+
     private async Task RefreshForCurrentProjectAsync(CancellationToken cancellationToken)
     {
+        var shouldCheckEmptyState = false;
         await ExecuteLoadingAsync(async () =>
         {
             ShowLoading = true;
             try
             {
                 await LoadDatasetsAsync(cancellationToken);
+                if (!cancellationToken.IsCancellationRequested && _checkEmptyStateAfterLoad)
+                {
+                    _checkEmptyStateAfterLoad = false;
+                    shouldCheckEmptyState = IsPageActive &&
+                                            _sourceCache.Count == 0 &&
+                                            _currentProjectService.CdiscDataType == CdiscDataType.Sdtm &&
+                                            _currentProjectService.CurrentProject is { Id: > 0 };
+                }
             }
             catch (OperationCanceledException)
             {
@@ -145,6 +182,101 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
                     ShowLoading = false;
             }
         });
+
+        if (shouldCheckEmptyState &&
+            !cancellationToken.IsCancellationRequested &&
+            _currentProjectService.CurrentProject is { Id: > 0 } currentProject)
+        {
+            var projectId = currentProject.Id;
+            Dispatcher.UIThread.Post(
+                () => HandleEmptyDatasetsOnNavigationAsync(projectId).AwaitWithOpt(),
+                DispatcherPriority.Background);
+        }
+    }
+
+    private bool IsDefineGenerationBusy =>
+        _sdtmDefineSpecImportService.IsImporting || _sdtmDefineSpecImportService.IsClearingProject;
+
+    private async Task HandleEmptyDatasetsOnNavigationAsync(int projectId)
+    {
+        if (_isPromptingEmptyState ||
+            IsDefineGenerationBusy ||
+            !IsPageActive ||
+            _sourceCache.Count > 0 ||
+            _currentProjectService.CdiscDataType != CdiscDataType.Sdtm ||
+            _currentProjectService.CurrentProject?.Id != projectId)
+        {
+            return;
+        }
+
+        _isPromptingEmptyState = true;
+        try
+        {
+            var sdtmFiles = await Task.Run(() =>
+                _liteDatabase.GetCollection<ProjectFile>("project_files")
+                    .Query()
+                    .Where(file => file.ProjectId == projectId && file.FileType == ProjectFileType.Sdtm)
+                    .OrderByDescending(file => file.UploadedAt)
+                    .ToList());
+
+            if (!IsPageActive ||
+                IsDefineGenerationBusy ||
+                _sourceCache.Count > 0 ||
+                _currentProjectService.CdiscDataType != CdiscDataType.Sdtm ||
+                _currentProjectService.CurrentProject?.Id != projectId)
+            {
+                return;
+            }
+
+            var action = DetermineEmptyDatasetsAction(
+                _sourceCache.Count,
+                _currentProjectService.CdiscDataType,
+                projectId,
+                sdtmFiles.Count);
+
+            if (action == EmptyDatasetsNavigationAction.PromptUploadSdtmXpts)
+            {
+                var goToFiles = await UiDialog.ConfirmAsync(
+                    UiText.Get(UiTextKey.EmptyDatasetsNoSdtmPrompt),
+                    UiText.Get(UiTextKey.EmptyDatasetsNoSdtmTitle));
+                if (goToFiles)
+                {
+                    WeakReferenceMessenger.Default.Send(new NavigateToFilesMessage(ProjectFileType.Sdtm));
+                }
+
+                return;
+            }
+
+            if (action == EmptyDatasetsNavigationAction.PromptGenerateDefineSpec)
+            {
+                var generateSpec = await UiDialog.ConfirmAsync(
+                    string.Format(UiText.Get(UiTextKey.EmptyDatasetsGenerateSpecPrompt), sdtmFiles.Count),
+                    UiText.Get(UiTextKey.EmptyDatasetsGenerateSpecTitle));
+                if (!generateSpec ||
+                    _currentProjectService.CurrentProject?.Id != projectId ||
+                    IsDefineGenerationBusy)
+                {
+                    return;
+                }
+
+                ShowLoading = true;
+                try
+                {
+                    var importedCount = await _sdtmDefineSpecImportService.ImportAsync(projectId, sdtmFiles);
+                    if (importedCount == 0)
+                        ShowLoading = false;
+                }
+                catch (Exception exception)
+                {
+                    ShowLoading = false;
+                    _notificationService.Error($"Generate Define Spec failed: {exception.Message}");
+                }
+            }
+        }
+        finally
+        {
+            _isPromptingEmptyState = false;
+        }
     }
 
     private void DatasetDtoOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -182,36 +314,46 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         switch (propertyName)
         {
             case nameof(DatasetDto.Name):
-                MarkDuplicates();
-                await _validator.ValidateDtoAsync(datasetDto, nameof(DatasetDto.Name), nameof(DatasetDto.Standard));
+            {
+                var changedDuplicateRows = MarkDuplicates(_sourceCache.Items);
+                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.Name), nameof(DatasetDto.Standard), nameof(DatasetDto.Label));
+                foreach (var affected in changedDuplicateRows)
+                {
+                    if (!ReferenceEquals(affected, datasetDto))
+                        await ValidateDatasetAsync(affected, nameof(DatasetDto.Name));
+                }
                 break;
+            }
             case nameof(DatasetDto.Standard):
-                await _validator.ValidateDtoAsync(datasetDto, nameof(DatasetDto.Name));
+                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.Name));
                 break;
             case nameof(DatasetDto.Label):
-                await _validator.ValidateDtoAsync(datasetDto, nameof(DatasetDto.Label));
+                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.Label));
                 break;
             case nameof(DatasetDto.Class):
-                await _validator.ValidateDtoAsync(datasetDto, nameof(DatasetDto.Class));
+                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.Class));
                 break;
             case nameof(DatasetDto.SubClass):
-                await _validator.ValidateDtoAsync(datasetDto, nameof(DatasetDto.SubClass));
+                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.SubClass));
                 break;
             case nameof(DatasetDto.Repeating):
-                await _validator.ValidateDtoAsync(datasetDto, nameof(DatasetDto.Repeating));
+                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.Repeating));
                 break;
             case nameof(DatasetDto.HasNoData):
-                await _validator.ValidateDtoAsync(
+                await ValidateDatasetAsync(
                     datasetDto,
                     nameof(DatasetDto.HasNoData),
                     nameof(DatasetDto.CommentUniqueId));
                 break;
             case nameof(DatasetDto.CommentUniqueId):
                 HandleCommentUniqueIdChanged(datasetDto);
-                await _validator.ValidateDtoAsync(datasetDto, nameof(DatasetDto.CommentUniqueId));
+                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.CommentUniqueId));
                 break;
         }
     }
+
+    private Task ValidateDatasetAsync(DatasetDto dataset, params string[] propertyNames) =>
+        _validator.ValidateMetadataDtoAsync(dataset, dataset.ProjectId != _projectWithStandardLabelsDisabled, null, propertyNames);
 
     private void HandleCommentUniqueIdChanged(DatasetDto datasetDto)
     {
@@ -238,12 +380,38 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         datasetDto.PropertyChanged -= DatasetDtoOnPropertyChanged;
     }
 
-    private void MarkDuplicates()
+    private static List<DatasetDto> MarkDuplicates(IEnumerable<DatasetDto> datasets)
     {
-        _sourceCache.Items.MarkDuplicates(
-            dataset => dataset.Name ?? string.Empty,
-            (dataset, isDuplicate) => dataset.IsDuplicate = isDuplicate,
-            key => !string.IsNullOrWhiteSpace(key));
+        var list = datasets as IList<DatasetDto> ?? datasets.ToList();
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var dataset in list)
+        {
+            var key = dataset.Name?.Trim();
+            if (string.IsNullOrEmpty(key))
+                continue;
+            counts[key] = counts.TryGetValue(key, out var count) ? count + 1 : 1;
+        }
+
+        var changed = new List<DatasetDto>();
+        foreach (var dataset in list)
+        {
+            var key = dataset.Name?.Trim();
+            var isDuplicate = !string.IsNullOrEmpty(key) && counts.TryGetValue(key, out var count) && count > 1;
+            if (dataset.IsDuplicate != isDuplicate)
+            {
+                dataset.IsDuplicate = isDuplicate;
+                changed.Add(dataset);
+            }
+        }
+
+        return changed;
+    }
+
+    private async Task RefreshDuplicatesValidationAsync()
+    {
+        var changedDuplicateRows = MarkDuplicates(_sourceCache.Items);
+        foreach (var affected in changedDuplicateRows)
+            await ValidateDatasetAsync(affected, nameof(DatasetDto.Name));
     }
 
     public Task LoadDatasetsAsync() => LoadDatasetsAsync(CancellationToken.None);
@@ -252,20 +420,31 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     {
         // SQLite 的 async API 实际同步执行，查询与逐行校验必须离开 UI 线程，否则切换 Project 时界面会冻结。
         // 此处的 DTO 尚未进入 _sourceCache，也未订阅 PropertyChanged，因此后台线程上校验不会触碰任何 UI 绑定。
-        var list = await Task.Run(async () =>
+        var (list, projectWithStandardLabelsDisabled) = await Task.Run(async () =>
         {
             var datasets = await _datasetService.GetAllDatasetsAsync();
             cancellationToken.ThrowIfCancellationRequested();
-            foreach (var datasetDto in datasets)
+            var config = datasets.Count == 0 ? null : await _projectConfigService.GetByProjectIdAsync(datasets[0].ProjectId);
+            var validateStandardLabels = config?.ValidateStandardLabels ?? true;
+            MarkDuplicates(datasets);
+            if (_validator is DatasetValidator datasetValidator)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                await _validator.ValidateDtoAsync(datasetDto);
+                await datasetValidator.ValidateNavigationRowsAsync(datasets, cancellationToken, validateStandardLabels);
+            }
+            else
+            {
+                foreach (var datasetDto in datasets)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await _validator.ValidateMetadataDtoAsync(datasetDto, validateStandardLabels, null);
+                }
             }
 
-            return datasets;
+            return (datasets, validateStandardLabels ? null : config?.ProjectId);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
+        _projectWithStandardLabelsDisabled = projectWithStandardLabelsDisabled;
 
         foreach (var datasetDto in Datasets)
             UnregisterDatasetDtoPropertyChanged(datasetDto);
@@ -278,7 +457,6 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
             cache.Clear();
             cache.AddOrUpdate(list);
         });
-        MarkDuplicates();
         HasChanges = false;
         var cacheCount = _sourceCache.Count;
     }
@@ -336,8 +514,8 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     {
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Dataset" },
-            { "Message", $"Are you sure you want to delete dataset {dataset.Name}?" }
+            { "Title", UiText.Get(UiTextKey.DeleteDatasetTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteDatasetMessage), dataset.Name) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;
@@ -345,7 +523,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         UnregisterDatasetDtoPropertyChanged(dataset);
         await _datasetService.DeleteDatasetAsync(dataset);
         _sourceCache.Remove(dataset);
-        MarkDuplicates();
+        await RefreshDuplicatesValidationAsync();
         HasChanges = true;
         _messageService.Success("Dataset deleted successfully.");
     }
@@ -362,8 +540,8 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Selected Datasets" },
-            { "Message", $"Are you sure you want to delete {selectedDatasets.Count} selected dataset(s)?" }
+            { "Title", UiText.Get(UiTextKey.DeleteSelectedDatasetsTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteSelectedDatasetsMessage), selectedDatasets.Count) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;
@@ -375,7 +553,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         }
 
         _sourceCache.Remove(selectedDatasets);
-        MarkDuplicates();
+        await RefreshDuplicatesValidationAsync();
         HasChanges = true;
         _notificationService.Success($"{selectedDatasets.Count} dataset(s) deleted successfully.");
     }
@@ -419,6 +597,19 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
+    private async Task ReorderKeyVariablesAsync(DatasetDto dataset)
+    {
+        var result = await _dialogHostService.ShowDialogAsync(
+            "ReorderKeyVariables",
+            new DialogParameters { { "DatasetDto", dataset } });
+        if (result.Result == DialogButtonResult.Yes &&
+            result.Parameters?.TryGetValue<string>("KeyVariables", out var keyVariables) == true)
+        {
+            dataset.KeyVariables = keyVariables;
+        }
+    }
+
+    [RelayCommand]
     private async Task AddCommentAsync(DatasetDto dataset)
     {
         var result = await _dialogService.ShowAddCommentModelAsync($"COM.{dataset.Name}");
@@ -427,7 +618,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
             return;
 
         var entity = await _commentService.InsertCommentAsync(comment);
-        dataset.Comment = _mapper.Map<Comment>(entity);
+        dataset.Comment = entity.ToEntity();
         dataset.CommentId = entity.Id;
         dataset.CommentUniqueId = entity.UniqueId;
         await _datasetService.UpdateDatasetAsync(dataset);
@@ -440,7 +631,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         if (dataset.Comment == null)
             return;
 
-        var result = await _dialogService.ShowEditCommentModelAsync(_mapper.Map<CommentDto>(dataset.Comment));
+        var result = await _dialogService.ShowEditCommentModelAsync(dataset.Comment.ToDto());
         if (result.Result != DialogButtonResult.Yes ||
             !result.Parameters.TryGetValue<CommentDto>("Model", out var model))
             return;
@@ -656,6 +847,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
 
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
+        _checkEmptyStateAfterLoad = false;
         await base.OnNavigatedFromAsync(navigationContext);
 
         foreach (var datasetDto in Datasets)
@@ -665,6 +857,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     public override async Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
         await base.OnNavigatedToAsync(navigationContext);
+        _checkEmptyStateAfterLoad = true;
         _activeProjectRefresh?.Dispose();
         _activeProjectRefresh = null;
 

@@ -1,9 +1,9 @@
 using System.Threading.Tasks;
 using System.Threading;
-using System;
 using System.Collections.Generic;
+using System.Linq;
 using AtomUI.Controls;
-using PatChes.Models;
+using PatChes.Extensions;
 using PatChes.Models.Dto;
 using PatChes.Services;
 using PatChes.Validations.Form;
@@ -21,7 +21,7 @@ public partial class EditProjectViewModel : DialogViewModelBase
     private readonly FormProjectValidator _formProjectValidator;
 
     [ObservableProperty]
-    private ProjectDto _project = new(){SdtmIgVersion = SdtmIgVersion.SDTMIG3_4,AdamIgVersion = AdamIgVersion.ADAMIG1_3};
+    private ProjectDto _project = new();
     
     
     [ObservableProperty] 
@@ -39,12 +39,13 @@ public partial class EditProjectViewModel : DialogViewModelBase
     [ObservableProperty]
     private string? _title;
 
-    public SdtmIgVersion[] SdtmIgVersions => Enum.GetValues<SdtmIgVersion>();
-    public AdamIgVersion[] AdamIgVersions => Enum.GetValues<AdamIgVersion>();
-    public Language[] Languages => Enum.GetValues<Language>();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasValidationError))]
+    private string? _validationError;
 
-    
-    public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
+    public bool HasValidationError => !string.IsNullOrWhiteSpace(ValidationError);
+
+    public override Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
         if (parameters.ContainsKey("Title"))
@@ -52,7 +53,7 @@ public partial class EditProjectViewModel : DialogViewModelBase
 
         if (parameters.ContainsKey("Project"))
         {
-            Project = parameters.GetValue<ProjectDto>("Project");
+            Project = parameters.GetValue<ProjectDto>("Project").CopyForEdit();
         }
 
         if (parameters.ContainsKey("IsNotEditMode"))
@@ -62,12 +63,23 @@ public partial class EditProjectViewModel : DialogViewModelBase
         _formProjectValidator.Validator = _validator;
         _formProjectValidator.ProjectDto = Project;
         
+        Validators.Clear();
         Validators.Add(_formProjectValidator);
+        ValidationError = null;
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
-    private void Confirm()
+    private async Task ConfirmAsync()
     {
+        ValidationError = null;
+        var validation = await _validator.ValidateAsync(Project);
+        if (!validation.IsValid)
+        {
+            ValidationError = validation.Errors.First().ErrorMessage;
+            return;
+        }
+
         Close(new DialogHostResult
         {
             Result = DialogButtonResult.Yes,

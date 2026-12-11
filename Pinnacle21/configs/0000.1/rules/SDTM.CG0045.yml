@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --ENTPT
+      operator: non_empty
+    - name: --ENRTPT
+      operator: empty
+Citations:
+  - Cited Guidance: --> The description or date and/or time of a time point that acts
+      as a fixed reference for characterizing the end of an observation. This is the
+      sponsor-defined reference point referred to by --ENRTPT.
+    Document: Model v2.0
+    Item: --ENTPT
+    Section: Timing
+Core:
+  Id: CDISC.SDTMIG.CG0045
+  Version: '1'
+Description: Raise an error when --ENTPT is completed and --ENRTPT is not completed.
+Outcome:
+  Message: --ENTPT is completed, but --ENRTPT is not completed.
+  Output Variables:
+    - --ENRTPT
+    - --ENTPT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0045
+      Version: '1'
+    Version: '2.0'
+Rule Type: Consistency
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

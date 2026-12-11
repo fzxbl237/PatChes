@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Pinnacle21.Validator</RootNamespace>
+    <AssemblyName>Pinnacle21.Validator.Data</AssemblyName>
+    <Version>4.10.0</Version>
+  </PropertyGroup>
+</Project>

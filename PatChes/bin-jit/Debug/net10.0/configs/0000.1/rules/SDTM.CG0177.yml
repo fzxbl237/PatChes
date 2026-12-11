@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: IESTRESC
+      operator: not_equal_to
+      value: IEORRES
+Citations:
+  - Cited Guidance: Response to Inclusion/Exclusion criterion result in standard format
+    Document: SDTMIG v3.4
+    Item: ""
+    Section: 6.3.4
+Core:
+  Id: CDISC.SDTMIG.CG0177
+  Version: '1'
+Description: IESTRESC is not equal to IEORRES
+Outcome:
+  Message: IESTRESC is not equal to IEORRES
+  Output Variables:
+    - IEORRES
+    - IESTRESC
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0177
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - IE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

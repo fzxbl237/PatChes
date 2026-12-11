@@ -14,5 +14,9 @@ public interface IProjectService
     Task<bool> ProjectCodeExistsAsync(string? projectCode);
     Task<ProjectDto> InsertProjectAsync(Project project);
     Task<ProjectDto> InsertProjectAsync(ProjectDto projectDto);
+    Task<ProjectDto> CreateProjectAsync(
+        ProjectDto projectDto,
+        ProjectConfigDto configDto,
+        IReadOnlyList<PendingProjectFileUpload>? files = null);
     Task<int> SaveProjectsAsync(List<ProjectDto> projects);
 }

@@ -111,20 +111,6 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
             return;
         }
 
-        var duplicateFlagProperty = e.PropertyName switch
-        {
-            nameof(DictionaryDto.IsUniqueIdDuplicate) => nameof(DictionaryDto.UniqueId),
-            nameof(DictionaryDto.IsNameDuplicate) => nameof(DictionaryDto.Name),
-            nameof(DictionaryDto.IsDictionaryNameDuplicate) => nameof(DictionaryDto.DictionaryName),
-            _ => null
-        };
-
-        if (duplicateFlagProperty != null)
-        {
-            Observable.StartAsync(() => _validator.ValidateDtoAsync(dictionaryDto, duplicateFlagProperty));
-            return;
-        }
-
         if (e.PropertyName is not (
                 nameof(DictionaryDto.UniqueId) or
                 nameof(DictionaryDto.Name) or
@@ -140,18 +126,27 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
             switch (e.PropertyName)
             {
                 case nameof(DictionaryDto.UniqueId):
-                    MarkDuplicates();
+                {
+                    var changed = MarkDuplicates(_allDictionaries);
                     await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.UniqueId));
+                    await RevalidateDuplicateChangesAsync(changed, dictionaryDto, nameof(DictionaryDto.UniqueId));
                     break;
+                }
                 case nameof(DictionaryDto.Name):
-                    MarkDuplicates();
+                {
+                    var changed = MarkDuplicates(_allDictionaries);
                     await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.Name));
+                    await RevalidateDuplicateChangesAsync(changed, dictionaryDto, nameof(DictionaryDto.Name));
                     break;
+                }
                 case nameof(DictionaryDto.DictionaryName):
-                    MarkDuplicates();
+                {
+                    var changed = MarkDuplicates(_allDictionaries);
                     // DictionaryName 变了，Version 的标准写法判断也跟着变，两个一起校验。
                     await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.DictionaryName), nameof(DictionaryDto.Version));
+                    await RevalidateDuplicateChangesAsync(changed, dictionaryDto, nameof(DictionaryDto.DictionaryName));
                     break;
+                }
                 case nameof(DictionaryDto.Version):
                     await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.Version));
                     break;
@@ -215,7 +210,7 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         await _dictionaryService.DeleteDictionaryAsync(dictionary, clearReferences.Value);
         UnregisterDictionaryDtoPropertyChanged(dictionary);
         _allDictionaries.Remove(dictionary);
-        MarkDuplicates();
+        await RefreshDuplicatesValidationAsync();
         RefreshDictionaries();
         _messageService.Success("Dictionary deleted successfully.");
     }
@@ -232,8 +227,8 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Selected Dictionaries" },
-            { "Message", $"Are you sure you want to delete {selectedDictionaries.Count} selected dictionary item(s)?" }
+            { "Title", UiText.Get(UiTextKey.DeleteSelectedDictionariesTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteSelectedDictionariesMessage), selectedDictionaries.Count) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;
@@ -245,7 +240,7 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
             _allDictionaries.Remove(dictionary);
         }
 
-        MarkDuplicates();
+        await RefreshDuplicatesValidationAsync();
         RefreshDictionaries();
         _notificationService.Success($"{selectedDictionaries.Count} dictionary item(s) deleted successfully.");
     }
@@ -344,6 +339,7 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
             var dictionaries = await _dictionaryService.GetAllDictionaryDtosAsync();
             cancellationToken.ThrowIfCancellationRequested();
             await ApplyReferencedFlagsAsync(dictionaries);
+            MarkDuplicates(dictionaries);
             foreach (var dictionaryDto in dictionaries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -363,7 +359,6 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 
         _allDictionaries.Clear();
         _allDictionaries.AddRange(list);
-        MarkDuplicates();
         RefreshDictionaries();
         HasChanges = false;
     }
@@ -438,28 +433,64 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         // };
     }
 
-    private void MarkDuplicates()
+    private static (List<DictionaryDto> UniqueIdChanged, List<DictionaryDto> NameChanged, List<DictionaryDto> DictionaryNameChanged)
+        MarkDuplicates(IEnumerable<DictionaryDto> items)
     {
-        foreach (var dictionary in _allDictionaries)
+        var dictionaries = items as IList<DictionaryDto> ?? items.ToList();
+        var uniqueIdChanged = dictionaries.SyncDuplicates(
+            o => o.UniqueId?.Trim() ?? string.Empty,
+            o => o.IsUniqueIdDuplicate,
+            (dictionary, isDuplicate) => dictionary.IsUniqueIdDuplicate = isDuplicate,
+            key => key.Length > 0,
+            StringComparer.OrdinalIgnoreCase);
+
+        var nameChanged = dictionaries.SyncDuplicates(
+            o => o.Name?.Trim() ?? string.Empty,
+            o => o.IsNameDuplicate,
+            (dictionary, isDuplicate) => dictionary.IsNameDuplicate = isDuplicate,
+            key => key.Length > 0,
+            StringComparer.OrdinalIgnoreCase);
+
+        var dictionaryNameChanged = dictionaries.SyncDuplicates(
+            o => o.DictionaryName?.Trim() ?? string.Empty,
+            o => o.IsDictionaryNameDuplicate,
+            (dictionary, isDuplicate) => dictionary.IsDictionaryNameDuplicate = isDuplicate,
+            key => key.Length > 0,
+            StringComparer.OrdinalIgnoreCase);
+
+        return (uniqueIdChanged, nameChanged, dictionaryNameChanged);
+    }
+
+    private async Task RefreshDuplicatesValidationAsync()
+    {
+        var changed = MarkDuplicates(_allDictionaries);
+        await RevalidateDuplicateChangesAsync(changed);
+    }
+
+    private async Task RevalidateDuplicateChangesAsync(
+        (List<DictionaryDto> UniqueIdChanged, List<DictionaryDto> NameChanged, List<DictionaryDto> DictionaryNameChanged) changed,
+        DictionaryDto? exclude = null,
+        string? excludeProperty = null)
+    {
+        foreach (var affected in changed.UniqueIdChanged)
         {
-            dictionary.IsUniqueIdDuplicate = false;
-            dictionary.IsNameDuplicate = false;
-            dictionary.IsDictionaryNameDuplicate = false;
+            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(DictionaryDto.UniqueId)))
+                continue;
+            await _validator.ValidateDtoAsync(affected, nameof(DictionaryDto.UniqueId));
         }
 
-        _allDictionaries.MarkDuplicates(
-            o => o.UniqueId ?? string.Empty,
-            (dictionary, isDuplicate) => dictionary.IsUniqueIdDuplicate = isDuplicate,
-            key => !string.IsNullOrWhiteSpace(key));
+        foreach (var affected in changed.NameChanged)
+        {
+            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(DictionaryDto.Name)))
+                continue;
+            await _validator.ValidateDtoAsync(affected, nameof(DictionaryDto.Name));
+        }
 
-        _allDictionaries.MarkDuplicates(
-            o => o.Name ?? string.Empty,
-            (dictionary, isDuplicate) => dictionary.IsNameDuplicate = isDuplicate,
-            key => !string.IsNullOrWhiteSpace(key));
-
-        _allDictionaries.MarkDuplicates(
-            o => o.DictionaryName ?? string.Empty,
-            (dictionary, isDuplicate) => dictionary.IsDictionaryNameDuplicate = isDuplicate,
-            key => !string.IsNullOrWhiteSpace(key));
+        foreach (var affected in changed.DictionaryNameChanged)
+        {
+            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(DictionaryDto.DictionaryName)))
+                continue;
+            await _validator.ValidateDtoAsync(affected, nameof(DictionaryDto.DictionaryName));
+        }
     }
 }

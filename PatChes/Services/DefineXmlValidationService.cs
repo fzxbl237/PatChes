@@ -6,11 +6,14 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Linq;
+using LiteDB;
 using PatChes.Models;
+using PatChes.Models.Enums;
 using PatChes.Models.Settings;
 using PatChes.Services.Interface;
+using Pinnacle21.Validator.Api;
+using Pinnacle21.Validator.Api.Model;
 using SqlSugar;
-using Validator.Define;
 
 namespace PatChes.Services;
 
@@ -18,175 +21,391 @@ public sealed class DefineXmlValidationService(
     IDefineXmlExportService defineXmlExportService,
     ICurrentProjectService currentProjectService,
     SqlSugarScope sqlSugar,
+    ILiteDatabase liteDatabase,
     IDefineValidator defineValidator) : IDefineXmlValidationService
 {
     private const string EntityType = "Define";
+    private static readonly XNamespace XLink = "http://www.w3.org/1999/xlink";
+    private static readonly Regex StylesheetHrefPattern = new(
+        """href=["'](?<href>.*?)["']""",
+        RegexOptions.CultureInvariant);
+    private static readonly Regex EngineDisplayPattern = new(
+        @"^(?<agency>[A-Za-z]+)(?:\s+Legacy)?\s*\((?<version>[^)]+)\)$",
+        RegexOptions.CultureInvariant);
 
     public async Task<DefineXmlValidationResult> ValidateAsync()
     {
         var project = currentProjectService.CurrentProject
             ?? throw new InvalidOperationException("Please select a project before validating Define XML.");
         var cdiscDataType = currentProjectService.CdiscDataType;
-        await sqlSugar.Deleteable<DefineIssue>()
-            .Where(x => x.ProjectId == project.Id && x.CdiscDataType == cdiscDataType)
-            .ExecuteCommandAsync();
 
-        var xml = await defineXmlExportService.GenerateXmlAsync();
-        var (datasetLabels, variableLabels) = await LoadStandardCatalogAsync(cdiscDataType);
-        var codeListExtensible = await LoadCodeListExtensibleAsync();
-        var defineXmlTerminology = await LoadDefineXmlTerminologyAsync();
-        var validationResult = await Task.Run(() => defineValidator.Validate(xml, new DefineValidationOptions(
-            GetOdmSchemaPath(),
-            GetDefineSchemaPath(),
-            datasetLabels,
-            variableLabels,
-            codeListExtensible,
-            defineXmlTerminology)));
+        // SQLite and LiteDB do synchronous work, including waiting for locks. Keep the whole pipeline off the UI thread.
+        return await Task.Run(() => ValidateProjectAsync(project, cdiscDataType)).ConfigureAwait(false);
+    }
+
+    private async Task<DefineXmlValidationResult> ValidateProjectAsync(Project project, CdiscDataType cdiscDataType)
+    {
+        var projectConfig = await sqlSugar.GetConnectionScope("project")
+            .Queryable<ProjectConfig>()
+            .FirstAsync(x => x.ProjectId == project.Id)
+            ?? new ProjectConfig { ProjectId = project.Id };
+        var xml = await defineXmlExportService.GenerateXmlAsync(project, cdiscDataType);
+        var config = await CreateConfigurationAsync(xml, projectConfig);
+        var validationRoot = Path.Combine(Path.GetTempPath(), $"patches-define-{Guid.NewGuid():N}");
+        var sourceDirectory = Path.Combine(validationRoot, "source");
+        var sourcePath = Path.Combine(sourceDirectory, "define.xml");
+        ValidationResult validationResult;
+        try
+        {
+            Directory.CreateDirectory(sourceDirectory);
+            await File.WriteAllTextAsync(sourcePath, xml);
+            await StageReferencedFilesAsync(validationRoot, sourceDirectory, project.Id, cdiscDataType, xml);
+            using var validation = defineValidator.Prepare(new SourceOptions
+            {
+                Source = sourcePath,
+                Name = "DEFINE"
+            }, config);
+            validationResult = await validation.RunAsync();
+        }
+        finally
+        {
+            if (Directory.Exists(validationRoot))
+                Directory.Delete(validationRoot, recursive: true);
+        }
+
+        if (!validationResult.CompletedSuccessfully)
+            throw new InvalidOperationException("Define XML validation could not be completed.", validationResult.Cause);
         var now = DateTime.UtcNow;
         var contextResolver = DefineIssueContextResolver.Create(xml);
         var issues = validationResult.Diagnostics.Select(diagnostic =>
         {
-            var context = contextResolver.Resolve(diagnostic.Location);
+            var context = ResolveContext(diagnostic, contextResolver);
             return new DefineIssue
             {
                 ProjectId = project.Id,
-                CdiscDataType = currentProjectService.CdiscDataType,
+                CdiscDataType = cdiscDataType,
                 Domain = EntityType.ToUpperInvariant(),
                 Variables = context.Variables,
                 Values = context.Values,
-                Pinnacle21Id = diagnostic.RuleId,
-                Message = diagnostic.Message,
-                Severity = diagnostic.Severity == DefineDiagnosticSeverity.Error ? "Error" : "Warning",
+                Pinnacle21Id = diagnostic.Rule.Id,
+                Message = diagnostic.Rule.Message,
+                Severity = Severity(diagnostic),
                 CreatedAt = now,
                 UpdatedAt = now
             };
         }).ToList();
 
-        var projectDb = sqlSugar.GetConnectionScope("project");
-        await projectDb.Ado.UseTranAsync(async () =>
+        // Keep the writes on the same concrete provider as the transaction, even across awaits.
+        var projectDb = sqlSugar.GetConnectionScope("project").ScopedContext;
+        var transaction = await projectDb.Ado.UseTranAsync(async () =>
         {
             await projectDb.Deleteable<DefineIssue>()
                 .Where(x => x.ProjectId == project.Id &&
-                            x.CdiscDataType == currentProjectService.CdiscDataType)
+                            x.CdiscDataType == cdiscDataType)
                 .ExecuteCommandAsync();
 
             if (issues.Count > 0)
                 await projectDb.Insertable(issues).ExecuteCommandAsync();
         });
 
+        if (!transaction.IsSuccess)
+            throw new InvalidOperationException("Failed to save Define XML validation issues.", transaction.ErrorException);
+
         return new DefineXmlValidationResult(
-            validationResult.ErrorCount,
-            validationResult.WarningCount,
+            issues.Count(issue => issue.Severity == "Error"),
+            issues.Count(issue => issue.Severity == "Warning"),
             validationResult.Diagnostics.Select(diagnostic => new DefineXmlValidationIssue(
-                diagnostic.Location,
-                diagnostic.Message,
-                diagnostic.Severity == DefineDiagnosticSeverity.Error ? "Error" : "Warning",
-                diagnostic.RuleId)).ToList());
+                Location(diagnostic),
+                diagnostic.Rule.Message,
+                Severity(diagnostic),
+                diagnostic.Rule.Id)).ToList());
     }
 
-    private async Task<(IReadOnlyDictionary<string, string> DatasetLabels, IReadOnlyDictionary<string, string> VariableLabels)>
-        LoadStandardCatalogAsync(PatChes.Models.Enums.CdiscDataType cdiscDataType)
+    private async Task<ConfigOptions> CreateConfigurationAsync(string xml, ProjectConfig projectConfig)
     {
-        var datasetRows = await sqlSugar.AsTenant()
-            .QueryableWithAttr<DatasetTemplate>()
-            .Where(template => template.CdiscDataType == cdiscDataType && template.Name != null)
-            .Select(template => new { template.Name, template.Label })
-            .ToListAsync();
-        var datasetLabels = datasetRows
-            .Where(row => !string.IsNullOrWhiteSpace(row.Name) && !string.IsNullOrWhiteSpace(row.Label))
-            .GroupBy(row => row.Name!.Trim().ToUpperInvariant(), StringComparer.Ordinal)
-            .ToDictionary(
-                group => group.Key,
-                group => group.Select(row => row.Label!.Trim()).First(label => label.Length > 0),
-                StringComparer.Ordinal);
+        var (engineVersion, agency, engineDisplayName) = ParseEngine(projectConfig.ValidationEngine);
+        var sdtmCtVersion = string.IsNullOrWhiteSpace(projectConfig.SdtmCtVersion)
+            ? ProjectConfig.DefaultSdtmCtVersion
+            : projectConfig.SdtmCtVersion.Trim();
+        var configuredDataStandard = ResolveConfiguredDataStandard(engineVersion, projectConfig.DataStandardVersion);
 
-        var variableRows = await sqlSugar.AsTenant()
-            .QueryableWithAttr<VariableTemplate>()
-            .Where(template => template.CdiscDataType == cdiscDataType &&
-                               template.DatasetName != null &&
-                               template.VariableName != null)
-            .Select(template => new { template.DatasetName, template.VariableName, template.Label })
-            .ToListAsync();
-        var variableLabels = variableRows
-            .Where(row => !string.IsNullOrWhiteSpace(row.DatasetName) &&
-                          !string.IsNullOrWhiteSpace(row.VariableName) &&
-                          !string.IsNullOrWhiteSpace(row.Label))
-            .GroupBy(
-                row => row.DatasetName!.Trim().ToUpperInvariant() + "." + row.VariableName!.Trim().ToUpperInvariant(),
-                StringComparer.Ordinal)
-            .ToDictionary(
-                group => group.Key,
-                group => group.Select(row => row.Label!.Trim()).First(label => label.Length > 0),
-                StringComparer.Ordinal);
-
-        return (datasetLabels, variableLabels);
-    }
-
-    private async Task<IReadOnlyDictionary<string, string>> LoadCodeListExtensibleAsync()
-    {
-        var rows = await sqlSugar.AsTenant()
-            .QueryableWithAttr<CodeListReference>()
-            .Where(reference => !string.IsNullOrWhiteSpace(reference.Extensible))
-            .Select(reference => new { reference.CodeListRef, reference.CodeListCode, reference.Extensible })
-            .ToListAsync();
-
-        var extensible = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var row in rows)
+        XNamespace def = "http://www.cdisc.org/ns/def/v2.1";
+        var standards = XDocument.Parse(xml).Descendants(def + "Standard").ToList();
+        var standardFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+        var terminologyFiles = new Dictionary<string, string>(StringComparer.Ordinal);
+        var terminologies = new Dictionary<string, TerminologySet>(StringComparer.Ordinal);
+        var terminologyCache = new Dictionary<(bool Adam, string Version), TerminologySet?>();
+        foreach (var standard in standards)
         {
-            if (string.IsNullOrWhiteSpace(row.Extensible))
-                continue;
-            if (!string.IsNullOrWhiteSpace(row.CodeListRef))
-                extensible[row.CodeListRef] = row.Extensible!;
-            if (!string.IsNullOrWhiteSpace(row.CodeListCode))
-                extensible[row.CodeListCode] = row.Extensible!;
+            var oid = (string?)standard.Attribute("OID")
+                ?? throw new InvalidDataException("A Define XML standard is missing its OID.");
+            var version = (string?)standard.Attribute("Version") ?? string.Empty;
+            if ((string?)standard.Attribute("Type") == "IG")
+            {
+                var name = (string?)standard.Attribute("Name") switch
+                {
+                    "SDTMIG" => "SDTM-IG",
+                    "ADaMIG" => "ADaM-IG",
+                    var value => throw new InvalidDataException($"Unsupported implementation guide: {value}.")
+                };
+                var igFile = TryConfigurationFile(engineVersion, $"{name} {version} ({agency}).xml")
+                    ?? TryConfigurationFile(engineVersion, $"{name} {version} (FDA).xml")
+                    ?? configuredDataStandard
+                    ?? ConfigurationFile(engineVersion, $"{name} {version} ({agency}).xml");
+                standardFiles.Add(oid, igFile);
+            }
+            else if ((string?)standard.Attribute("Type") == "CT")
+            {
+                var publishingSet = (string?)standard.Attribute("PublishingSet");
+                if (publishingSet is not ("SDTM" or "ADaM"))
+                    throw new InvalidDataException($"Unsupported controlled terminology publishing set: {publishingSet}.");
+                if (publishingSet == "SDTM")
+                {
+                    var ctVersion = string.IsNullOrWhiteSpace(version)
+                        ? sdtmCtVersion
+                        : version.Trim();
+                    var sdtmTerminology = await TryLoadTerminologyAsync(ctVersion, adam: false, terminologyCache)
+                        ?? throw new InvalidDataException($"SDTM controlled terminology version '{ctVersion}' was not found in cdisc_setting.db.");
+                    terminologies.Add(oid, sdtmTerminology);
+                }
+                else
+                {
+                    var ctVersion = string.IsNullOrWhiteSpace(version) ? null : version.Trim();
+                    var adamTerminology = await TryLoadTerminologyAsync(ctVersion, adam: true, terminologyCache);
+                    if (adamTerminology is not null)
+                    {
+                        terminologies.Add(oid, adamTerminology);
+                    }
+                    else
+                    {
+                        terminologyFiles.Add(oid, ConfigurationFile("data", "CDISC", publishingSet, version,
+                            $"{publishingSet} Terminology.odm.xml"));
+                    }
+                }
+            }
         }
 
-        return extensible;
+        var defaultTerminologies = new List<TerminologySet>();
+        var defaultSdtmTerminology = await TryLoadTerminologyAsync(sdtmCtVersion, adam: false, terminologyCache);
+        if (defaultSdtmTerminology is not null)
+            defaultTerminologies.Add(defaultSdtmTerminology);
+
+        var dataStandard = configuredDataStandard
+            ?? standardFiles.Values.FirstOrDefault()
+            ?? throw new InvalidDataException("Define XML does not declare an implementation guide.");
+        var defineConfigFile = ResolveDefineConfigurationFile(engineVersion, agency);
+        var config = new ConfigOptions
+        {
+            ConfigurationFiles = [defineConfigFile, dataStandard],
+            StandardFiles = standardFiles,
+            TerminologyFiles = terminologyFiles,
+            Terminologies = terminologies,
+            DefaultTerminologies = defaultTerminologies,
+            ConfigurationDocumentLoader = path => P21ConfigStore.TryLoadByPath(path)
+        };
+        config.SetProperty("Engine", engineDisplayName);
+        config.SetProperty("Standard", "Define-XML");
+        config.SetProperty("DataStandard", Path.GetFileNameWithoutExtension(dataStandard));
+        config.SetProperty("CDISC SDTM CT.Version", sdtmCtVersion);
+        config.SetProperty("DefineXMLTerminology", ConfigurationFile("data", "CDISC", "Define-XML", "2.1.0",
+            "Define-XML Terminology.odm.xml"));
+        return config;
     }
 
-    private async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> LoadDefineXmlTerminologyAsync()
+    private async Task<TerminologySet?> TryLoadTerminologyAsync(
+        string? version,
+        bool adam,
+        Dictionary<(bool Adam, string Version), TerminologySet?> cache)
     {
-        var rows = await sqlSugar.AsTenant()
-            .QueryableWithAttr<DefineXmlTerminology>()
-            .Where(term => !string.IsNullOrWhiteSpace(term.CodeListRef) &&
-                           !string.IsNullOrWhiteSpace(term.CodeValue))
-            .Select(term => new { term.CodeListRef, term.CodeValue, term.DecodedValue })
-            .ToListAsync();
+        var normalized = version?.Trim() ?? string.Empty;
+        var cacheKey = (adam, normalized);
+        if (cache.TryGetValue(cacheKey, out var cached))
+            return cached;
 
-        return rows
-            .GroupBy(row => row.CodeListRef!, StringComparer.Ordinal)
-            .ToDictionary(
-                group => group.Key,
-                group => (IReadOnlyDictionary<string, string>)group
-                    .GroupBy(row => row.CodeValue!, StringComparer.Ordinal)
-                    .ToDictionary(
-                        item => item.Key,
-                        item => item.Select(row => row.DecodedValue)
-                            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? string.Empty,
-                        StringComparer.Ordinal),
-                StringComparer.Ordinal);
+        var requestedVersion = normalized.Length == 0 ? null : normalized;
+        TerminologySet? loaded;
+        if (sqlSugar.AsTenant().IsAnyConnection("setting"))
+        {
+            loaded = await ProjectTerminology.LoadAsync(
+                sqlSugar.AsTenant().GetConnectionScope("setting"),
+                requestedVersion,
+                adam);
+        }
+        else
+        {
+            var dbPath = Path.Combine(AppContext.BaseDirectory, "Assets", "cdisc_setting.db");
+            if (!File.Exists(dbPath))
+                throw new FileNotFoundException("Bundled setting database cdisc_setting.db was not found.", dbPath);
+
+            using var fallbackDb = new SqlSugarClient(new ConnectionConfig
+            {
+                DbType = DbType.Sqlite,
+                ConnectionString = $"DataSource={dbPath};Mode=ReadOnly;Pooling=False",
+                IsAutoCloseConnection = true
+            });
+            loaded = await ProjectTerminology.LoadAsync(fallbackDb, requestedVersion, adam);
+        }
+
+        cache[cacheKey] = loaded;
+        return loaded;
     }
 
-    private static string GetOdmSchemaPath() => GetSchemaPath(
-        "cdisc-odm-1.3.2",
-        "ODM1-3-2.xsd");
-
-    private static string GetDefineSchemaPath() => GetSchemaPath(
-        "cdisc-define-2.1",
-        "define2-1-0.xsd");
-
-    private static string GetSchemaPath(string directory, string fileName)
+    private static (string Version, string Agency, string DisplayName) ParseEngine(string? configuredEngine)
     {
-        var path = Path.Combine(
-            AppContext.BaseDirectory,
-            "Assets",
-            "DefineXmlSchema",
-            directory,
-            fileName);
-        if (!File.Exists(path))
-            throw new FileNotFoundException("Define-XML 2.1 schema files are unavailable.", path);
+        var value = string.IsNullOrWhiteSpace(configuredEngine)
+            ? ProjectConfig.DefaultValidationEngine
+            : configuredEngine.Trim();
+        var match = EngineDisplayPattern.Match(value);
+        if (match.Success)
+        {
+            var agency = match.Groups["agency"].Value;
+            var version = match.Groups["version"].Value.Trim();
+            return (version, agency, value);
+        }
 
-        return path;
+        return (value, "FDA", $"FDA ({value})");
+    }
+
+    private static string? ResolveConfiguredDataStandard(string engineVersion, string? dataStandardVersion)
+    {
+        if (string.IsNullOrWhiteSpace(dataStandardVersion))
+            return null;
+
+        var fileName = dataStandardVersion.Trim();
+        if (!fileName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+            fileName += ".xml";
+
+        return ConfigurationFile(engineVersion, fileName);
+    }
+
+    private static string ResolveDefineConfigurationFile(string engineVersion, string agency) =>
+        TryConfigurationFile(engineVersion, $"Define-XML 2.1 ({agency}).xml")
+        ?? TryConfigurationFile(engineVersion, $"Define.xml ({agency}).xml")
+        ?? TryConfigurationFile(engineVersion, "Define-XML 2.1 (FDA).xml")
+        ?? TryConfigurationFile(engineVersion, "Define.xml (FDA).xml")
+        ?? ConfigurationFile(engineVersion, $"Define-XML 2.1 ({agency}).xml");
+
+    private static string? TryConfigurationFile(params string[] parts)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "configs", Path.Combine(parts));
+        if (parts.Length == 2 && P21ConfigStore.HasConfig(parts[0], parts[1]))
+            return path;
+        if (parts.Length > 1 &&
+            string.Equals(parts[^1], P21ConfigStore.DefineTerminologyFileName, StringComparison.OrdinalIgnoreCase) &&
+            P21ConfigStore.HasDefineTerminology())
+        {
+            return path;
+        }
+        return File.Exists(path) ? path : null;
+    }
+
+    private async Task StageReferencedFilesAsync(
+        string validationRoot,
+        string sourceDirectory,
+        int projectId,
+        CdiscDataType dataType,
+        string xml)
+    {
+        var stylesheet = Path.Combine(AppContext.BaseDirectory, "Assets", "define2-1-0.xsl");
+        File.Copy(stylesheet, Path.Combine(sourceDirectory, "define2-1-0.xsl"), overwrite: true);
+
+        var document = XDocument.Parse(xml);
+        var hrefs = document.Descendants()
+            .Attributes(XLink + "href")
+            .Select(attribute => attribute.Value)
+            .Concat(document.Nodes().OfType<XProcessingInstruction>()
+                .Where(instruction => instruction.Target == "xml-stylesheet")
+                .Select(instruction => StylesheetHrefPattern.Match(instruction.Data))
+                .Where(match => match.Success)
+                .Select(match => match.Groups["href"].Value))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        var transportType = dataType == CdiscDataType.Sdtm ? ProjectFileType.Sdtm : ProjectFileType.Adam;
+        var projectFiles = liteDatabase.GetCollection<ProjectFile>("project_files")
+            .Find(file => file.ProjectId == projectId)
+            .Where(file => file.FileType is ProjectFileType.Protocol or ProjectFileType.Acrf || file.FileType == transportType)
+            .ToList();
+
+        foreach (var href in hrefs)
+        {
+            if (!TryGetResourceDestination(validationRoot, sourceDirectory, href, out var destination))
+                continue;
+
+            var filename = ResourceFileName(href);
+            var matches = projectFiles.Where(candidate =>
+                string.Equals(ResourceFileName(candidate.FileName), filename, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (matches.Count == 0)
+                continue;
+            if (matches.Count > 1)
+                throw new InvalidDataException($"Multiple uploaded files match the Define XML reference '{href}'. Use distinct filenames before validating.");
+            var file = matches[0];
+
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            using var input = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
+            await using var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None);
+            await input.CopyToAsync(output);
+        }
+    }
+
+    private static string ResourceFileName(string path)
+    {
+        var normalized = path.Replace('\\', '/');
+        return normalized[(normalized.LastIndexOf('/') + 1)..];
+    }
+
+    private static bool TryGetResourceDestination(
+        string validationRoot,
+        string sourceDirectory,
+        string href,
+        out string destination)
+    {
+        destination = string.Empty;
+        if (string.IsNullOrWhiteSpace(href) || Uri.TryCreate(href, UriKind.Absolute, out _))
+            return false;
+
+        var normalized = href.Replace('\\', '/');
+        if (normalized.StartsWith("//", StringComparison.Ordinal))
+            return false;
+        normalized = normalized.TrimStart('/');
+        var candidate = Path.GetFullPath(Path.Combine(sourceDirectory, normalized.Replace('/', Path.DirectorySeparatorChar)));
+        var root = Path.GetFullPath(validationRoot) + Path.DirectorySeparatorChar;
+        if (!candidate.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        destination = candidate;
+        return true;
+    }
+
+    private static string ConfigurationFile(params string[] parts)
+    {
+        if (TryConfigurationFile(parts) is { } resolved)
+            return resolved;
+        var path = Path.Combine(AppContext.BaseDirectory, "configs", Path.Combine(parts));
+        throw new FileNotFoundException("A required Define XML validation configuration file is unavailable.", path);
+    }
+
+    private static string Severity(Diagnostic diagnostic) =>
+        diagnostic.Rule.Type is DiagnosticType.Reject or DiagnosticType.Error ? "Error" : "Warning";
+
+    private static string Location(Diagnostic diagnostic) =>
+        diagnostic.Values.TryGetValue("Line Number", out var line) && !string.IsNullOrWhiteSpace(line)
+            ? $"Line {line}, Position 0"
+            : diagnostic.Locator?.ColumnName ?? string.Empty;
+
+    private static DefineIssueContext ResolveContext(Diagnostic diagnostic, DefineIssueContextResolver resolver)
+    {
+        var values = diagnostic.Values
+            .Where(value => value.Key is not ("Line Number" or "XML") && !string.IsNullOrWhiteSpace(value.Value))
+            .ToList();
+        if (values.Count == 0)
+        {
+            var context = resolver.Resolve(Location(diagnostic));
+            if (context != default)
+                return context;
+            values = diagnostic.Values.Where(value => !string.IsNullOrWhiteSpace(value.Value)).ToList();
+        }
+        return new DefineIssueContext(
+            string.Join(", ", values.Select(value => value.Key)),
+            string.Join(", ", values.Select(value => value.Value)));
     }
 
     private sealed class DefineIssueContextResolver

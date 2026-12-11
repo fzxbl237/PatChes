@@ -1,0 +1,52 @@
+<UserControl
+    d:DesignHeight="560"
+    d:DesignWidth="920"
+    mc:Ignorable="d"
+    x:Class="PatChes.Views.Dialogs.RestoreTrialDesignParametersDialog"
+    x:DataType="vm:RestoreTrialDesignParametersViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:atom="https://atomui.net"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:PatChes.ViewModels.Dialogs"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel MinWidth="860" Spacing="16">
+        <atom:TextBlock
+            Foreground="{DynamicResource PatChesMutedTextBrush}"
+            Text="{loc:UiText TrialRestoreParametersHint}"
+            TextWrapping="Wrap" />
+        <atom:ListTransfer
+            FilterValueSelector="{Binding ParameterFilterValueSelector}"
+            IsFilterEnabled="True"
+            ItemsSource="{Binding Parameters}"
+            ListHeight="360"
+            ListWidth="400"
+            SourceTitle="{loc:UiText TrialDeletedParameters}"
+            TargetKeys="{Binding TargetKeys, Mode=TwoWay}"
+            TargetTitle="{loc:UiText TrialParametersToRestore}" />
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <atom:Button
+                ButtonType="Default"
+                Command="{Binding AddBlankRowCommand}"
+                Content="{loc:UiText TrialAddBlankRow}"
+                Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />
+            <StackPanel
+                Grid.Column="2"
+                HorizontalAlignment="Right"
+                Orientation="Horizontal"
+                Spacing="12">
+                <atom:Button
+                    ButtonType="Default"
+                    Command="{Binding CancelCommand}"
+                    Content="{loc:UiText Cancel}" />
+                <atom:Button
+                    Color="Default"
+                    Command="{Binding ConfirmCommand}"
+                    Content="{loc:UiText TrialRestoreSelected}"
+                    Variant="Solid" />
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>

@@ -1,22 +1,23 @@
 ﻿<atom:Window
+    Background="{DynamicResource PatChesSurfaceBrush}"
     Height="800"
     MinHeight="600"
     MinWidth="800"
     Title="Define-XML 预览"
     Width="1280"
+    WindowStartupLocation="CenterScreen"
     x:Class="PatChes.Views.DefinePreviewWindow"
     xmlns="https://github.com/avaloniaui"
+    xmlns:arc="using:PatChes.Controls.Arc"
     xmlns:atom="https://atomui.net"
-    xmlns:local="using:PatChes.Controls"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <atom:Spin
-        HorizontalAlignment="Center"
-        IsSpinning="True"
-        IsTipVisible="True"
-        SizeType="Large"
-        Tip="正在生成 Define-XML 预览..."
-        VerticalAlignment="Center"
-        x:Name="LoadingSpin">
-        <NativeWebView IsVisible="False" x:Name="WebView" />
-    </atom:Spin>
+    <Grid x:Name="RootGrid">
+        <TextBlock
+            HorizontalAlignment="Center"
+            IsVisible="False"
+            Text="无法加载 Define-XML 预览。"
+            VerticalAlignment="Center"
+            x:Name="LoadError" />
+        <arc:ToastStack x:Name="ToastStack" />
+    </Grid>
 </atom:Window>

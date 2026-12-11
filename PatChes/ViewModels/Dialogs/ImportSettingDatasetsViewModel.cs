@@ -26,7 +26,7 @@ public partial class ImportSettingDatasetsViewModel(IDatasetService datasetServi
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "从设置导入 Dataset");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.ImportSettingDatasetsTitle));
         var datasets = await datasetService.GetAvailableSettingDatasetsAsync();
         Datasets = datasets
             .Where(dataset => !string.IsNullOrWhiteSpace(dataset.Name))

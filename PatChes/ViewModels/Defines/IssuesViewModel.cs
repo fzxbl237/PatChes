@@ -100,8 +100,8 @@ public partial class IssuesViewModel : ConfirmNavigationViewModelBase
 
         var result = await _dialogHostService.ShowDialogAsync("ConfirmDialog", new DialogParameters
         {
-            { "Title", "Delete Selected Issues" },
-            { "Message", $"Are you sure you want to delete {selectedIssueIds.Count} selected issue(s)?" }
+            { "Title", UiText.Get(UiTextKey.DeleteSelectedIssuesTitle) },
+            { "Message", string.Format(UiText.Get(UiTextKey.DeleteSelectedIssuesMessage), selectedIssueIds.Count) }
         });
         if (result.Result != DialogButtonResult.OK)
             return;

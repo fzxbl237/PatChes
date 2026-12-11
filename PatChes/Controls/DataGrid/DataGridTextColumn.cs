@@ -1,4 +1,6 @@
-﻿﻿using LineEdit = AtomUI.Desktop.Controls.LineEdit;
+﻿﻿using AtomUI.Controls;
+using LineEdit = AtomUI.Desktop.Controls.LineEdit;
+using ArcTooltip = PatChes.Controls.Arc.Tooltip;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
@@ -45,29 +47,61 @@ public class DataGridTextColumn : DataGridBoundColumn
             var b = CloneBinding(Binding);
             if (b is Binding binding) binding.Mode = BindingMode.OneWay;
             tb.Bind(TextBlock.TextProperty, b);
-            if (ShowToolTip) ToolTip.SetTip(tb, CreateTextToolTip(b));
+            if (ShowToolTip) AttachLazyToolTip(tb);
         }
         else if (dataItem != null) tb.Text = dataItem.ToString();
         return tb;
     }
 
-    private static ToolTip CreateTextToolTip(BindingBase binding)
+    internal override bool TryUpdateElement(DataGridCell cell, Control element, object? dataItem)
+    {
+        if (CellTemplate != null || element is not TextBlock tb)
+            return false;
+
+        if (Binding != null && dataItem != null)
+            return true;
+
+        if (Binding == null && dataItem != null)
+        {
+            tb.Text = dataItem.ToString();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static void AttachLazyToolTip(TextBlock target)
+    {
+        void OnPointerEntered(object? sender, PointerEventArgs e)
+        {
+            target.PointerEntered -= OnPointerEntered;
+            if (ArcTooltip.GetTip(target) == null)
+            {
+                ArcTooltip.SetTip(target, CreateTextToolTip(target));
+                ArcTooltip.ScheduleHover(target);
+            }
+        }
+
+        target.PointerEntered += OnPointerEntered;
+    }
+
+    internal static ArcTooltip CreateTextToolTip(TextBlock source)
     {
         var content = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 360,
+            Foreground = ThemeBrushes.TooltipForeground,
+            FontSize = 13,
+            MaxWidth = 340,
         };
-        content.Bind(TextBlock.TextProperty, CloneBinding(binding));
+        content.Bind(TextBlock.TextProperty, source.GetObservable(TextBlock.TextProperty));
 
-        return new ToolTip
+        return new ArcTooltip
         {
             Content = content,
-            Background = new SolidColorBrush(Colors.White),
-            BorderBrush = new SolidColorBrush(Color.Parse("#DCDCDC")),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(8, 6),
+            MaxWidth = 366,
+            Padding = new Thickness(12, 8),
+            CornerRadius = new CornerRadius(12),
         };
     }
 
@@ -78,6 +112,7 @@ public class DataGridTextColumn : DataGridBoundColumn
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             Margin = new Thickness(0),
+            StyleVariant = InputControlStyleVariant.Borderless,
         };
     }
 
@@ -95,6 +130,10 @@ public class DataGridTextColumn : DataGridBoundColumn
 
         return lineEdit;
     }
+
+    internal override bool SupportsTextInput => true;
+
+    internal override TextBox? GetTextInputEditor(Control editingElement) => editingElement as LineEdit;
 
     public override object? PrepareCellForEdit(Control editingElement, RoutedEventArgs? editingEventArgs)
     {

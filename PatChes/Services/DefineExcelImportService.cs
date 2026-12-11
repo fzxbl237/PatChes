@@ -50,35 +50,59 @@ public sealed class DefineExcelImportService(
             return false;
 
         cancellationToken.ThrowIfCancellationRequested();
-        return await sqlSugar.Queryable<Dataset>()
-            .AnyAsync(dataset => dataset.ProjectId == projectId && dataset.CdiscDataType == dataType);
+        return await HasDefineDataAsync(sqlSugar, projectId, dataType);
     }
 
-    public async Task<DefineExcelImportResult> ImportAsync(
-        Stream inputStream,
-        CancellationToken cancellationToken = default)
+    public Task<DefineExcelImportResult> ImportAsync(Stream inputStream, CancellationToken cancellationToken = default)
     {
         var (projectId, dataType) = GetCurrentProjectContext();
+        return ImportAsync(inputStream, projectId, dataType, cancellationToken);
+    }
+
+    public async Task<DefineExcelImportResult> ImportAsync(Stream inputStream, int projectId, CdiscDataType dataType,
+        CancellationToken cancellationToken = default)
+    {
         if (projectId == 0)
             throw new InvalidOperationException("Please select a project before importing.");
 
-        cancellationToken.ThrowIfCancellationRequested();
-        if (await HasDefineDataAsync(cancellationToken))
+        var result = await Task.Run(
+            () => ImportWorkbookAsync(inputStream, projectId, dataType, cancellationToken), cancellationToken);
+
+        // The global lookups belong to the selected scope, not to an import the user has left.
+        if (GetCurrentProjectContext() == (projectId, dataType))
+            await lookupStore.RefreshAllAsync();
+
+        return result;
+    }
+
+    private static Task<bool> HasDefineDataAsync(ISqlSugarClient db, int projectId, CdiscDataType dataType) =>
+        db.Queryable<Dataset>().AnyAsync(dataset => dataset.ProjectId == projectId && dataset.CdiscDataType == dataType);
+
+    private static async Task EnsureEmptyAsync(ISqlSugarClient db, int projectId, CdiscDataType dataType)
+    {
+        if (await HasDefineDataAsync(db, projectId, dataType))
             throw new InvalidOperationException(
                 "The current project already contains define data. Clear the project data before importing.");
+    }
+
+    private async Task<DefineExcelImportResult> ImportWorkbookAsync(Stream inputStream, int projectId,
+        CdiscDataType dataType, CancellationToken cancellationToken)
+    {
+        using var isolatedClient = sqlSugar.CreateIsolatedClient();
+        var projectDb = isolatedClient.GetConnection("project");
+        await EnsureEmptyAsync(projectDb, projectId, dataType);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var warnings = new List<string>();
-        var workbookData = await Task.Run(
-            () => ReadWorkbook(inputStream, projectId, dataType, warnings),
-            cancellationToken);
-
+        var workbookData = ReadWorkbook(inputStream, projectId, dataType, warnings);
         cancellationToken.ThrowIfCancellationRequested();
         ClearUnresolvedReferences(
             workbookData.Comments, workbookData.Documents, workbookData.Methods, workbookData.CodeLists,
             workbookData.Dictionaries, workbookData.Datasets, workbookData.Variables, workbookData.ValueLevels,
             warnings);
 
-        await SaveAsync(projectId, dataType, workbookData.Comments, workbookData.Documents,
+        cancellationToken.ThrowIfCancellationRequested();
+        await SaveAsync(projectDb, projectId, dataType, workbookData.Comments, workbookData.Documents,
             workbookData.Dictionaries, workbookData.Methods, workbookData.CodeLists,
             workbookData.Datasets, workbookData.Variables, workbookData.ValueLevels);
 
@@ -605,7 +629,8 @@ public sealed class DefineExcelImportService(
         return null;
     }
 
-    private async Task SaveAsync(
+    private static async Task SaveAsync(
+        ISqlSugarClient projectDb,
         int projectId,
         CdiscDataType dataType,
         List<Comment> comments,
@@ -617,10 +642,11 @@ public sealed class DefineExcelImportService(
         List<Variable> variables,
         List<ValueLevel> valueLevels)
     {
-        var projectDb = sqlSugar.GetConnectionScope("project");
         await projectDb.Ado.BeginTranAsync();
         try
         {
+            // Workbook parsing leaves time for another operation to populate the same scope.
+            await EnsureEmptyAsync(projectDb, projectId, dataType);
             await InsertIfAnyAsync(projectDb, documents);
             await InsertIfAnyAsync(projectDb, comments);
             await InsertIfAnyAsync(projectDb, dictionaries);
@@ -734,8 +760,6 @@ public sealed class DefineExcelImportService(
             await projectDb.Ado.RollbackTranAsync();
             throw;
         }
-
-        await lookupStore.RefreshAllAsync();
     }
 
     private static async Task<Dictionary<string, int>> LoadIdByUniqueIdAsync(ISugarQueryable<IdKeyRow> query)

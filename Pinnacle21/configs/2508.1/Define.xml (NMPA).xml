@@ -1,0 +1,192 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+    Copyright © 2008-2026 Pinnacle 21 LLC
+
+    This file is part of Pinnacle 21 Community.
+
+    Pinnacle 21 Community is free software licensed under the Pinnacle 21 Open Source Software License
+    located at [https://www.pinnacle21.com/license] (the “License”).
+
+    Pinnacle 21 Community is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY,
+    and is distributed “AS IS,” “WITH ALL FAULTS,” and without the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+    See the License for more details.
+
+    @see CHANGELOG.txt
+-->
+<ODM xmlns="http://www.cdisc.org/ns/odm/v1.3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:def="http://www.cdisc.org/ns/def/v2.0" xmlns:val="http://www.opencdisc.org/schema/validator" xmlns:oce="http://oce.opencdisc.com" xsi:schemaLocation="http://www.cdisc.org/ns/odm/v1.3 resources/schema/validator1-0-0.xsd" FileType="Snapshot" FileOID="Define-XML-2.1" CreationDateTime="2026-01-21T14:43:24.107019971Z" ODMVersion="1.3" Originator="Pinnacle 21 LLC" xml:lang="zh">
+    <Study OID="Define-XML 2.1">
+        <GlobalVariables>
+            <StudyName>Pinnacle 21 Validator Configuration</StudyName>
+            <StudyDescription>Pinnacle 21 Validator Configuration for Define-XML 2.1</StudyDescription>
+            <ProtocolName>Pinnacle 21 Validator Configuration</ProtocolName>
+        </GlobalVariables>
+        <MetaDataVersion OID="Define-XML 2.1" Name="Define-XML 2.1" Description="This spec validates study data compliance with standard Define-XML version 2.1" def:DefineVersion="2.0.0" def:StandardName="Define-XML" def:StandardVersion="2.1">
+            <val:ValidationRules>
+                <val:Define ID="DD0001" Message="Define.xml内XML模式验证问题" Description="Define.xml结构内，XML模式验证出现规则未涵盖的问题。很有可能是元素声明的问题。" Type="Error"/>
+                <val:Define ID="DD0002" Message="'%namespace%'命名空间引用缺失或无效" Description="Define.xml必须参考以下的命名空间： 1) CDISC ODM xmlns=&quot;http://www.cdisc.org/ns/odm/v1.3&quot; （Define-XML v2.0及v2.1）；或xmlns=&quot;http://www.cdisc.org/ns/odm/v1.2&quot;（Define-XML v1.0）； 2）CDISC Define xmlns:def=&quot;http://www.cdisc.org/ns/def/v2.1&quot;（Define-XML v2.1）；xmlns:def=&quot;http://www.cdisc.org/ns/def/v2.0&quot;（Define-XML v2.0）；或xmlns:def=&quot;http://www.cdisc.org/ns/def/v1.0&quot; （Define-XML v1.0）; 3）XML文档实例xmlns:xsi=&quot;http://www.w3.org/2001/XMLSchema-instance&quot;；4） XLink xmlns:xlink=&quot;http://www.w3.org/1999/xlink&quot;。只有当提供本地文档时，XML文档实例命名空间才是必需值。而只有当提供外部文件时， XLink命名空间才是必需值。" Type="Error"/>
+                <val:Define ID="DD0003" PublisherID="6" Message="'%object%'缺少必需的'%attribute%'值" Description="必需属性必须被包含在Define.xml中，且不能为空。" Type="Error"/>
+                <val:Define ID="DD0004" PublisherID="79" Message="属性'%attribute%'不允许出现在元素'%element%'中。" Description="Define.xml只能包含在ODM或Define-XML规范中定义的属性。" Type="Error"/>
+                <val:Define ID="DD0006" PublisherID="10, 24, 31, 93, 258" Message="缺少必需的'%element%'值" Description="必需元素必须包含在Define.xml中，且不能为空。" Type="Error"/>
+                <val:Define ID="DD0007" Message="元素 '%element%'开头发现无效内容" Description="Define.xml只能包含ODM或Define-XML规范中定义的元素。这些元素也必须符合规范中规定的基数和顺序。" Type="Error"/>
+                <val:Define ID="DD0008" Message="Define.xml中的元素位置错误" Description="Define.xml中某元素的位置错误。" Type="Error"/>
+                <val:Define ID="DD0009" PublisherID="3, 11, 25" Message="元素出现一次以上" Description="规范规定只能出现一次的元素在Define.xml中出现一次以上。" Type="Error"/>
+                <val:Define ID="DD0010" Message="Define.xml不应包含ODM属性'%attribute%'。" Description="一般情况下，Define.xml不应包含在Define.xml标准中未明确规定的ODM属性。" Type="Warning"/>
+                <val:Define ID="DD0011" Message="Define.xml不应包含ODM元素 '%element%'。" Description="一般情况下，Define.xml不应包含在Define.xml标准中未明确规定的ODM元素。" Type="Warning"/>
+                <val:Define ID="DD0012" Message="Document ID重复" Description="Define.xml中Document的ID属性必须是唯一的。在MetaDataVersion中，Define.XML规范用MetaDataVersion中的def:leaf元素代表Documents。" Type="Error"/>
+                <val:Define ID="DD0013" Message="Method OID重复" Description="Define.xml中Method的OID属性必须是唯一的。在MetaDataVersion中，Define.XML规范用MethodDef元素代表Methods。" Type="Error"/>
+                <val:Define ID="DD0014" Message="ValueListDef OID重复" Description="同一MetaDataVersion中def:ValueListDef元素的OID属性必须是唯一值。" Type="Error"/>
+                <val:Define ID="DD0015" Message="参考Document缺失" Description="参考Document必须先在Documents标签中定义。在MetaDataVersion中，Define.XML规范用def:leaf元素代表Documents。" Type="Error"/>
+                <val:Define ID="DD0016" PublisherID="74" Message="参考Method缺失" Description="参考Method必须先在Methods标签中定义。在MetaDataVersion中，Define.XML规范用MehtodDef元素代表Methods。" Type="Error"/>
+                <val:Define ID="DD0017" PublisherID="163" Message="参考Value Level的元数据缺失" Description="参考的ValueListOID值必须与MetaDataVersion元素中def:ValueListDef元素的OID属性一致。" Type="Error"/>
+                <val:Define ID="DD0018" Message="def:ArchiveLocationID与def:leaf不一致" Description="ItemGroupDef def:ArchiveLocationID必须与子项目def:leaf的ID一致。" Type="Error"/>
+                <val:Define ID="DD0019" Message="FileType值无效" Description="FileType必须包含'Snapshot'值。" Type="Error"/>
+                <val:Define ID="DD0020B" Message="def:DefineVersion值无效" Description="Define-XML v2.0中，def:DefineVersion的值应是'2.0.0'；Define-XML v2.1中，def:DefineVersion的值应是'2.1.n'。'2.1.n'中的n代表schema文档的更新。" Type="Error"/>
+                <val:Define ID="DD0021" Message="Standard Name的值'%value%'无效" Description="Define-XML 2.1中，标准名称允许的值为Define-CT中STDNAM编码表的值。Define-XML v2.0中，标准名称允许的值有：'SDTM-IG'、'SEND-IG'、'SEND-IG-AR'、'SEND-IG-DART'、'SEND-IG-GENETOX'、'ADaM-IG'、或'BIMO'；Define-XML v1.0中，标准名称允许的值有：'CDISC SDTM'、'CDISC SEND'、或'CDISC ADaM'。所有的值都必须遵守这一列表。注：关于标准的验收及其版本，请参考相关监管机构的数据标准目录。" Type="Error"/>
+                <val:Define ID="DD0022" Message="'%standard%'的Standard Version值'%value%'无效。" Description="标准名称下，标准版本的值必须是有效值。SDTMIG允许的值有：'3.1.2'、'3.1.3'、'3.2'、'3.3'、或'3.4'；SENDIG允许的值有'3.0'、'3.1'、或'3.1.1'；SENDIG-AR允许的值有'1.0'; SENDIG-DART允许的值有'1.1'; SENDIG-GENETOX允许的值有'1.0'、ADaMIG允许的值有'1.1'、'1.2'、或'1.3'；BIMO允许的值有'1.0'、'2.0'、或'3.0'。Define-XML标准用MetaDataVersio元素中的def:StandardVersion属性代表标准版本。注：关于标准的验收及其版本，请参考相关监管机构的数据标准目录。" Type="Error"/>
+                <val:Define ID="DD0024" Message="变量'%variable%'的编码表 '%codelist%' 中的Term值无效" Description="如果一个变量的允许值是由不可扩展的CDISC控制术语限制的，那么Define.xml引用的Codelist就不能包含CDISC控制术语中没有的Terms。Codelist元素中，Define-XML规范用EnumeratedItem 或 CodeListItem元素的CodedValue代表Term。" Type="Warning"/>
+                <val:Define ID="DD0025" Message="MedDRA Version '%version%'无效" Description="MedDRA的版本必须设置用尾数为0或1的十进制值与0或1结束。例如：“9.0”或'14 0.1' 。CodeList元素中，Define-XML规范用ExternalCodeList元素的Version属性代表MedDRA。" Type="Error"/>
+                <val:Define ID="DD0028" PublisherID="179, 192" Message="编码表'%codelist%'中的Term与NCI Code不一致" Description="Codelist Term必须与对应的NCI Code的CDISC控制术语中的值一致。CodeList元素中，Define-XML规范用EnumeratedItem 或 CodeListItem元素的CodedValue属性代表Term。当 Context属性为&quot;nci:ExtCodeID&quot;时，NCI Code是用Alias元素的Name属性表示。" Type="Error"/>
+                <val:Define ID="DD0029" PublisherID="186, 201" Message="必需属性def:ExtendedValue缺失或为空" Description="当CodeValue为扩展值时， def:ExtendedValue属性为必需属性。" Type="Error"/>
+                <val:Define ID="DD0030" Message="def:ExtendedValue值无效" Description="DEF：ExtendedValue属性的值必须是'Yes'。" Type="Error"/>
+                <val:Define ID="DD0031" PublisherID="97" Message="编码表 '%codelist%'的NCI Code缺失" Description="CDISC控制术语中定义的每个Codelist都需要有NCI Code。当 Context属性为&quot;nci:ExtCodeID&quot;时，Define-XML规范用用Alias元素的Name属性代表NCI Code。" Type="Error"/>
+                <val:Define ID="DD0032" PublisherID="98, 99" Message="编码表'%codelist%'中Term的NCI Code缺失" Description="CDISC控制术语中定义的每个Codelist都需要有NCI Code。Define-XML规范用Codelist元素中EnumeratedItem 或 CodeListItem元素的CodedValue属性代表Term。当 Context属性为&quot;nci:ExtCodeID&quot;时，Define-XML规范用Alias元素的Name属性代表NCI Code。" Type="Error"/>
+                <val:Define ID="DD0033" Message="未知的编码表 '%codelist%' NCI Code值" Description="Codelist的NCI Code必须存在于CDISC控制术语中。当 Context属性为&quot;nci:ExtCodeID&quot;时，Define-XML规范用用Alias元素的Name属性代表NCI Code。" Type="Error"/>
+                <val:Define ID="DD0034" Message="编码表'%Codelist%'中的Term有未知的NCI Code值" Description="Codelist Term的NCI Code必须存在于CDISC控制术语中。Define-XML规范用Codelist元素中EnumeratedItem 或 CodeListItem元素的CodedValue属性代表Term。当 Context属性为&quot;nci:ExtCodeID&quot;时，Define-XML规范用用Alias元素的Name属性代表NCI Code。" Type="Error"/>
+                <val:Define ID="DD0035" Message="Page值缺失" Description="Define-XML v2.0中，当Origin Type为&quot;CRF&quot;时，Pages为必需值。Define-XML v2.1时，当Origin Type 为&quot;Collected&quot;且Source为&quot;Investigator&quot;或&quot;Subject&quot;时，Pages域为必需值。Define-XML在def:DocumentRef元素中用def:PDFPageRef元素代表Pages。" Type="Error"/>
+                <val:Define ID="DD0037" PublisherID="48, 50" Message="页面范围无效或缺失" Description="未提供PageRefs时，FirstPage与LastPage为必需值。" Type="Error"/>
+                <val:Define ID="DD0038" PublisherID="55" Message="数据集'%dataset%'中QVAL的Value Level元数据缺失" Description="每个SUPPQUAL数据集中都必须定义QVAL变量的Value Level元数据。Define-XML规范用def:ValueListDef 代表Value Level元数据。" Type="Error"/>
+                <val:Define ID="DD0040" PublisherID="70" Message="Key Variables值缺失" Description="每个数据集都必须定义Key Variables。Define-XML规范用ItemRef元素的KeySequence属性代表Key Variables。每个ItemGroupDef都至少需要提供一个ItemRef的KeySequence。" Type="Error"/>
+                <val:Define ID="DD0041" Message="KeySequence值重复" Description="同一ItemGroupDef中ItemRef元素的KeySequence属性必须是唯一值。" Type="Error"/>
+                <val:Define ID="DD0042" PublisherID="73" Message="Method引用缺失" Description="当Origin为Derived时，Method字段为必需值。Define-XML规范用MethodDef元素代表Methods，该元素被ItemRef元素中的MethodOID属性引用。" Type="Error"/>
+                <val:Define ID="DD0044" Message="SoftHard值无效" Description="SoftHard属性的值必须是 'Soft'或者 'Hard'。" Type="Error"/>
+                <val:Define ID="DD0045" PublisherID="105" Message="Domain缺失" Description="对于SDTM和SEND的提交数据（def:StandardName是 'SDTM-IG'或 'SEND-IG'），Domain属性为必须值，必须被包括在Define.xml中，且不能为空。注：若想了解验收标准及其版本，请参考相关监管机构的数据标准目录。" Type="Error"/>
+                <val:Define ID="DD0046" PublisherID="106" Message="对Domain属性的使用无效" Description="对于ADaM提交数据（def:StandardName是'ADaM-IG'），Domain属性不适用，不能被包括在Define.xml中。" Type="Error"/>
+                <val:Define ID="DD0047" PublisherID="108" Message="SASDatasetName值缺失" Description="对于监管提交数据，SASDatasetName属性为必需值，必须被包含在Define.xml中，且不能为空。" Type="Error"/>
+                <val:Define ID="DD0048" PublisherID="109" Message="SASDatasetName值无效" Description="该SASDatasetName值不符合SAS​​ Transport文件的命名规则。SASDatasetName允许的字符串表达式为 '[A-Za-z_][A-Za-z0-9_]*'。" Type="Error"/>
+                <val:Define ID="DD0049" PublisherID="110" Message="Name/Domain/SASDatasetName不一致" Description="对于SDTM和SEND提交数据以及不是SUPPQUAL也不是拆分数据集的数据集（def:StandardName是 'SDTM-IG' 或 'SEND-IG'，且Domain内只有一个ItemGroupDef），Name、Domain、SASDatasetName属性的值必须相同。注：若想了解验收标准及其版本，请参考相关监管机构的数据标准目录。" Type="Error"/>
+                <val:Define ID="DD0050" Message="拆分数据集的Domain/SASDatasetName不一致" Description="对于拆分数据集（同一Domain内存在一个以上的ItemGroupDef），SASDatasetName属性前缀的两个字母与Domain属性的值必须相同。" Type="Error"/>
+                <val:Define ID="DD0051" Message="SASDatasetName重复" Description="同一MetaDataVersion中ItemGroupDef元素的SASDatasetName属性必须是唯一值。" Type="Error"/>
+                <val:Define ID="DD0052" PublisherID="112" Message="SASDatasetName/def:ArchiveLocationID不一致" Description="def:ArchiveLocationID (def:leaf/xlink:href属性）识别的 SASDatasetName属性和文件名（无扩展）的值必须相同。" Type="Error"/>
+                <val:Define ID="DD0053" PublisherID="251, 252" Message="Purpose值无效" Description="SDTM与SEND数据中，Purpose属性的值必须是'Tabulation'。ADaM数据中，Purpose属性的值必须是'Analysis'。注：若想了解验收标准及其版本，请参考相关监管机构的数据标准目录。" Type="Error"/>
+                <val:Define ID="DD0054" PublisherID="131" Message="Class值缺失" Description="监管提交数据中，类别（Class）域为必需值，必须被包含在Define.xml中，不能为空值。Define-XML v2.0标准用ItemGroupDef元素中的def:Class属性代表类别。Define-XML v2.1标准用ItemGroupDef元素下的def:Class子元素代表类别。" Type="Error"/>
+                <val:Define ID="DD0055" Message="Class值无效" Description="Define-XML 2.0 中，SDTM与SEND数据中Class属性的值必须是'SPECIAL PURPOSE'、 'FINDINGS'、 'FINDINGS ABOUT'、 'EVENTS'、'INTERVENTIONS'、 'TRIAL DESIGN'、 或 'RELATIONSHIP' ；ADaM数据中Class属性的值必须是 'SUBJECT LEVEL ANALYSIS DATASET'、 'BASIC DATA STRUCTURE'、'OCCURRENCE DATA STRUCTURE' (IG v1.1及以上)、或 'ADAM OTHER'。对于 Define-XML 2.1，Class 属性的值必须在 Define-CT 的 GNRLOBSC (C103329) 代码列表中找到。注：若想了解验收标准及其版本，请参考相关监管机构的数据标准目录。" Type="Error"/>
+                <val:Define ID="DD0056" PublisherID="119, 125" Message="def:ArchiveLocationID值缺失" Description="监管提交数据中，def:ArchiveLocationID 属性是必需值，必须包含在Define.xml中，且不能为空。" Type="Error"/>
+                <val:Define ID="DD0057" Message="Description值缺失" Description="对于监管提交数据，每个Dataset、Method、和Comment都需要Description字段。Description字段必须包含在Define.xml中，且不能为空。Define-XML规范用 ItemGroupDef, MethodDef, 或def:CommentDef 元素中的Description/TranslatedText元素代表Description。" Type="Error"/>
+                <val:Define ID="DD0058" Message="Label值缺失" Description="每个Variable都需要有Label字段，Label字段必须包含在Define.xml中，且不能为空。但是Value Level元数据的Label字段可以选填。Define-XML规范用ItemDef元素中的Description/TranslatedText元素代表Lebel。" Type="Error"/>
+                <val:Define ID="DD0061" Message="Predecessor值缺失" Description="当Origin为Predecessor时，Predecessor字段是必需值。Define-XML规范用def:Origin元素中的Description/TranslatedText元素代表Predecessors。" Type="Error"/>
+                <val:Define ID="DD0062" Message="xml:lang重复" Description="同一父元素中的TranslatedText的xml:lang属性必须是唯一值。" Type="Error"/>
+                <val:Define ID="DD0063" PublisherID="95, 96" Message="Alias缺失" Description="每个拆分数据集都需要有Alias值（同一Domain内存在一个以上的ItemGroupDef），以提供对整个数据集的描述。" Type="Error"/>
+                <val:Define ID="DD0064" Message="Alias Context值无效" Description="拆分数据集的Alias Context属性的值必须是'DomainDescription' （当拆分数据集是ItemGroupDef的子集时），Codelist、CodeListItem或EnumeratedItem 的Alias Context属性的值必须是 'nci:ExtCodeID'。" Type="Error"/>
+                <val:Define ID="DD0067" PublisherID="65" Message="变量 '%variable%'没有被引用" Description="只有从Dataset或Value Level的元数据引用的Variables才能包含在Define.xml中。Define-XML规范在ItemGroupDef或 def:ValueListDef中用ItemDef元素代表变量，用ItemRef代表变量引用。" Type="Warning"/>
+                <val:Define ID="DD0068" PublisherID="143" Message="对Length的使用无效" Description="当DataType不是 integer、float、或text时，Length属性必须是空值。" Type="Error"/>
+                <val:Define ID="DD0069" Message="对Significant Digit的使用无效" Description="DataType不是float时，Significant Digits属性必须是空值。" Type="Error"/>
+                <val:Define ID="DD0070" Message="SASFieldName值缺失" Description="对于监管提交数据，SASFieldName属性是必需值，必须包含在Define.xml中，且不能为空。" Type="Error"/>
+                <val:Define ID="DD0071" PublisherID="30, 83, 127, 148, 177, 256" Message="引用的Comment缺失" Description="引用的Comment必须先Comment标签上定义。Define-xml规范用MetaDataVersion元素中的def:CommentDef元素代表Comments。" Type="Error"/>
+                <val:Define ID="DD0072" PublisherID="154, 155" Message="Origin值缺失" Description="对于监管提交数据，Origin是所有SDTM、ADaM、以及SEND的必需值。是否要在Variable或Value Level提供Origin由申办者酌情决定。每个Value Level项目都提供有Origin时，可以选择是否提供Variable的Origin。Define-XML规范用ItemDef元素下的def:Origin元素代表变量Origin。注：若想了解验收标准及其版本，请参考相关监管机构的数据标准目录。" Type="Error"/>
+                <val:Define ID="DD0073" Message="Origin Type值缺失" Description="Define-XML v2.0中, 对于SDTM与ADaM数据，Origin Type属性的值必须是 'CRF'、 'Derived'、'Assigned'、'Protocol'、'eDT'、或'Predecessor'；对于SEND数据，Origin Type属性的值必须是'COLLECTED'、 'DERIVED'、 'OTHER'、 或'NOT AVAILABLE'。Define-XML v2.1中，SDTM数据Origin Type属性的值必须是 'Collected', 'Derived', 'Assigned', 'Protocol', 或'Predecessor'；SEND数据Origin Type属性的值必须是 'Collected'、 'Derived'、 'Assigned'、 'Protocol'、 'Other'、 'Predecessor', 或 'Not Available'；ADaM数据Origin Type属性的值必须是 'Derived'、 'Assigned'、或'Predecessor'。" Type="Error"/>
+                <val:Define ID="DD0074" Message="Variable/Value Level Origin Type 不一致" Description="同时提供Variable与Value Level的Origin时，Origin Type的值必须一致。" Type="Error"/>
+                <val:Define ID="DD0075" PublisherID="159" Message="CRF Origin未引用AnnotatedCRF" Description="当 def:Origin/@Type是 'CRF'时，则def:DocumentRef与def:AnnotatedCRF中的def:DocumentRef一致。" Type="Error"/>
+                <val:Define ID="DD0076" PublisherID="183, 194" Message="Rank值缺失" Description="如果编码表中的任何Codelist项目（EnumeratedItem或CodeListItem）有Rank值，其他所有项目也必须提供Rank值。" Type="Error"/>
+                <val:Define ID="DD0077" PublisherID="185, 196" Message="Order编号缺失" Description="如果编码表中的任何Codelist项目（EnumeratedItem或CodeListItem）有Order值，其他所有项目也必须提供Order值。" Type="Error"/>
+                <val:Define ID="DD0078" Message="Document '%document%' 没有被引用" Description="只有从Method或Comment引用的Documents才能被包含在Define.xml中。Define-XML规范用MetaDataVersion元素中的def:leaf元素代表Documents。" Type="Warning"/>
+                <val:Define ID="DD0079" Message="Comment '%comment%'没有被引用" Description="只有从标准/术语、数据集、变量、值级元数据、或编码表引用的备注才能包含在Define.xml中。Define-XML用MetaDataVersion元素中的def:CommentDef元素代表备注。" Type="Warning"/>
+                <val:Define ID="DD0080" Message="Method '%method%' 没有被引用" Description="只有从Variable或Value Level元数据引用的Methods才能被包含在Define.xml中。Define-XML规范用MetaDataVersion元素中的MethodDef元素代表Methods。" Type="Warning"/>
+                <val:Define ID="DD0081" Message="Value Level元数据 '%value level%'没有被引用" Description="只有从Variable引用的Value Level元数据才能被包含在Define.xml中。Define-XML规范用MetaDataVersion元素中的def:ValueListDef元素代表Value Level。" Type="Warning"/>
+                <val:Define ID="DD0082" Message="编码表 '%codelist%' 没有被引用" Description="只有从Variable或Value Level元数据引用的Codelists才能被包含在Define.xml中。Define-XML规范用MetaDataVersion元素中的Codelist元素代表Codelists。" Type="Warning"/>
+                <val:Define ID="DD0083" Message="Comment OID重复" Description="Define.xml中Comment的OID属性（Comment ID）必须是唯一值。Define-XML规范用MetaDataVersion元素中的def:CommentDef元素代表Comments。" Type="Error"/>
+                <val:Define ID="DD0084" Message="引用的File缺失" Description="引用的File必须存在。Define-XML规范用def:leaf元素中的xlink:href属性代表File reference。" Type="Error"/>
+                <val:Define ID="DD0085" Message="Define XSL缺失" Description="在Define.xml中引用的样式表（&quot;.xsl&quot;）文件必须存在。" Type="Error"/>
+                <val:Define ID="DD0087" Message="非ADaM define.xml中包含ARM元数据" Description="Analysis Results Metadata是针对ADaM开发的，因此不应该包含在SDTM或SEND定义中。是否包含Analysis Results Metadata，要看是否有arm:AnalysisResultDisplays元素。注：若想了解验收标准及其版本，请参考相关监管机构的数据标准目录。" Type="Error"/>
+                <val:Define ID="DD0088" Message="arm:ResultDisplay OID重复" Description="同一arm:AnalysisResultDisplays元素内arm:ResultDisplay元素的OID必须是唯一值。" Type="Error"/>
+                <val:Define ID="DD0089" Message="arm:ResultDisplay Names重复" Description="arm:ResultDisplay的名称应该是报告中结果图表（例如表或图的编号）的唯一标识。" Type="Error"/>
+                <val:Define ID="DD0090" Message="必需的Description元素缺失" Description="每个arm:ResultDisplay都应包含Description元素。" Type="Error"/>
+                <val:Define ID="DD0091" Message="arm:AnalysisResult OID重复" Description="同一rm:ResultDisplay中arm:AnalysisResult的OID必须是唯一值。" Type="Error"/>
+                <val:Define ID="DD0092" Message="必需的ParameterOID缺失" Description="当分析结果是基于BDS结构数据集中的特定参数（一个或多个）时，ParameterOID是必需值。" Type="Error"/>
+                <val:Define ID="DD0093" Message="对ParameterOID的使用不恰当" Description="当arm:AnalysisResult包含ParameterOID时，至少要有一个arm:AnalysisDataset子元素是BDS，且ParamerterOID必须引用该数据集的PRAMCD变量。" Type="Error"/>
+                <val:Define ID="DD0094" PublisherID="84" Message="必需的def:CommentOID缺失" Description="建立对应的结果需要一个以上的分析数据集时，def:CommentOID为必需值。" Type="Error"/>
+                <val:Define ID="DD0095" Message="ItemGroupOID引用无效" Description="arm:AnalysisDataset的ItemGroupOID必须引用有效的ItemGroupDef" Type="Error"/>
+                <val:Define ID="DD0096" Message="必要的arm:AnalysisVariable元素缺失" Description="任何分析结果都必须至少有一个分析变量元素。若结果指定了一个以上的分析数据集，则该分析变量元素只能用于一个对应的数据集。" Type="Error"/>
+                <val:Define ID="DD0097" Message="ItemOID引用无效" Description="arm:AnalysisVariable的emOID属性必须引用有效的ItemDef。" Type="Error"/>
+                <val:Define ID="DD0098" Message="Context值缺失" Description="提供arm:Code时，Context属性必须提供其使用的语言或软件（例如：SQL或SAS 9.2）。" Type="Error"/>
+                <val:Define ID="DD0099" Message="分析原因(AnalysisReason)的值为扩展值" Description="AnalysisReason属性的值由ADaM CT或Define CT中的分析原因可扩展编码表控制。" Type="Warning"/>
+                <val:Define ID="DD0100" Message="分析目的(AnalysisPurpose)的值为扩展值" Description="AnalysisPurpose属性的值由ADaM CT或Define CT中的分析目的可扩展编码表控制。" Type="Warning"/>
+                <val:Define ID="DD0102" Message="Annotated CRF文件名无效" Description="监管机构提供的指南表明，注释的CRF应该用PDF形式提供，文件名为'acrf.pdf'。" Type="Warning"/>
+                <val:Define ID="DD0103" Message="引用的CRF文件缺失" Description="在Define.xml中的变量源于CRF，且引用特定页面，然而Define.xml未包含Annotated CRF。Define.XML规范用 MetaDataVersion元素中的def:AnnotatedCRF代表Annotated CRF。" Type="Error"/>
+                <val:Define ID="DD0104" PublisherID="209" Message="Method的Type值无效" Description="Method的Type属性的值必须是 'Computation' 或'Imputation'。" Type="Error"/>
+                <val:Define ID="DD0105" Message="研究天数变量的Origin '%define variable%'未设成Derived。" Description="SDTM中，所有--DY，--STDY和--ENDY变量的Origin必须设成Derived。" Type="Error"/>
+                <val:Define ID="DD0106" Message="DOMAIN变量的Origin未设成Assigned" Description="域名缩写（DOMAIN）变量的Origin应该设成 'Assigned'。" Type="Notice"/>
+                <val:Define ID="DD0107" Message="RDOMAIN变量的Origin未设成Assigned" Description="关联域名缩写（RDOMAIN）变量的Origin应该设成 'Assigned'。" Type="Notice"/>
+                <val:Define ID="DD0108" Message="STUDYID变量的Origin未设成Protocol" Description="研究标识符（STUDYID）变量的Origin应该设成 'Protocol'。" Type="Notice"/>
+                <val:Define ID="DD0109" Message="USUBJID的Origin不一致" Description="所有数据集中受试者唯一标识符（USUBJID）变量的Origin都应该是一致的。" Type="Notice"/>
+                <val:Define ID="DD0110" Message="VISITNUM的Origin不一致" Description="所有数据集中访视编号（VISITNUM）变量的Origin都应该是一致的。" Type="Notice"/>
+                <val:Define ID="DD0111" Message="对Pages的使用无效" Description="Define-XML v2.0中，当Origin Type不是'CRF'时，Pages域必须为空。Define-XML v2.1中，当Origin Type为'Collected'且Source为'Investigator'或'Subject'时，Pages域为必需值。Define-XML在def:DocumentRef元素中用def:PDFPageRef元素代表Pages。" Type="Error"/>
+                <val:Define ID="DD0112" Message="MedDRA定义缺失" Description="向监管机构提交时，必须在Define.xml中指定MedDRA的词典和其版本。Define-XML规范用Codelist元素中ExternalCodeList上的Dictionary与Version属性代表MedDRA。" Type="Error"/>
+                <val:Define ID="DD0113" Message="'%define variable%'变量上对MedDRA的引用缺失" Description="向监管机构提交时，变量--LLT，--LLTCD，--DECOD，--PTCD，--HLT，--HLTCD，--HLGT，--HLGTCD，--BODSYS，--BDSYCD，--SOC和--SOCCD必须引用MedDRA词典。" Type="Error"/>
+                <val:Define ID="DD0114" Message="非一般观察类数据集对拆分数据集的使用无效" Description="拆分数据集只能用于一般观察类数据集（事件、发现、干预）。" Type="Error"/>
+                <val:Define ID="DD0115" Message="同时列出了拆分数据集与非拆分数据集" Description="Define.xml中不能同时列出拆分数据集与非拆分数据集。向FDA提交时，Define.xml应该只列出非拆分数据集，拆分数据集放在另外的、标为 '拆分'的子目录中。" Type="Error"/>
+                <val:Define ID="DD0117" Message="Analysis Results Metadata的Documentation不完整" Description="当Analysis Results Metadata引用External Document时，需要该文件的文件描述。Document Description用arm:Documentation元素中Description元素表示。" Type="Error"/>
+                <val:Define ID="DD0118" Message="Variable '%define variable%'上Codelist '%define codelist%' 的NCI Code '%define codelist code%' 与Variable '%standard variable%'上标准Codelist '%standard codelist%'的NCI Code '%standard codelist code%'不一致。" Description="在define.xml使用标准编码表时，NCI编码应该一致。" Type="Error"/>
+                <val:Define ID="DD0119" PublisherID="35" Message="PublishingSet值缺失" Description="当类型（Type）为'CT'时，PublishingSet属性必须为空。" Type="Error"/>
+                <val:Define ID="DD0120" PublisherID="121" Message="数据集中对IsNonStandard的使用无效" Description="当数据集为标准数据集时，不能填写IsNonStandard属性。" Type="Error"/>
+                <val:Define ID="DD0121" PublisherID="122" Message="数据集中IsNonStandard属性缺失" Description="当数据集为非标准数据集（即：没有def:StandardOID属性）时，必须填写IsNonStandard属性。" Type="Error"/>
+                <val:Define ID="DD0122" PublisherID="124" Message="参考的CDISC标准缺失" Description="参考的CDISC标准必须在def:Standard元素中定义。" Type="Error"/>
+                <val:Define ID="DD0123" PublisherID="142" Message="变量/值级长度不一致" Description="值级（Value level）切片的长度必须小于或等于父变量的长度。" Type="Error"/>
+                <val:Define ID="DD0124" PublisherID="149" Message="预期的编码表缺失" Description="在标准中定义，有控制术语要求的变量必须有编码表。Define-XML定义的编码表使用CodeList元素，或指向使用CodeListRef元素的编码表。" Type="Error"/>
+                <val:Define ID="DD0125" PublisherID="152" Message="引用的CT标准缺失" Description="引用的CT standard必须在def:Standard元素中用Type='CT'定义。" Type="Error"/>
+                <val:Define ID="DD0126" PublisherID="153" Message="编码表中对IsNonStandard的使用无效" Description="当编码表为标准编码表时，不能填写IsNonStandard属性。" Type="Error"/>
+                <val:Define ID="DD0127" PublisherID="153" Message="对化名(Alias)的使用无效" Description="当编码表为非标准编码表（即：编码表由申办者定义）时，不能提供化名。" Type="Error"/>
+                <val:Define ID="DD0128" PublisherID="153" Message="编码表的IsNonStandard属性缺失" Description="当编码表为非标准编码表（即：没有def:StandardOID属性）时，必须填写IsNonStandard属性。" Type="Error"/>
+                <val:Define ID="DD0129" PublisherID="153" Message="缺失必需的化名(Alias)" Description="为了验证CodeList确实在术语中存在，在编码表上设有def:StandardOID属性时，必须提供NCI编码。" Type="Error"/>
+                <val:Define ID="DD0130" PublisherID="167" Message="def:IsNonStandard的值无效" Description="def:IsNonStandard属性的值必须是'Yes'。" Type="Error"/>
+                <val:Define ID="DD0131" PublisherID="172" Message="编码表名称重复" Description="编码表名称（CodeList Name）属性在Define.xml中必须是唯一的。Define-XML规范用MetaDataVersion元素中的CodeList元素代表Codelist。" Type="Error"/>
+                <val:Define ID="DD0132" PublisherID="187, 202" Message="对def:ExtendedValue属性的使用无效" Description="def:ExtendedValue属性不适用于不可扩展的编码表，所以不能加上该属性。" Type="Error"/>
+                <val:Define ID="DD0133" PublisherID="240" Message="数据集中必需的def:CommentOID缺失" Description="当ItemGroupDef def:HasNoData属性的值为Yes时，def:CommentOID属性是必需值。需要附上备注，解释为何原本计划用于研究的数据集中没有数据。" Type="Error"/>
+                <val:Define ID="DD0134" PublisherID="242" Message="变量必需的def:CommentOID缺失" Description="当ItemDef的ItemOID在def:HasNoData属性值为'Yes'的ItemRef中被引用时，ItemDef的def:CommentOID属性是必需值。需要附上评论，解释为何原本计划用于研究的数据集中没有数据。" Type="Error"/>
+                <val:Define ID="DD0135" Message="重复属性(Repeating)/IsReferenceData属性不一致" Description="IsReferenceData='Yes'时，重复（Repeating）属性的值必须是'No'。" Type="Error"/>
+                <val:Define ID="DD0138" Message="引用的标准缺失" Description="引用的标准（名称及版本号）无效或无法被找到。" Type="Error"/>
+                <val:Define ID="DD0139" Message="未引用标准'%standard%'" Description="只有从Dataset或Codelist引用的Standards才能包含在Define.xml中。Define-XML规范用def:Standards元素中的def:Standard elements代表Standards。" Type="Warning"/>
+                <val:Define ID="DD0140" PublisherID="261" Message="类(Class)中对子类(Subclass)的使用无效" Description="def:SubClass元素中的名称（Name）属性的值必须是CDISC/NCI子类编码表中的一个值。" Type="Error"/>
+                <val:Define ID="DD0141" PublisherID="261" Message="状态(Status)的值无效" Description="Status属性的值必须是包含在Define-XML控制术语（C172332）中的CDISC/NCI标准Status编码表中的一个。" Type="Error"/>
+                <val:Define ID="DD0145" Message="数据类型/分配值不一致" Description="分配值（Assigned Value）中提供的值必须与该变量的数据类型（Data Type）一致。" Type="Error"/>
+                <val:Define ID="DD0146" Message="长度/分配值不一致" Description="分配值（Assigned Value）中提供的值的长度必须小于或等于变量的长度。" Type="Error"/>
+                <val:Define ID="DD0147" Message="未能在编码表中找到分配值" Description="当一个变量或值级（Value Level）的记录由控制术语管理时，必须用关联的编码表中的术语填写分配值（Assigned Value）。" Type="Error"/>
+                <val:Define ID="DD0148" Message="前值格式无效" Description="Define-XML将前值（Predecessor）定义为从另一个数据集中的变量复制的值。Description子值会说明该数据集和被复制的变量。要激活其他验证规则，该栏的格式必须是DATASET.VARIABLE 或者 DATASET.VARIABLE 其中 VARIABLE=”VALUE”。" Type="Warning"/>
+                <val:Define ID="DD0149" Message="--DTC/--DUR变量的数据类型无效" Description="使用ISO8601格式的日期/时间/日期时间（--DTC和--DUR）的SEND/SDTM变量的数据类型必须是以下的值：'datetime' 、'date'、 'time'、 'partialDate'、 'partialTime'、 'partialDatetime'、 'incompleteDatetime'、或 'durationDatetime'。Define-XML 2.1中，'IntervalDatetime'也是有效的数据类型。文字（'Text'）是无效的数据类型值。" Type="Warning"/>
+                <val:Define ID="DD0150" Message="缺失预期的标准" Description="v2.1 define.xml文件中有无效的def:Standard元素组合。SEND至少需要定义两个标准：（1）Type='IG'且Name开头为'SENDIG'；及（2）Type='CT'且PublishingSet='SEND'。SDTM至少需要定义两个标准：（1）Type='CT'且Name='SDTMIG'；（2）Type='CT'且PublishingSet='SDTM'。ADaM至少需要定义两个标准：（1）Type='IG'且Name='ADaMIG'； （2）Type='CT'且PublishingSet='SDTM' 或Type='CT'且 PublishingSet='ADaM'。" Type="Error"/>
+                <val:Define ID="DD0151" Message="检查值在编码列表中未找到" Description="在 Where 子句中发现的值，在链接的术语库内定义的编码列表中未找到。" Type="Error"/>
+                <val:Define ID="DD0152" Message="编码值与解码值不具有相同的 C - 代码" Description="成对变量（如 TEST/TESTCD）必须使用具有相同术语代码（C-Code）的值进行填充" Type="Error"/>
+                <val:Define ID="OD0001" Message="XML是不良格式" Description="Define.xml必须包含格式良好的XML。" Type="Error"/>
+                <val:Define ID="OD0010" Message="XML声明缺失" Description="Define.xml必须以XML声明开头。" Type="Error"/>
+                <val:Define ID="OD0011" Message="XML编码无效" Description="Define.xml必须使用UTF-8，UTF-16，或ISO-8859-1编码。" Type="Error"/>
+                <val:Define ID="OD0012" PublisherID="2" Message="根元素无效" Description="Define.xml必须包含一个名为ODM的根元素。" Type="Error"/>
+                <val:Define ID="OD0013" Message="'%attribute%'的integer值无效" Description="属性被定义为integer，但值与integer格式不一致。整数允许的字符串模式是'-?digit+'。" Type="Error"/>
+                <val:Define ID="OD0017" Message="'%attribute%'的datetime值无效" Description="属性被定义为日期时间，但值却不符合日期时间的格式。日期时间允许的字串格式为'YYYY-MM-DD T hh:mm:ss(.n+)? ((+|-)hh:mm)?'。" Type="Error"/>
+                <val:Define ID="OD0019" Message="SASFormatName值无效" Description="属性定义为sasFormat，但值与SAS Format命名惯例。SasFormat允许的字符串模式是'(letter|_|$)(letter|digit|_|.)*'。" Type="Error"/>
+                <val:Define ID="OD0021" Message="Language值无效" Description="属性定义为语言标签，但是属性值不符合语言标签格式。IETF RFC 3066允许的值是：用于识别Languages的标签。" Type="Error"/>
+                <val:Define ID="OD0022" Message="StudyOID重复" Description="ODM文件相关系列中Study元素的OID属性必须是唯一值。" Type="Error"/>
+                <val:Define ID="OD0027" Message="MetaDataVersion OID重复" Description="同一研究中MetaDataVersion元素的OID属性必须是唯一值。" Type="Error"/>
+                <val:Define ID="OD0030" Message="ItemGroupDef OID重复" Description="同一MetaDataVersion中 ItemGroupDef元素的OID属性必须是唯一值。" Type="Error"/>
+                <val:Define ID="OD0031" Message="ItemDef OID重复" Description="同一MetaDataVersion中ItemDef元素的OID属性必须是唯一值。" Type="Error"/>
+                <val:Define ID="OD0032" Message="Codelist OID重复" Description="Define.xml内CodeList的OID属性（CodeList ID）必须是唯一值。Define.xml规范用 MetaDataVersion元素中的CodeList元素代表Codelists。" Type="Error"/>
+                <val:Define ID="OD0041" Message="Itemref ItemOID重复" Description="同一ItemGroupDef中ItemRef元素的ItemOID属性必须是唯一值。" Type="Error"/>
+                <val:Define ID="OD0042" Message="Order number重复" Description="Order number属性必须是唯一值。" Type="Error"/>
+                <val:Define ID="OD0046" PublisherID="91" Message="引用的ItemDef缺失" Description="ItemOID属性值引用的ItemDef元素不存在。" Type="Error"/>
+                <val:Define ID="OD0048" PublisherID="151" Message="引用的Codelist缺失" Description="参考的Codelist必须先在Codelist标签上定义。Define.xml规范用MetaDataVersion元素中的CodeList元素代表Codelists。" Type="Error"/>
+                <val:Define ID="OD0070" PublisherID="141" Message="Length值缺失" Description="当DataType是integer, float, 或text时，Length属性是必需值。" Type="Error"/>
+                <val:Define ID="OD0071" PublisherID="145" Message="Significant Digits值缺失" Description="当DataType是float时，Significant Digits属性是必需值。" Type="Error"/>
+                <val:Define ID="OD0072" Message="Repeating值无效" Description="Dataset的Repeating属性的值必须是'Yes' 或 'No'。Define-XML规范用MetaDataVersion元素中的ItemGroupDef元素代表Datasets。" Type="Error"/>
+                <val:Define ID="OD0073" PublisherID="239" Message="Reference Data值无效" Description="Dataset的IsReferenceData属性的值必须是'Yes' 或 'No'。Define-XML规范用MetaDataVersion元素中的ItemGroupDef元素代表Datasets。" Type="Error"/>
+                <val:Define ID="OD0074" Message="Mandatory值无效" Description="Mandatory属性的值必须是'Yes' 或 'No'。" Type="Error"/>
+                <val:Define ID="OD0075" Message="变量的Data Type值无效" Description="Define-XML v1.0中，Variable的Data Type属性值必须是'text', 'integer', 'float', 'datetime', 'date', 或 'time'。Define-XML v2.0与v2.1中，Variable的Data Type属性值必须是'text', 'integer', 'float', 'datetime', 'date', 'time', 'partialDate', 'partialTime', 'partialDatetime', 'incompleteDatetime', 或'durationDatetime'。" Type="Error"/>
+                <val:Define ID="OD0076" Message="编码表的Data Type值无效" Description="Codelist的Data Type属性的值必须是 'text, 'integer', 或 'float'。" Type="Error"/>
+                <val:Define ID="OD0077" Message="Codelist/Term Data Type不一致" Description="Codelist Term必须与其CodeLis的Data Type值一致。Define-XML规范用Codelist元素中EnumeratedItem or CodeListItem 元素的CodedValue属性代表Term。" Type="Error"/>
+                <val:Define ID="OD0078" Message="文字Codelist的 SASFormatName值无效" Description="CodeList DataType是'text' 时，SASFormatNam应用'$'开头。" Type="Error"/>
+                <val:Define ID="OD0079" Message="Codelist '%codelist%'中的Term重复" Description="同一Codelist中的Term必须是唯一值。Define-XML规范用Codelist元素中EnumeratedItem or CodeListItem 元素的CodedValue属性代表Term。" Type="Error"/>
+                <val:Define ID="OD0080" Message="Codelist/Variable Data Type不一致" Description="Variable Data Type必须与引用的Codelist的Data Type一致。Define-XML规范用ItemDef代表Variable。" Type="Error"/>
+                <val:Define ID="OD0081" Message="Codelist '%codelist%'为空" Description="Codelist必须至少有一个项目。Define-XML规范允许Codelists含有3种项目类型：1）Terms表（EnumeratedItem）; 2）Terms表与Decoded Values（CodeListItem）； 3）对外部词典的引用（ExternalCodeList）。" Type="Error"/>
+                <val:Define ID="OD0082" Message="Codelist '%codelist%'缺少解码值" Description="Codelist包含至少一个有Term和Decoded Value值的项目（CodeListItem）时，所有其他项目必须是同一类型的。" Type="Error"/>
+            </val:ValidationRules>
+        </MetaDataVersion>
+    </Study>
+</ODM>

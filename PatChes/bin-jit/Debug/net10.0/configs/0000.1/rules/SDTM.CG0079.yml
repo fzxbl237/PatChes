@@ -1,0 +1,60 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: MHSTDTC
+      operator: non_empty
+    - name: MHSTDTC
+      operator: date_greater_than_or_equal_to
+      value: RFSTDTC
+Match Datasets:
+    - Name: DM
+      Keys:
+        - USUBJID
+Citations:
+  - Cited Guidance: Do not create separate domains based on time; rather,
+      represent both prior and current observations in a domain (e.g., CM for all
+      non-study medications). Note that Adverse Events and Medical History are an
+      exception to this best practice because of regulatory reporting needs.
+    Document: IG v3.4
+    Item: '1'
+    Section: '2.6'
+  - Cited Guidance: Adverse Events (AE), Medical History (MH), and Clinical Events (CE), 
+      for example, are conceptually the same data, the only differences being when the 
+      event started relative to the study start and whether the event is considered a 
+      regulatory-reportable adverse event in the study.
+    Document: SDTMIG v3.4
+    Item: '3a'
+    Section: '4.2.6'
+  - Cited Guidance: An events domain that contains data that includes the subject's prior
+      medical history at the start of the trial.
+    Document: SDTMIG v3.4
+    Section: '6.2'
+Core:
+  Id: CDISC.SDTMIG.CG0079
+  Version: '1'
+Description: Raise an issue if MHSTDTC has a non-empty date that later than DM.RFSTDTC
+Outcome:
+  Message: MHSTDTC ^= null and MHSTDTC is on or after the DM.RFSTDTC. The medical history dataset should include the subject's prior history at the start of the trial.
+  Output Variables:
+    - MHSTDTC
+    - RFSTDTC
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0079
+      Version: '1'
+    Version: '2.0'
+Rule Type: Date Arithmetic
+Scopes:
+  Classes:
+    Include:
+      - Events
+  Domains:
+    Include:
+      - MH
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Warning

@@ -1,0 +1,48 @@
+Authority:
+  Organization: CDISC
+Check:
+    all:
+    - name: --DOSU
+      operator: empty
+    - any:
+        - name: --DOSE
+          operator: non_empty
+        - name: --DOSTXT
+          operator: non_empty
+        - name: --DOSTOT
+          operator: non_empty
+Citations:
+  - Cited Guidance: Units for --DOSE, --DOSTOT, or --DOSTXT
+    Document: Model v2.0
+    Item: --DOSU
+    Section: Interventions
+Core:
+  Id: CDISC.SDTMIG.CG0114
+  Version: '1'
+Description: Raise an error when --DOSU = null and (--DOSE ^= null or --DOSTOT ^= null or --DOSTXT ^= null)
+Outcome:
+  Message: Missing value for --DOSU, when --DOSE, --DOSTXT or --DOSTOT is provided
+  Output Variables:
+    - --DOSE
+    - --DOSTXT
+    - --DOSTOT
+    - --DOSU
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0114
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Interventions
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

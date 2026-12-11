@@ -9,129 +9,177 @@
     xmlns:atom="https://atomui.net"
     xmlns:converters="using:PatChes.Converters"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="using:PatChes.Models"
+    xmlns:toggles="using:PatChes.Controls.Toggles"
     xmlns:vm="using:PatChes.ViewModels"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid RowDefinitions="50,*">
-        <DockPanel>
-            <atom:ComboBox
-                DockPanel.Dock="Left"
-                ItemsSource="{Binding FileTypes}"
-                MinWidth="180"
-                SelectedItem="{Binding SelectedFileType}" />
-            <StackPanel
-                DockPanel.Dock="Right"
-                HorizontalAlignment="Right"
-                Orientation="Horizontal"
-                Spacing="8">
-                <atom:Button
-                    ButtonType="Default"
-                    Command="{Binding DeleteProjectDataCommand}"
-                    Content="清空项目"
-                    Icon="{antd-icons:AntDesignIconProvider Kind=DatabaseOutlined}"
-                    IsLoading="{Binding DeleteProjectDataCommand.IsRunning}" />
-                <atom:Button
-                    ButtonType="Primary"
-                    Command="{Binding LoadStandardSdtmDatasetsCommand}"
-                    Content="读取SDTM"
-                    Icon="{antd-icons:AntDesignIconProvider Kind=DatabaseOutlined}"
-                    IsLoading="{Binding LoadStandardSdtmDatasetsCommand.IsRunning}" />
-                <atom:Button
-                    ButtonType="Default"
-                    Command="{Binding CancelSdtmImportCommand}"
-                    Content="取消"
-                    IsVisible="{Binding IsSdtmImporting}" />
-                <atom:Button
-                    ButtonType="Primary"
-                    Command="{Binding UploadCommand}"
-                    Content="上传文件"
-                    Icon="{antd-icons:AntDesignIconProvider Kind=UploadOutlined}" />
-            </StackPanel>
-        </DockPanel>
+    <Border
+        Background="{DynamicResource PatChesSurfaceBrush}"
+        BorderBrush="{DynamicResource PatChesBorderBrush}"
+        BorderThickness="{DynamicResource PatChesHairlineThickness}"
+        CornerRadius="8"
+        Padding="14,12">
+        <Grid RowDefinitions="Auto,*">
+            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                <toggles:SegmentedControl
+                    HorizontalAlignment="Left"
+                    ItemsSource="{Binding FileTypeSegments}"
+                    SelectedItem="{Binding SelectedFileTypeSegment}"
+                    VerticalAlignment="Center" />
 
-        <atom:DataGrid
-            CanUserResizeColumns="True"
-            CanUserSortColumns="True"
-            Grid.Row="1"
-            GridLinesVisibility="Horizontal"
-            HeadersVisibility="Column"
-            HorizontalScrollBarVisibility="Visible"
-            IsReadOnly="True"
-            ItemsSource="{Binding DataGridSource, Mode=OneWay}"
-            Query="{Binding Query, Mode=OneWay}">
-            <atom:DataGrid.Styles>
-                <Style Selector="atom|TextBlock">
-                    <Setter Property="TextWrapping" Value="Wrap" />
-                </Style>
-            </atom:DataGrid.Styles>
-            <atom:DataGrid.Columns>
-                <atom:DataGridTextColumn
-                    Binding="{Binding FileName}"
-                    FieldId="{x:Static vm:ProjectFileGridFields.FileName}"
-                    Header="File Name"
-                    Width="260"
-                    x:DataType="model:ProjectFile" />
-                <atom:DataGridTemplateColumn
-                    FieldId="{x:Static vm:ProjectFileGridFields.FileType}"
-                    Header="Type"
-                    Width="140">
-                    <atom:DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="model:ProjectFile">
-                            <atom:Tag
-                                Padding="10,4"
-                                TagColor="{Binding FileType, Converter={x:Static converters:FileTypeColorConverter.Instance}}"
-                                Text="{Binding FileType}" />
-                        </DataTemplate>
-                    </atom:DataGridTemplateColumn.CellTemplate>
-                </atom:DataGridTemplateColumn>
-                <!--  <atom:DataGridTextColumn  -->
-                <!--  Binding="{Binding ContentType}"  -->
-                <!--  Header="Content Type"  -->
-                <!--  Width="180" />  -->
-                <atom:DataGridTextColumn
-                    Binding="{Binding Size}"
-                    FieldId="{x:Static vm:ProjectFileGridFields.Size}"
-                    Header="Size"
-                    Width="120"
-                    x:DataType="model:ProjectFile" />
-                <atom:DataGridTextColumn
-                    Binding="{Binding UploadedAt}"
-                    FieldId="{x:Static vm:ProjectFileGridFields.UploadedAt}"
-                    Header="Uploaded At"
-                    Width="180"
-                    x:DataType="model:ProjectFile" />
-                <atom:DataGridTemplateColumn
-                    CanUserSort="False"
-                    Header="Options"
-                    Width="200">
-                    <atom:DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate x:DataType="model:ProjectFile">
-                            <StackPanel
-                                HorizontalAlignment="Left"
-                                Orientation="Horizontal"
-                                Spacing="15">
-                                <atom:Button
-                                    ButtonType="Link"
-                                    Command="{Binding $parent[atom:DataGrid].((vm:FileViewModel)DataContext).ImportSdtmFileCommand}"
-                                    CommandParameter="{Binding}"
-                                    Content="Import"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=ImportOutlined}"
-                                    IsVisible="{Binding $parent[atom:DataGrid].((vm:FileViewModel)DataContext).IsSdtmFileType}"
-                                    SizeType="Small" />
-                                <atom:Button
-                                    ButtonType="Link"
-                                    Command="{Binding $parent[atom:DataGrid].((vm:FileViewModel)DataContext).DeleteCommand}"
-                                    CommandParameter="{Binding}"
-                                    Content="Delete"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}"
-                                    IsEnabled="{Binding !$parent[atom:DataGrid].((vm:FileViewModel)DataContext).IsSdtmImporting}"
-                                    SizeType="Small" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </atom:DataGridTemplateColumn.CellTemplate>
-                </atom:DataGridTemplateColumn>
-            </atom:DataGrid.Columns>
-        </atom:DataGrid>
-    </Grid>
+                <StackPanel
+                    Grid.Column="1"
+                    HorizontalAlignment="Right"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center">
+                    <!-- Importing status pill: only shown while SDTM Define generation is running. -->
+                    <Border
+                        Background="{DynamicResource PatChesSubtleBrush}"
+                        BorderBrush="{DynamicResource PatChesDividerBrush}"
+                        BorderThickness="{DynamicResource PatChesHairlineThickness}"
+                        CornerRadius="6"
+                        IsVisible="{Binding IsSdtmImporting}"
+                        Padding="10,0,4,0"
+                        VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{DynamicResource PatChesMutedTextBrush}"
+                                MaxWidth="220"
+                                Text="{Binding SdtmImportProgressText}"
+                                TextTrimming="CharacterEllipsis"
+                                VerticalAlignment="Center" />
+                            <atom:Button
+                                ButtonType="Text"
+                                Command="{Binding CancelSdtmImportCommand}"
+                                Content="{loc:UiText Cancel}"
+                                SizeType="Small" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Contextual batch action: only shown when one or more rows are checked. -->
+                    <atom:Button
+                        ButtonType="Default"
+                        Command="{Binding DeleteSelectedFilesCommand}"
+                        Content="{loc:UiText BatchDelete}"
+                        Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}"
+                        IsDanger="True"
+                        IsLoading="{Binding DeleteSelectedFilesCommand.IsRunning}"
+                        IsVisible="{Binding HasSelectedFiles}" />
+
+                    <!-- Secondary SDTM action subordinated to the single primary Upload CTA. -->
+                    <atom:Button
+                        ButtonType="Default"
+                        Command="{Binding LoadStandardSdtmDatasetsCommand}"
+                        Content="{loc:UiText ImportSdtm}"
+                        Icon="{antd-icons:AntDesignIconProvider Kind=DatabaseOutlined}"
+                        IsLoading="{Binding LoadStandardSdtmDatasetsCommand.IsRunning}"
+                        IsVisible="{Binding IsSdtmFileType}" />
+
+                    <!-- Single primary CTA. -->
+                    <atom:Button
+                        Color="Default"
+                        Command="{Binding UploadCommand}"
+                        Content="{loc:UiText UploadFiles}"
+                        Icon="{antd-icons:AntDesignIconProvider Kind=UploadOutlined}"
+                        IsLoading="{Binding UploadCommand.IsRunning}"
+                        Variant="Solid" />
+
+                </StackPanel>
+            </Grid>
+
+            <atom:DataGrid
+                x:Name="FilesGrid"
+                Background="{DynamicResource PatChesSurfaceBrush}"
+                CanUserResizeColumns="True"
+                CanUserSortColumns="True"
+                Grid.Row="1"
+                GridLinesVisibility="Horizontal"
+                HeadersVisibility="Column"
+                HorizontalScrollBarVisibility="Auto"
+                IsReadOnly="True"
+                ItemsSource="{Binding DataGridSource, Mode=OneWay}"
+                Query="{Binding Query, Mode=OneWay}"
+                SelectionMode="Extended"
+                SelectTriggerType="SelectIndicator">
+                <atom:DataGrid.Styles>
+                    <Style Selector="atom|TextBlock">
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                    </Style>
+                </atom:DataGrid.Styles>
+                <atom:DataGrid.Columns>
+                    <atom:DataGridSelectionColumn />
+                    <atom:DataGridTextColumn
+                        Binding="{Binding FileName}"
+                        FieldId="{x:Static vm:ProjectFileGridFields.FileName}"
+                        Header="File Name"
+                        MinWidth="220"
+                        Width="280"
+                        x:DataType="model:ProjectFile" />
+                    <atom:DataGridTemplateColumn
+                        FieldId="{x:Static vm:ProjectFileGridFields.FileType}"
+                        Header="Type"
+                        Width="120">
+                        <atom:DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:ProjectFile">
+                                <atom:Tag
+                                    Padding="10,3"
+                                    TagColor="{Binding FileType, Converter={x:Static converters:FileTypeColorConverter.Instance}}"
+                                    Text="{Binding FileType}" />
+                            </DataTemplate>
+                        </atom:DataGridTemplateColumn.CellTemplate>
+                    </atom:DataGridTemplateColumn>
+                    <atom:DataGridTextColumn
+                        Binding="{Binding Size, Converter={x:Static converters:FileSizeConverter.Instance}}"
+                        FieldId="{x:Static vm:ProjectFileGridFields.Size}"
+                        Header="Size"
+                        Width="110"
+                        x:DataType="model:ProjectFile" />
+                    <atom:DataGridTextColumn
+                        Binding="{Binding UploadedAt, StringFormat={}{0:yyyy-MM-dd HH:mm}}"
+                        FieldId="{x:Static vm:ProjectFileGridFields.UploadedAt}"
+                        Header="Uploaded At"
+                        Width="165"
+                        x:DataType="model:ProjectFile" />
+                    <atom:DataGridTemplateColumn
+                        CanUserSort="False"
+                        Header="Options"
+                        IsFrozen="True"
+                        Width="210">
+                        <atom:DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="model:ProjectFile">
+                                <StackPanel
+                                    HorizontalAlignment="Left"
+                                    Orientation="Horizontal"
+                                    Spacing="12">
+                                    <atom:Button
+                                        ButtonType="Link"
+                                        Command="{Binding $parent[atom:DataGrid].((vm:FileViewModel)DataContext).ImportSdtmFileCommand}"
+                                        CommandParameter="{Binding}"
+                                        Content="Import"
+                                        Icon="{antd-icons:AntDesignIconProvider Kind=ImportOutlined}"
+                                        IsLoading="{Binding IsProcessing}"
+                                        IsVisible="{Binding $parent[atom:DataGrid].((vm:FileViewModel)DataContext).IsSdtmFileType}"
+                                        SizeType="Small" />
+                                    <atom:Button
+                                        ButtonType="Link"
+                                        Command="{Binding $parent[atom:DataGrid].((vm:FileViewModel)DataContext).DeleteCommand}"
+                                        CommandParameter="{Binding}"
+                                        Content="Delete"
+                                        Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}"
+                                        IsDanger="True"
+                                        IsEnabled="{Binding !$parent[atom:DataGrid].((vm:FileViewModel)DataContext).IsSdtmImporting}"
+                                        IsLoading="{Binding IsProcessing}"
+                                        SizeType="Small" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </atom:DataGridTemplateColumn.CellTemplate>
+                    </atom:DataGridTemplateColumn>
+                </atom:DataGrid.Columns>
+            </atom:DataGrid>
+        </Grid>
+    </Border>
 </UserControl>

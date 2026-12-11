@@ -19,7 +19,7 @@ public interface ICodeListService
 
     Task<bool> DeleteCodeListAsync(CodeListDto codeListDto, bool clearReferences = true);
     
-    Task<int> UpdateCodeListAsync(CodeListDto codeListDto);
+    Task<int> UpdateCodeListAsync(CodeListDto codeListDto, bool updateReferenceIds = false);
 
     Task<int> UpdateCodeListWithTermsAsync(CodeListDto codeListDto);
     
@@ -46,4 +46,16 @@ public interface ICodeListService
     Task<CodeListReference?> GetCodeListReferenceByOidAsync(string? codeListOid);
 
     Task<List<CodeListReference>> GetAllCodeListReferencesAsync();
+
+    Task<List<string>> GetSdtmCtVersionsAsync();
+
+    Task<List<CodeListReference>> GetAllCodeListReferencesAsync(string? sdtmCtVersion);
+
+    Task<CodeListReference?> GetCodeListReferenceByOidAsync(string? codeListOid, string? sdtmCtVersion);
+
+    Task<List<CodeListTerm>> GetCodeListTermsAsync(string? codeListOid, string? sdtmCtVersion);
+
+    Task<List<CodeListTerm>> GetCodeListTermsByCodeAsync(string? codeListCode, string? sdtmCtVersion);
+
+    Task<CodeListTerm?> GetCodeListTermAsync(string? codeListOid, string? term, string? sdtmCtVersion);
 }

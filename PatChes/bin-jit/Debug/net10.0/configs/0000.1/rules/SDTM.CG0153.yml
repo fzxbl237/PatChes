@@ -1,0 +1,41 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: ARMCD
+      operator: matches_regex
+      value: ^(.){21,}$
+Citations:
+  - Cited Guidance: ARMCD is limited to 20 characters and does not have the character
+      restrictions that apply to --TESTCD
+    Document: SDTMIG v3.4
+    Section: 4.2.1
+Core:
+  Id: CDISC.SDTMIG.CG0153
+  Version: '1'
+Description: Verify ARMCD value length is <= 20
+Outcome:
+  Message: ARMCD value length is greater than 20
+  Output Variables:
+    - ARMCD
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0153
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+      - Trial Design
+  Domains:
+    Include:
+      - DM
+      - TA
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

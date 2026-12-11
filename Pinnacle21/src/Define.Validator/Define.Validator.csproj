@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Pinnacle21.Define.Validator</RootNamespace>
+    <AssemblyName>Define.Validator</AssemblyName>
+    <Version>4.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Define.Core\Define.Core.csproj" />
+    <ProjectReference Include="..\Define.WhereClause\Define.WhereClause.csproj" />
+    <ProjectReference Include="..\Validator.Core\Validator.Core.csproj" />
+    <EmbeddedResource Include="..\..\define-validator-4.0.0\validation\**\*">
+      <LogicalName>$([System.String]::Copy('validation/%(RecursiveDir)%(Filename)%(Extension)').Replace('\', '/'))</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

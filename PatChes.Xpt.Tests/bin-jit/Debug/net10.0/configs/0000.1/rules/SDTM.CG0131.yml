@@ -1,0 +1,41 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: DTHFL
+      operator: not_equal_to
+      value: 'Y'
+    - name: DTHFL
+      operator: non_empty
+Citations:
+  - Cited Guidance: Should be "Y" or null
+    Document: Model v2.0
+    Section: Demographics
+    Item: DTHFL
+Core:
+  Id: CDISC.SDTMIG.CG0131
+  Version: '1'
+Description: Raise an error when DTHFL ^= "Y" and not null
+Outcome:
+  Message: DTHFL is not "Y" or null
+  Output Variables:
+    - DTHFL
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0131
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - DM
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

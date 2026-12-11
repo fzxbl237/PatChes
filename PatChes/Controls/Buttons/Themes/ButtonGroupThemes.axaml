@@ -1,0 +1,234 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:atom="https://atomui.net"
+                    xmlns:buttons="using:PatChes.Controls.Buttons"
+                    xmlns:converters="using:Avalonia.Data.Converters">
+
+    <!-- One segment: transparent over the shared highlight, a hairline divider on its leading edge, content that dims
+         when unavailable. -->
+    <ControlTheme x:Key="{x:Type buttons:ButtonGroupItem}" TargetType="buttons:ButtonGroupItem">
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="buttons:ButtonGroupItem">
+                <Panel Background="{TemplateBinding Background}">
+                    <Border Name="PART_Divider"
+                            IsHitTestVisible="False"
+                            Width="1"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Stretch"
+                            Background="{DynamicResource PatChesDividerBrush}"
+                            Margin="-0.5,11,0,11"
+                            IsVisible="False"
+                            Opacity="1" />
+                    <Border Name="PART_Focus"
+                            IsHitTestVisible="False"
+                            BorderBrush="{DynamicResource PatChesTextBrush}"
+                            BorderThickness="1"
+                            CornerRadius="14"
+                            Margin="2"
+                            IsVisible="False" />
+                    <Panel Name="PART_Content"
+                           Margin="{TemplateBinding Padding}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="6"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center">
+                            <atom:IconPresenter Name="PART_Icon"
+                                                Icon="{TemplateBinding Icon}"
+                                                IconBrush="{TemplateBinding Foreground}"
+                                                IsVisible="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static converters:ObjectConverters.IsNotNull}}"
+                                                Width="16"
+                                                Height="16"
+                                                VerticalAlignment="Center" />
+                            <TextBlock Name="PART_Label"
+                                       Text="{TemplateBinding Label}"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       FontSize="{TemplateBinding FontSize}"
+                                       FontWeight="{TemplateBinding FontWeight}"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Panel>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource PatChesTextBrush}" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="MinWidth" Value="36" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="ClipToBounds" Value="False" />
+        <Setter Property="Focusable" Value="True" />
+
+        <!-- Hairline dividers sit between segments and fade where the highlight arrives. -->
+        <Style Selector="^:joined /template/ Border#PART_Divider">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:quiet /template/ Border#PART_Divider">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#PART_Focus">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:danger">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesDangerTextBrush}" />
+        </Style>
+
+        <!-- Icon only: a square segment. -->
+        <Style Selector="^:icon-only">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="^:icon-only /template/ TextBlock#PART_Label">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <Style Selector="^:small">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Style Selector="^ /template/ Border#PART_Divider">
+                <Setter Property="Margin" Value="-0.5,9,0,9" />
+            </Style>
+        </Style>
+        <Style Selector="^:small:icon-only">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+
+        <!-- A column: full-width segments led from the start; dividers run across the top. -->
+        <Style Selector="^:vertical">
+            <Setter Property="Width" Value="NaN" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Style Selector="^ /template/ Panel#PART_Content">
+                <Setter Property="HorizontalAlignment" Value="Left" />
+            </Style>
+            <Style Selector="^ /template/ Border#PART_Divider">
+                <Setter Property="Width" Value="NaN" />
+                <Setter Property="Height" Value="1" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+                <Setter Property="Margin" Value="9,-0.5,9,0" />
+            </Style>
+        </Style>
+
+        <!-- Disabled segments stay focusable; their content dims. -->
+        <Style Selector="^:inert">
+            <Setter Property="Cursor" Value="No" />
+            <Style Selector="^ /template/ Panel#PART_Content">
+                <Setter Property="Opacity" Value="0.4" />
+            </Style>
+        </Style>
+
+        <!-- The press answers inside the segment: content dips and settles back. -->
+        <Style Selector="^ /template/ Panel#PART_Content">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" Easing="0.215,0.61,0.355,1" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^:pressed:not(:inert) /template/ Panel#PART_Content">
+            <Setter Property="Opacity" Value="0.72" />
+        </Style>
+
+        <!-- Solid: the foreground fill of a primary button. -->
+        <Style Selector="^:solid">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSolidBarInkBrush}" />
+            <Style Selector="^ /template/ Border#PART_Divider">
+                <Setter Property="Background" Value="{DynamicResource PatChesSolidBarDividerBrush}" />
+            </Style>
+            <Style Selector="^ /template/ Border#PART_Focus">
+                <Setter Property="BorderBrush" Value="{DynamicResource PatChesSolidBarInkBrush}" />
+            </Style>
+        </Style>
+        <Style Selector="^:solid:danger">
+            <Setter Property="Foreground" Value="{DynamicResource PatChesSolidBarDangerInkBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- One surface, several actions: shared border and radius, hairline dividers, one highlight travelling underneath. -->
+    <ControlTheme x:Key="{x:Type buttons:ButtonGroup}" TargetType="buttons:ButtonGroup">
+        <Setter Property="Template">
+            <ControlTemplate TargetType="buttons:ButtonGroup">
+                <Border Name="PART_Frame"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        ClipToBounds="True">
+                    <Panel>
+                        <Border Name="PART_Highlight"
+                                IsVisible="False"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                Background="{DynamicResource PatChesSubtleBrush}"
+                                CornerRadius="14">
+                            <Border.Transitions>
+                                <Transitions>
+                                    <ThicknessTransition Property="Margin" Duration="0:0:0.16" Easing="0.215,0.61,0.355,1" />
+                                    <DoubleTransition Property="Width" Duration="0:0:0.16" Easing="0.215,0.61,0.355,1" />
+                                    <DoubleTransition Property="Height" Duration="0:0:0.16" Easing="0.215,0.61,0.355,1" />
+                                </Transitions>
+                            </Border.Transitions>
+                        </Border>
+                        <StackPanel Name="PART_Row" Orientation="Horizontal">
+                            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                        </StackPanel>
+                    </Panel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="ItemsPanel">
+            <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+        </Setter>
+        <Setter Property="Background" Value="{DynamicResource PatChesSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PatChesDividerBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="FontWeight" Value="Normal" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+
+        <Style Selector="^:pressing /template/ Border#PART_Highlight">
+            <Setter Property="Background" Value="{DynamicResource PatChesPressedBrush}" />
+        </Style>
+
+        <!-- Solid: the foreground fill of a primary button; highlight and dividers mixed from the page color. -->
+        <Style Selector="^:solid">
+            <Setter Property="Background" Value="{DynamicResource PatChesSolidBarBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PatChesSolidBarBackgroundBrush}" />
+            <Style Selector="^ /template/ Border#PART_Highlight">
+                <Setter Property="Background" Value="{DynamicResource PatChesSolidBarHighlightBrush}" />
+            </Style>
+        </Style>
+        <Style Selector="^:solid:pressing /template/ Border#PART_Highlight">
+            <Setter Property="Background" Value="{DynamicResource PatChesSolidBarPressedHighlightBrush}" />
+        </Style>
+
+        <Style Selector="^:vertical">
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Vertical" />
+                </ItemsPanelTemplate>
+            </Setter>
+            <Style Selector="^ /template/ StackPanel#PART_Row">
+                <Setter Property="Orientation" Value="Vertical" />
+            </Style>
+        </Style>
+
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.52" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

@@ -1,0 +1,41 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: ARMCD
+      operator: empty
+    - name: ARM
+      operator: non_empty
+Citations:
+  - Cited Guidance: If ARMCD is null, then ARM must be null and ARMNRS must be populated with the reason ARMCD is null.
+    Document: IG v3.4
+    Item: Assumption 4
+    Section: '5.2'
+Core:
+  Id: CDISC.SDTMIG.CG0521
+  Version: '1'
+Description: Raise an error when ARM is not empty, but ARMCD is empty
+Outcome:
+  Message: ARM is populated, when ARMCD is NULL
+  Output Variables:
+    - ARMCD
+    - ARM
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0521
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Special-Purpose
+  Domains:
+    Include:
+      - DM
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

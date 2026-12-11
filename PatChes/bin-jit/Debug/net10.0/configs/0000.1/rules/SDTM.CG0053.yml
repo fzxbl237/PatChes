@@ -1,0 +1,44 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --PRESP
+      operator: not_exists
+    - name: --REASND
+      operator: exists
+Citations:
+  - Cited Guidance: --PRESP[An indication that the event or intervention was prospectively
+      stated or detailed on the CRF.]|--OCCUR[An indication as to whether a prespecified
+      event or intervention has occurred.]
+    Document: SDTM v2.0
+    Section: Events|Interventions
+Core:
+  Id: CDISC.SDTMIG.CG0053
+  Version: '1'
+Description: Raise and error when --REASND is present in dataset and --PRESP is not
+  present in dataset
+Outcome:
+  Message: --REASND should not be present in dataset when --PRESP is not present in
+    dataset
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0053
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - Events
+      - Interventions
+  Domains:
+    Exclude:
+      - DS
+      - DV
+      - EX
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

@@ -14,6 +14,7 @@ using PatChes.Models.Enums;
 using PatChes.Services.Interface;
 using PatChes.Utils;
 using SqlSugar;
+using static PatChes.Services.VariableService;
 
 namespace PatChes.Services;
 
@@ -26,28 +27,49 @@ public sealed class DefineXmlExportService(
     private const string XLink = "http://www.w3.org/1999/xlink";
     private const string Xml = "http://www.w3.org/XML/1998/namespace";
 
-    public async Task ExportAsync(Stream outputStream) => await WriteAsync(outputStream);
+    public Task ExportAsync(Stream outputStream) =>
+        WriteAsync(outputStream, GetCurrentProject(), currentProjectService.CdiscDataType);
 
-    public async Task<string> GenerateXmlAsync()
+    public Task ExportAsync(Stream outputStream, Project project, CdiscDataType dataType) =>
+        WriteAsync(outputStream, project, dataType, isolateClient: true);
+
+    public async Task<string> GenerateXmlAsync() =>
+        await GenerateXmlAsync(GetCurrentProject(), currentProjectService.CdiscDataType);
+
+    public async Task<string> GenerateXmlAsync(Project project, CdiscDataType dataType)
     {
         await using var outputStream = new MemoryStream();
-        await WriteAsync(outputStream);
+        await WriteAsync(outputStream, project, dataType);
         return Encoding.UTF8.GetString(outputStream.ToArray());
     }
 
-    private async Task WriteAsync(Stream outputStream)
+    private Project GetCurrentProject() => currentProjectService.CurrentProject
+        ?? throw new InvalidOperationException("Please select a project before exporting.");
+
+    private async Task WriteAsync(Stream outputStream, Project project, CdiscDataType type, bool isolateClient = false)
     {
-        var project = currentProjectService.CurrentProject
-            ?? throw new InvalidOperationException("Please select a project before exporting.");
-        var type = currentProjectService.CdiscDataType;
+        var bytes = await Task.Run(async () =>
+        {
+            if (!isolateClient)
+                return await GenerateXmlBytesAsync(sqlSugar, project, type);
+
+            using var client = sqlSugar.CreateIsolatedClient();
+            return await GenerateXmlBytesAsync(client, project, type);
+        }).ConfigureAwait(false);
+        await outputStream.WriteAsync(bytes).ConfigureAwait(false);
+    }
+
+    private static async Task<byte[]> GenerateXmlBytesAsync(ISqlSugarClient sqlSugar, Project project, CdiscDataType type)
+    {
         var projectId = project.Id;
+        var projectConfig = await sqlSugar.Queryable<ProjectConfig>()
+            .FirstAsync(x => x.ProjectId == projectId)
+            ?? new ProjectConfig { ProjectId = projectId };
 
         var datasets = await sqlSugar.Queryable<Dataset>()
             .Where(x => x.ProjectId == projectId && x.CdiscDataType == type)
             .OrderBy(x => x.Name).ToListAsync();
-        var variables = await sqlSugar.Queryable<Variable>()
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType == type)
-            .OrderBy(x => x.DatasetName).OrderBy(x => x.Order).ToListAsync();
+        var variables = await ReadVariablesForExportAsync(sqlSugar, projectId, type);
         var valueLevels = await sqlSugar.Queryable<ValueLevel>()
             .Where(x => x.ProjectId == projectId && x.CdiscDataType == type)
             .OrderBy(x => x.Dataset).OrderBy(x => x.Variable).OrderBy(x => x.Order).ToListAsync();
@@ -58,11 +80,7 @@ public sealed class DefineXmlExportService(
         var codeLists = await sqlSugar.Queryable<CodeList>()
             .Where(x => x.ProjectId == projectId && x.CdiscDataType == type)
             .OrderBy(x => x.UniqueId).ToListAsync();
-        var codeListIds = codeLists.Select(x => x.Id).ToList();
-        var terms = codeListIds.Count == 0
-            ? []
-            : await sqlSugar.Queryable<Term>().Where(x => codeListIds.Contains(x.CodeListId))
-                .OrderBy(x => x.CodeListId).OrderBy(x => x.Order).ToListAsync();
+        var terms = codeLists.Count == 0 ? [] : await ReadTermsForExportAsync(sqlSugar, projectId, type);
         var dictionaries = await sqlSugar.Queryable<Models.Dictionary>()
             .Where(x => x.ProjectId == projectId && x.CdiscDataType == type)
             .OrderBy(x => x.UniqueId).ToListAsync();
@@ -81,16 +99,73 @@ public sealed class DefineXmlExportService(
         var whereByValueLevel = whereClauses.GroupBy(x => x.ValueLevelId)
             .ToDictionary(x => x.Key, x => x.ToList());
         await using var generatedStream = new MemoryStream();
-        await Task.Run(() => WriteXml(generatedStream, project, type, datasets, variables, valueLevels,
-            whereByValueLevel, codeLists, terms, dictionaries, methods, comments, documents));
+        WriteXml(generatedStream, project, projectConfig, type, datasets, variables, valueLevels,
+            whereByValueLevel, codeLists, terms, dictionaries, methods, comments, documents);
 
         var xml = Encoding.UTF8.GetString(generatedStream.ToArray());
         xml = NormalizeXmlFormatting(xml);
-        var bytes = new UTF8Encoding(false).GetBytes(xml);
-        await outputStream.WriteAsync(bytes);
+        return new UTF8Encoding(false).GetBytes(xml);
     }
 
-    private static void WriteXml(Stream output, Project project, CdiscDataType type,
+    // The largest export tables use static readers instead of SqlSugar's per-row AOT materializer.
+    private static async Task<List<Variable>> ReadVariablesForExportAsync(ISqlSugarClient sqlSugar, int projectId, CdiscDataType type)
+    {
+        const string sql = """
+            SELECT [Order], DatasetName, VariableName, Label, DataType, Length, SignificantDigits, Format,
+                   Mandatory, CodeListUniqueId, MethodUniqueId, DictionaryUniqueId, Origin, Source,
+                   Pages, Predecessor, Role, HasNoData, CommentUniqueId
+            FROM [Variable]
+            WHERE ProjectId = @projectId AND CdiscDataType = @dataType
+            ORDER BY DatasetName, [Order]
+            """;
+        var variables = new List<Variable>();
+        using var reader = await OpenProjectMetadataReaderAsync(sqlSugar, sql, projectId, type);
+        while (reader.Read())
+        {
+            variables.Add(new Variable
+            {
+                Order = reader.GetInt32(0),
+                DatasetName = GetStringOrNull(reader, 1),
+                VariableName = GetStringOrNull(reader, 2),
+                Label = GetStringOrNull(reader, 3),
+                DataType = GetStringOrNull(reader, 4),
+                Length = GetInt32OrNull(reader, 5),
+                SignificantDigits = GetInt32OrNull(reader, 6),
+                Format = GetStringOrNull(reader, 7),
+                Mandatory = GetStringOrNull(reader, 8),
+                CodeListUniqueId = GetStringOrNull(reader, 9),
+                MethodUniqueId = GetStringOrNull(reader, 10),
+                DictionaryUniqueId = GetStringOrNull(reader, 11),
+                Origin = GetStringOrNull(reader, 12),
+                Source = GetStringOrNull(reader, 13),
+                Pages = GetStringOrNull(reader, 14),
+                Predecessor = GetStringOrNull(reader, 15),
+                Role = GetStringOrNull(reader, 16),
+                HasNoData = GetStringOrNull(reader, 17),
+                CommentUniqueId = GetStringOrNull(reader, 18)
+            });
+        }
+        return variables;
+    }
+
+    private static async Task<List<Term>> ReadTermsForExportAsync(ISqlSugarClient sqlSugar, int projectId, CdiscDataType type)
+    {
+        // Export membership follows the selected code lists, not the term's duplicated scope fields.
+        const string sql = $"""
+            SELECT {TermService.TermColumns}
+            FROM [Term] AS t
+            INNER JOIN [CodeList] AS l ON l.Id = t.CodeListId
+            WHERE l.ProjectId = @projectId AND l.CdiscDataType = @dataType
+            ORDER BY t.CodeListId, t.[Order]
+            """;
+        var terms = new List<Term>();
+        using var reader = await OpenProjectMetadataReaderAsync(sqlSugar, sql, projectId, type);
+        while (reader.Read())
+            terms.Add(TermService.ReadTerm(reader));
+        return terms;
+    }
+
+    private static void WriteXml(Stream output, Project project, ProjectConfig projectConfig, CdiscDataType type,
         IReadOnlyList<Dataset> datasets, IReadOnlyList<Variable> variables,
         IReadOnlyList<ValueLevel> valueLevels, IReadOnlyDictionary<int, List<WhereClause>> whereByValueLevel,
         IReadOnlyList<CodeList> codeLists, IReadOnlyList<Term> terms,
@@ -98,10 +173,10 @@ public sealed class DefineXmlExportService(
         IReadOnlyList<Comment> comments, IReadOnlyList<Document> documents)
     {
         var standard = type == CdiscDataType.Sdtm ? "SDTMIG" : "ADaMIG";
-        var version = type == CdiscDataType.Sdtm ? Description(project.SdtmIgVersion) : Description(project.AdamIgVersion);
+        var version = type == CdiscDataType.Sdtm ? Description(projectConfig.SdtmIgVersion) : Description(projectConfig.AdamIgVersion);
         var study = Part(project.ProtocolCode, "STUDY");
         var fileOid = $"{study}.{standard}.{version}";
-        var lang = project.Language == Language.Zh ? "zh" : "en";
+        var lang = projectConfig.Language == Language.Zh ? "zh" : "en";
         var settings = new XmlWriterSettings
         {
             Encoding = new UTF8Encoding(false), Indent = true, IndentChars = "   ",

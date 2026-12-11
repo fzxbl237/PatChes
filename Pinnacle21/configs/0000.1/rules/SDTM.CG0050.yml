@@ -1,0 +1,42 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --PTCD
+      operator: non_empty
+    - name: --DECOD
+      operator: empty
+Citations:
+  - Cited Guidance: The preferred term code assigned to the event from MedDRA.
+    Document: Model v2.0
+    Item: --PTCD
+    Section: Events
+Core:
+  Id: CDISC.SDTMIG.CG0050
+  Version: '1'
+Description: Raise an error when --DECOD is not populated but --PTCD is populated
+Outcome:
+  Message: --DECOD should be populated when --PTCD is populated
+  Output Variables: 
+    - --TERM
+    - --PTCD
+    - --DECOD
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0050
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Events
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

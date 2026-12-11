@@ -1,0 +1,44 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: IETEST
+      operator: is_not_contained_by
+      value: $ti_ietest
+Operations:
+    - operator: distinct
+      domain: TI
+      name: IETEST
+      id: $ti_ietest
+Citations:
+  - Cited Guidance: "The complete list of Inclusion/Exclusion criteria can be found\
+      \ in the Trial Inclusion/Exclusion Criteria\_(TI) dataset described in Section\
+      \ 7.4.1,\_Trial Inclusion/Exclusion Criteria."
+    Document: IG v3.4
+    Item: Specification
+    Section: 6.3.4
+Core:
+  Id: CDISC.SDTMIG.CG0178
+  Version: '1'
+Description: Check if IETEST is not in TI.IETEST
+Outcome:
+  Message: IETEST is not in TI.IETEST
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Version : "2.0"
+    Rule Identifier:
+      Id: CG0178
+      Version: "1.0"
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - IE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Warning

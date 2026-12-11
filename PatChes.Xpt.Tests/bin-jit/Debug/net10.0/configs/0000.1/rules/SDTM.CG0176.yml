@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: IECAT
+      operator: equal_to
+      value: INCLUSION
+    - name: IEORRES
+      operator: not_equal_to
+      value: "N"
+Citations:
+  - Cited Guidance: The intent of the domain model is to collect responses to only
+      those criteria that the subject did not meet, and not the responses to all criteria.
+    Document: SDTM v3.4
+    Section: 6.3.4
+Core:
+  Id: CDISC.SDTMIG.CG0176
+  Version: '1'
+Description: Raise an error when IECAT="INCLUSION" and IEORRES^="N".
+Outcome:
+  Message: IECAT equals "INCLUSION" and IEORRES is not equal to "N".
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0176
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Findings
+  Domains:
+    Include:
+      - IE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Warning

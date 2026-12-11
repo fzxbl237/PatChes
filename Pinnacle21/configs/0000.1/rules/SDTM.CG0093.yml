@@ -1,0 +1,51 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --ELTM
+      operator: not_exists
+    - name: --TPTNUM
+      operator: not_exists
+    - name: --TPT
+      operator: not_exists
+    - name: --TPTREF
+      operator: exists
+Citations:
+  - Cited Guidance: "The description of a time point that acts as a fixed reference\
+      \ for a series of planned time points, used for study data tabulation.\_Description\
+      \ of the fixed reference point referred to by --ELTM, --TPTNUM, --TPT, --STINT,\
+      \ and --ENINT."
+    Document: Model v2.0
+    Section: Timing
+    Item: --TPTREF
+Core:
+  Id: CDISC.SDTMIG.CG0093
+  Version: '1'
+Description: Raise an error when --ELTM, --TPTNUM, and --TPT are not present in dataset,
+  but --TPTREF is present.
+Outcome:
+  Message: --TPTREF is present when --ELTM, --TPTNUM, and --TPT are not present.
+  Output Variables:
+    - --TPTREF
+    - --ELTM
+    - --TPTNUM
+    - --TPT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0093
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Warning

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AtomUI.Controls;
 using AbstractAutoComplete = AtomUI.Desktop.Controls.AbstractAutoComplete;
 using AtomComboBox = AtomUI.Desktop.Controls.ComboBox;
 using AtomLineEdit = AtomUI.Desktop.Controls.LineEdit;
@@ -75,7 +76,7 @@ public class DataGridDynamicColumn : DataGridBoundColumn
             return host;
         }
 
-        _ = LoadEditorAsync(host, provider, dataItem);
+        _ = LoadEditorAsync(cell, host, provider, dataItem);
         return host;
     }
 
@@ -108,6 +109,7 @@ public class DataGridDynamicColumn : DataGridBoundColumn
     }
 
     private async Task LoadEditorAsync(
+        DataGridCell cell,
         DynamicEditorHost host,
         IDataGridDynamicEditorProvider provider,
         object dataItem)
@@ -121,6 +123,13 @@ public class DataGridDynamicColumn : DataGridBoundColumn
 
             editor ??= CreateLineEdit(host.OriginalValue, true);
             ConfigureEditor(editor);
+            if (editor is AtomComboBox combo)
+            {
+                // The grid owns the pending selection, even if the provider bound it to the row.
+                BindingOperations.GetBindingExpressionBase(combo, AtomComboBox.SelectedItemProperty)?.Dispose();
+                BindingOperations.GetBindingExpressionBase(combo, AtomComboBox.SelectedValueProperty)?.Dispose();
+                DataGridComboBoxColumn.AttachDropDownEditHandler(combo, cell, host);
+            }
             SetEditorValue(editor, host.OriginalValue);
             host.Editor = editor;
             host.Content = editor;
@@ -172,11 +181,19 @@ public class DataGridDynamicColumn : DataGridBoundColumn
         editor.HorizontalAlignment = HorizontalAlignment.Stretch;
         editor.VerticalAlignment = VerticalAlignment.Stretch;
         editor.Margin = new Thickness(0);
+        if (editor is AtomComboBox comboBox)
+            DataGridComboBoxColumn.ApplyCellEditorStyle(comboBox);
+        else if (editor is IInputControlStyleVariantAware input)
+            input.StyleVariant = InputControlStyleVariant.Borderless;
 
         switch (editor)
         {
-            case AtomComboBox comboBox:
-                comboBox.DropDownClosed += (_, _) => DataGridOwner?.OnComboBoxDropDownClosed();
+            case AbstractAutoComplete autoComplete:
+                autoComplete.TemplateApplied += (_, e) =>
+                {
+                    if (e.NameScope.Find("PART_TextBox") is TextBox textBox)
+                        DataGridAutoCompleteColumn.ApplyTextInputCellEditorStyle(textBox);
+                };
                 break;
             case AtomLineEdit lineEdit:
                 lineEdit.GotFocus += (_, _) =>
@@ -198,6 +215,7 @@ public class DataGridDynamicColumn : DataGridBoundColumn
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             Margin = new Thickness(0),
+            StyleVariant = InputControlStyleVariant.Borderless,
         };
     }
 

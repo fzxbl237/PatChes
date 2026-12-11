@@ -1,0 +1,47 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: RFSTDTC
+      operator: empty
+    - name: --STRF
+      operator: non_empty
+Citations:
+  - Cited Guidance: "The characterization of the start of an observation relative\
+      \ to the study reference period.\_ The sponsor-defined reference period is a\
+      \ continuous period of time defined by a discrete starting  point and a discrete\
+      \ ending point represented by RFSTDTC and RFENDTC in Demographics."
+    Document: Model 2.0
+    Item: --STRF
+    Section: Timing
+Core:
+  Id: CDISC.SDTMIG.CG0226
+  Version: '1'
+Description: Raise an error when RFSTDTC in DM is empty and --STRF is not empty.
+Match Datasets:
+  - Name: DM
+    Keys:
+      - USUBJID
+Outcome:
+  Message: RFSTDTC in DM dataset is empty but --STRF is completed.
+  Output Variables:
+    - --STRF
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0226
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Exclude:
+      - DM
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

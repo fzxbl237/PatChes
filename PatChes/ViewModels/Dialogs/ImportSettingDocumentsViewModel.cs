@@ -26,7 +26,7 @@ public partial class ImportSettingDocumentsViewModel(IDocumentService documentSe
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "从设置导入 Document");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.ImportSettingDocumentsTitle));
         var documents = await documentService.GetAvailableSettingDocumentsAsync();
         Documents = documents
             .OrderBy(document => document.UniqueId)

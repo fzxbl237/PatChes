@@ -17,12 +17,23 @@ public class DefineExcelExportService(
     ISqlSugarClient sqlSugar,
     ICurrentProjectService currentProjectService) : IDefineExcelExportService
 {
-    public async Task ExportAsync(Stream outputStream)
+    public Task ExportAsync(Stream outputStream) => ExportAsync(outputStream,
+        currentProjectService.CurrentProject ?? throw new InvalidOperationException("Please select a project before exporting."),
+        currentProjectService.CdiscDataType);
+
+    public Task ExportAsync(Stream outputStream, Project project, CdiscDataType dataType) => Task.Run(async () =>
     {
-        var project = currentProjectService.CurrentProject
-            ?? throw new InvalidOperationException("Please select a project before exporting.");
-        var dataType = currentProjectService.CdiscDataType;
+        using var client = sqlSugar.CreateIsolatedClient();
+        await WriteWorkbookAsync(client.GetConnection("project"), outputStream, project, dataType);
+    });
+
+    private static async Task WriteWorkbookAsync(ISqlSugarClient sqlSugar, Stream outputStream, Project project,
+        CdiscDataType dataType)
+    {
         var projectId = project.Id;
+        var projectConfig = await sqlSugar.Queryable<ProjectConfig>()
+            .FirstAsync(x => x.ProjectId == projectId)
+            ?? new ProjectConfig { ProjectId = projectId };
 
         var datasets = await sqlSugar.Queryable<Dataset>()
             .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType)
@@ -67,21 +78,18 @@ public class DefineExcelExportService(
 
         FillMissingValueLevelCodeListUniqueIds(valueLevels, codeLists, dictionaries);
 
-        await Task.Run(() =>
-        {
-            using var workbook = new XLWorkbook();
-            CreateWorkbookLayout(workbook);
-            WriteDefineSheet(workbook.Worksheet("Define"), project, dataType);
-            WriteDatasetsSheet(workbook.Worksheet("Datasets"), datasets);
-            WriteVariablesSheet(workbook.Worksheet("Variables"), variables);
-            WriteValueLevelsSheet(workbook.Worksheet("ValueLevel"), valueLevels);
-            WriteCodeListsSheet(workbook.Worksheet("Codelists"), codeLists, terms);
-            WriteDictionariesSheet(workbook.Worksheet("Dictionaries"), dictionaries);
-            WriteMethodsSheet(workbook.Worksheet("Methods"), methods);
-            WriteCommentsSheet(workbook.Worksheet("Comments"), comments);
-            WriteDocumentsSheet(workbook.Worksheet("Documents"), documents);
-            workbook.SaveAs(outputStream);
-        });
+        using var workbook = new XLWorkbook();
+        CreateWorkbookLayout(workbook);
+        WriteDefineSheet(workbook.Worksheet("Define"), project, projectConfig, dataType);
+        WriteDatasetsSheet(workbook.Worksheet("Datasets"), datasets);
+        WriteVariablesSheet(workbook.Worksheet("Variables"), variables);
+        WriteValueLevelsSheet(workbook.Worksheet("ValueLevel"), valueLevels);
+        WriteCodeListsSheet(workbook.Worksheet("Codelists"), codeLists, terms);
+        WriteDictionariesSheet(workbook.Worksheet("Dictionaries"), dictionaries);
+        WriteMethodsSheet(workbook.Worksheet("Methods"), methods);
+        WriteCommentsSheet(workbook.Worksheet("Comments"), comments);
+        WriteDocumentsSheet(workbook.Worksheet("Documents"), documents);
+        workbook.SaveAs(outputStream);
     }
 
     private static void CreateWorkbookLayout(XLWorkbook workbook)
@@ -135,7 +143,7 @@ public class DefineExcelExportService(
         range.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
     }
 
-    private static void WriteDefineSheet(IXLWorksheet worksheet, Project project, CdiscDataType dataType)
+    private static void WriteDefineSheet(IXLWorksheet worksheet, Project project, ProjectConfig projectConfig, CdiscDataType dataType)
     {
         // StudyName / ProtocolName 都用 Project Name（对应 Project.ProtocolCode）。
         worksheet.Cell("B2").Value = project.ProtocolCode ?? string.Empty;
@@ -143,9 +151,9 @@ public class DefineExcelExportService(
         worksheet.Cell("B4").Value = project.ProtocolCode ?? string.Empty;
         worksheet.Cell("B5").Value = dataType == CdiscDataType.Sdtm ? "SDTM-IG" : "ADaM-IG";
         worksheet.Cell("B6").Value = dataType == CdiscDataType.Sdtm
-            ? GetDescription(project.SdtmIgVersion)
-            : GetDescription(project.AdamIgVersion);
-        worksheet.Cell("B7").Value = project.Language == Language.Zh ? "zh" : "en";
+            ? GetDescription(projectConfig.SdtmIgVersion)
+            : GetDescription(projectConfig.AdamIgVersion);
+        worksheet.Cell("B7").Value = projectConfig.Language == Language.Zh ? "zh" : "en";
         worksheet.Cell("B9").Value = "Highlighted cells are required for Define-XML 2.1 and can be ignored for prior versions.";
         worksheet.Cell("B10").Value = "Highlighted cells are used by ADaM only and can be left empty otherwise.";
 

@@ -1,0 +1,43 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: AESDTH
+      operator: non_empty
+    - name: AESDTH
+      operator: is_not_contained_by
+      value: 
+        - "Y"
+        - "N"
+Citations:
+  - Cited Guidance: Valid values are "Y" and "N" and null.
+    Document: Model v2.0
+    Item: --SDTH
+    Section: Events
+Core:
+  Id: CDISC.SDTMIG.CG0391
+  Version: '1'
+Description: Raise an error when AESDTH is completed and value is not 'Y' or 'N'
+Outcome:
+  Message: AESDTH is completed, but not equal to "N" or "Y"
+  Output Variables:
+    - "AESDTH"
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0391
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - Events
+  Domains:
+    Include:
+      - AE
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

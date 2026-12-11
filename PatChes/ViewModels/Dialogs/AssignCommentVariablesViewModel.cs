@@ -30,7 +30,7 @@ public partial class AssignCommentVariablesViewModel(IVariableService variableSe
     public override async Task OnDialogOpenedAsync(IDialogParameters? parameters, CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "关联 Variables");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.AssignVariablesTitle));
         var variables = await variableService.GetAllVariableDtosAsync();
         Variables = variables
             .Where(variable => variable.CommentId == 0)

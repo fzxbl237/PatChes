@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: "--TPTREF"
+      operator: empty
+    - name: "--RFTDTC"
+      operator: exists
+    - name: "--RFTDTC"
+      operator: non_empty
+Citations:
+  - Cited Guidance: "The actual date or date and time of a time point that acts as a fixed reference for a series of planned time points, represented in a standardized character format. The fixed reference point is in --TPTREF"
+    Document: Model v2.0
+    Item: "--RFTDTC"
+    Section: Timing
+Core:
+  Id: CDISC.SDTMIG.CG0026
+  Version: '1'
+Description: "Trigger error when --TPTREF = null and --RFTDTC is populated"
+Outcome:
+  Message: "--RFTDTC is populated when --TPTREF is null"
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0026
+      Version: '1'
+    Version: '2.0'
+Rule Type: Range & Limit
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

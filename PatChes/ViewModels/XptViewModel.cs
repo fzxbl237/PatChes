@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -47,7 +46,8 @@ public partial class XptViewModel : ViewModelBase
 
     public AvaloniaList<ProjectFile> FilteredFiles { get; } = [];
 
-    public ObservableCollection<XptDataRow> Rows { get; } = [];
+    [ObservableProperty]
+    private IReadOnlyList<IReadOnlyList<string?>> _rows = Array.Empty<IReadOnlyList<string?>>();
 
     public XptViewModel(
         ILiteDatabase liteDatabase,
@@ -57,7 +57,6 @@ public partial class XptViewModel : ViewModelBase
         _liteDatabase = liteDatabase;
         _xptImportService = xptImportService;
         _currentProjectService = currentProjectService;
-        _currentProjectService.Changed += OnCurrentProjectServiceChanged;
     }
 
     private void OnCurrentProjectServiceChanged()
@@ -101,6 +100,8 @@ public partial class XptViewModel : ViewModelBase
 
     public override Task OnNavigatedToAsync(NavigationContext navigationContext)
     {
+        if (!_isPageActive)
+            _currentProjectService.Changed += OnCurrentProjectServiceChanged;
         _isPageActive = true;
         CurrentProject = _currentProjectService.CurrentProject;
         LoadFiles();
@@ -110,17 +111,19 @@ public partial class XptViewModel : ViewModelBase
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
         _isPageActive = false;
-        _loadCancellationTokenSource?.Cancel();
+        _currentProjectService.Changed -= OnCurrentProjectServiceChanged;
+        CancelLoad();
+        ClearData();
+        IsLoading = false;
         return Task.CompletedTask;
     }
 
     private void LoadFiles()
     {
-        _loadCancellationTokenSource?.Cancel();
+        CancelLoad();
         Files.Clear();
         FilteredFiles.Clear();
-        Rows.Clear();
-        Columns = Array.Empty<string>();
+        ClearData();
         SelectedFile = null;
         StatusText = null;
 
@@ -160,15 +163,25 @@ public partial class XptViewModel : ViewModelBase
             SelectedFile = FilteredFiles.Count > 0 ? FilteredFiles[0] : null;
     }
 
+    private void CancelLoad()
+    {
+        var pendingLoad = _loadCancellationTokenSource;
+        _loadCancellationTokenSource = null;
+        pendingLoad?.Cancel();
+    }
+
+    private void ClearData()
+    {
+        Rows = Array.Empty<IReadOnlyList<string?>>();
+        Columns = Array.Empty<string>();
+    }
+
     private async Task LoadSelectedFileAsync(ProjectFile? file)
     {
-        _loadCancellationTokenSource?.Cancel();
-        _loadCancellationTokenSource?.Dispose();
-        _loadCancellationTokenSource = null;
-        Rows.Clear();
-        Columns = Array.Empty<string>();
+        CancelLoad();
+        ClearData();
 
-        if (file == null)
+        if (file == null || !_isPageActive)
         {
             IsLoading = false;
             return;
@@ -191,8 +204,7 @@ public partial class XptViewModel : ViewModelBase
             }
 
             Columns = result.Columns;
-            foreach (var row in result.Rows)
-                Rows.Add(new XptDataRow(row));
+            Rows = result.Rows;
             StatusText = $"{result.Rows.Count:N0} 行 · {result.Columns.Count:N0} 列";
         }
         catch (OperationCanceledException)
@@ -200,21 +212,17 @@ public partial class XptViewModel : ViewModelBase
         }
         catch (Exception exception)
         {
-            StatusText = $"读取失败：{exception.Message}";
+            if (!cancellationTokenSource.IsCancellationRequested)
+                StatusText = $"读取失败：{exception.Message}";
         }
         finally
         {
             if (ReferenceEquals(_loadCancellationTokenSource, cancellationTokenSource))
             {
-                IsLoading = false;
                 _loadCancellationTokenSource = null;
+                IsLoading = false;
             }
             cancellationTokenSource.Dispose();
         }
     }
-}
-
-public sealed class XptDataRow(IReadOnlyList<string?> values)
-{
-    public IReadOnlyList<string?> Values { get; } = values;
 }

@@ -1,0 +1,40 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --CAT
+      operator: equal_to_case_insensitive
+      value: --DECOD
+Citations:
+  - Cited Guidance: Values for --CAT and --SCAT should not be redundant with the domain  name
+      or dictionary classification provided by --DECOD and --BODSYS.
+    Document: IG v3.4
+    Section: 4.2.6
+Core:
+  Id: CDISC.SDTMIG.CG0337
+  Version: '1'
+Description: Raise an error when --CAT = --DECOD.
+Outcome:
+  Message: --CAT is equal to --DECOD.
+  Output Variables:
+    - --DECOD
+    - --CAT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0337
+      Version: '1'
+    Version: '2.0'
+Rule Type: Uniqueness
+Scopes:
+  Classes:
+    Include:
+      - Events
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Record
+Severity: Error

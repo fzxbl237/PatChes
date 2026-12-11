@@ -7,12 +7,14 @@
     x:Name="Root"
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:arc="using:PatChes.Controls.Arc"
     xmlns:atom="https://atomui.net"
     xmlns:autoCompleteOption="clr-namespace:PatChes.Models.AutoCompleteOption"
     xmlns:controls="clr-namespace:PatChes.Controls"
     xmlns:customGrid="using:PatChes.Controls.DataGrid"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:defines="clr-namespace:PatChes.ViewModels.Defines"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="clr-namespace:PatChes.Models.Dto"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
@@ -31,7 +33,7 @@
                 <TextBlock
                     FontSize="14"
                     FontWeight="Bold"
-                    Text="Expression Preview" />
+                    Text="{loc:UiText ExpressionPreview}" />
                 <TextBlock Text="{Binding ExpressionPreview}" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
@@ -53,8 +55,8 @@
             <customGrid:DataGrid.RowDragFeedbackTemplate>
                 <DataTemplate x:DataType="model:WhereClauseDto">
                     <Border
-                        Background="White"
-                        BorderBrush="#D9D9D9"
+                        Background="{DynamicResource PatChesSurfaceBrush}"
+                        BorderBrush="{DynamicResource PatChesBorderBrush}"
                         BorderThickness="1"
                         BoxShadow="0 4 12 0 #30000000"
                         CornerRadius="4"
@@ -62,7 +64,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <atom:TextBlock
                                 FontSize="16"
-                                Foreground="#434343"
+                                Foreground="{DynamicResource PatChesTextBrush}"
                                 Text="↕"
                                 VerticalAlignment="Center" />
                             <atom:TextBlock
@@ -77,12 +79,12 @@
             <customGrid:DataGrid.Columns>
                 <customGrid:DataGridTextColumn
                     Binding="{Binding Seq}"
-                    Header="Seq"
+                    Header="{loc:UiText SeqColumn}"
                     IsReadOnly="True"
                     Width="40" />
                 <customGrid:DataGridAutoCompleteColumn
                     Binding="{Binding Variable}"
-                    Header="Variable"
+                    Header="{loc:UiText VariableLabel}"
                     IsReadOnly="False"
                     OptionsAsyncLoader="{Binding #Root.((vm:WhereClauseEditorViewModel)DataContext).VariableOptionsLoader}"
                     Width="320">
@@ -95,7 +97,7 @@
                                     TextWrapping="Wrap" />
                                 <atom:TextBlock
                                     FontSize="12"
-                                    Foreground="#1677ff"
+                                    Foreground="{DynamicResource PatChesLinkBrush}"
                                     HorizontalAlignment="Left"
                                     Text="{Binding Variable.Label, FallbackValue=''}"
                                     TextWrapping="Wrap" />
@@ -105,17 +107,17 @@
                 </customGrid:DataGridAutoCompleteColumn>
                 <customGrid:DataGridComboBoxColumn
                     Binding="{Binding Comparator}"
-                    Header="Comparator"
+                    Header="{loc:UiText ComparatorColumn}"
                     IsReadOnly="False"
                     ItemsSource="{Binding #Root.((vm:WhereClauseEditorViewModel)DataContext).Comparators}"
                     Width="140" />
 
                 <customGrid:DataGridDynamicColumn
                     Binding="{Binding Values}"
-                    Header="Values"
+                    Header="{loc:UiText XptValidationValues}"
                     IsReadOnly="False"
                     Width="320" />
-                <customGrid:DataGridTemplateColumn Header="Actions" Width="140">
+                <customGrid:DataGridTemplateColumn Header="{loc:UiText Actions}" Width="140">
                     <customGrid:DataGridTemplateColumn.CellTemplate>
                         <DataTemplate x:DataType="model:WhereClauseDto">
                             <StackPanel
@@ -127,14 +129,14 @@
                                     Command="{Binding #Root.((vm:WhereClauseEditorViewModel)DataContext).AddAfterCommand}"
                                     CommandParameter="{Binding}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
-                                    atom:ToolTip.Tip="Add an 'and' condition after this row" />
+                                    arc:Tooltip.Tip="{loc:UiText AddAndConditionTip}" />
 
                                 <atom:IconButton
                                     Command="{Binding #Root.((vm:WhereClauseEditorViewModel)DataContext).DeleteCommand}"
                                     CommandParameter="{Binding}"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}"
                                     IsVisible="{Binding CanDelete}"
-                                    atom:ToolTip.Tip="Delete this condition" />
+                                    arc:Tooltip.Tip="{loc:UiText DeleteConditionTip}" />
                             </StackPanel>
                         </DataTemplate>
                     </customGrid:DataGridTemplateColumn.CellTemplate>
@@ -150,11 +152,12 @@
             <atom:Button
                 ButtonType="Default"
                 Command="{Binding CancelCommand}"
-                Content="Cancel" />
+                Content="{loc:UiText Cancel}" />
             <atom:Button
-                ButtonType="Primary"
+                Color="Default"
                 Command="{Binding ConfirmCommand}"
-                Content="OK" />
+                Content="{loc:UiText Confirm}"
+                Variant="Solid" />
         </StackPanel>
     </Grid>
 </UserControl>

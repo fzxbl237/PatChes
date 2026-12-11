@@ -7,7 +7,9 @@
     x:Name="Root"
     xmlns="https://github.com/avaloniaui"
     xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:arc="using:PatChes.Controls.Arc"
     xmlns:atom="https://atomui.net"
+    xmlns:buttons="using:PatChes.Controls.Buttons"
     xmlns:autoOption="using:PatChes.Models.AutoCompleteOption"
     xmlns:selectOption="using:PatChes.Models.SelectOption"
     xmlns:controls="using:PatChes.Controls"
@@ -16,8 +18,10 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:dialogs="clr-namespace:PatChes.ViewModels.Dialogs"
     xmlns:dto="clr-namespace:PatChes.Models.Dto"
+    xmlns:ip-icons="using:PatChes.Controls.Buttons"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="clr-namespace:PatChes.ViewModels.Defines"
+    xmlns:loc="using:PatChes"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <atom:Skeleton
         HorizontalAlignment="Stretch"
@@ -37,7 +41,7 @@
             <atom:Button
                 ButtonType="Primary"
                 Command="{Binding AddCommentCommand}"
-                Content="Add New"
+                Content="{loc:UiText AddNew}"
                 DockPanel.Dock="Right"
                 HorizontalAlignment="Right"
                 Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />
@@ -128,9 +132,9 @@
             -->
             <customGrid:DataGrid
                 x:Name="CommentsGrid"
-                Background="White"
-                BorderBrush="#D0D0D0"
-                BorderThickness="0.5"
+                Background="{DynamicResource PatChesSurfaceBrush}"
+                BorderBrush="{DynamicResource PatChesBorderBrush}"
+                BorderThickness="{DynamicResource PatChesHairlineThickness}"
                 ColumnHeaderHeight="34"
                 Grid.Row="0"
                 Grid.RowSpan="2"
@@ -152,11 +156,6 @@
                                     Header="Edit"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
                                 <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CommentsViewModel)DataContext).DeleteCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                                <atom:MenuItem
                                     Command="{Binding #Root.((vm:CommentsViewModel)DataContext).AssignCommentVariablesCommand}"
                                     CommandParameter="{Binding}"
                                     Header="Link Variables"
@@ -166,6 +165,11 @@
                                     CommandParameter="{Binding}"
                                     Header="Link ValueLevels"
                                     Icon="{antd-icons:AntDesignIconProvider Kind=LinkOutlined}" />
+                                <atom:MenuItem
+                                    Command="{Binding #Root.((vm:CommentsViewModel)DataContext).DeleteCommand}"
+                                    CommandParameter="{Binding}"
+                                    Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
+                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
                                 <atom:MenuItem
                                     Command="{Binding #Root.((vm:CommentsViewModel)DataContext).DeleteSelectedCommand}"
                                     CommandParameter="{Binding #CommentsGrid.SelectedItems}"
@@ -181,11 +185,11 @@
                             Classes="status-filter"
                             IsChecked="{Binding IsErrorOnly}"
                             VerticalAlignment="Center"
-                            atom:ToolTip.Tip="Toggle error-only filter" />
+                            arc:Tooltip.Tip="Toggle error-only filter" />
                         <atom:Button
                             Color="Default"
                             Command="{Binding AddCommentCommand}"
-                        Content="Add New"
+                        Content="{loc:UiText AddNew}"
                             Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}"
                             Variant="Solid" />
                     </StackPanel>
@@ -217,7 +221,7 @@
                                         TextWrapping="Wrap" />
                                     <atom:TextBlock
                                         FontSize="12"
-                                        Foreground="#1677ff"
+                                        Foreground="{DynamicResource PatChesLinkBrush}"
                                         HorizontalAlignment="Left"
                                         Text="{Binding Header, FallbackValue=''}"
                                         TextWrapping="Wrap" />
@@ -226,34 +230,24 @@
                         </customGrid:DataGridAutoCompleteColumn.OptionTemplate>
                         <customGrid:FloatingBar.FloatingBarTemplate>
                             <DataTemplate x:DataType="dto:CommentDto">
-                                <Border
-                                    Background="White"
-                                    BorderBrush="{atom:SharedTokenResource ColorPrimary}"
-                                    BorderThickness="0.5"
-                                    BoxShadow="0 1 6 0 #18000000"
-                                    CornerRadius="4"
-                                    Padding="2">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:CommentsViewModel)DataContext).AddDocumentCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Add New"
-                                            IsVisible="{Binding Document, Converter={x:Static converter:Converters.IsNull}}"
-                                            SizeType="Small" />
-                                        <atom:Button
-                                            ButtonType="Link"
-                                            Command="{Binding #Root.((vm:CommentsViewModel)DataContext).EditDocumentCommand}"
-                                            CommandParameter="{Binding}"
-                                            Content="Open in Editor"
-                                            IsVisible="{Binding Document, Converter={x:Static converter:Converters.IsNotNull}}"
-                                            SizeType="Small" />
-                                    </StackPanel>
-                                </Border>
+                                <buttons:ButtonGroup Label="{loc:UiText Actions}" Size="Small" Variant="Solid">
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=DocAdd}"
+                                        Command="{Binding #Root.((vm:CommentsViewModel)DataContext).AddDocumentCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText AddNew}"
+                                        IsVisible="{Binding Document, Converter={x:Static converter:Converters.IsNull}}" />
+                                    <buttons:ButtonGroupItem
+                                        Icon="{ip-icons:IconParkOutlineProvider Kind=Edit}"
+                                        Command="{Binding #Root.((vm:CommentsViewModel)DataContext).EditDocumentCommand}"
+                                        CommandParameter="{Binding}"
+                                        Label="{loc:UiText OpenInEditor}"
+                                        IsVisible="{Binding Document, Converter={x:Static converter:Converters.IsNotNull}}" />
+                                </buttons:ButtonGroup>
                             </DataTemplate>
                         </customGrid:FloatingBar.FloatingBarTemplate>
                     </customGrid:DataGridAutoCompleteColumn>
-                    <customGrid:DataGridTextColumn
+                    <customGrid:DataGridPagesColumn
                         Binding="{Binding Pages}"
                         Header="Pages"
                         IsReadOnly="False"
@@ -268,21 +262,22 @@
                 Spacing="15"
                 VerticalAlignment="Center">
                 <atom:Button
-                    ButtonType="Primary"
+                    Color="Default"
                     Command="{Binding SaveCommand}"
-                    Content="Save"
+                    Content="{loc:UiText Save}"
                     IsEnabled="{Binding HasChanges}"
                     SizeType="Middle"
-                    atom:ToolTip.Tip="Save(Ctrl+S)" />
+                    Variant="Solid"
+                    arc:Tooltip.Tip="{loc:UiText SaveShortcutTip}" />
 
                 <atom:Button
                     ButtonType="Primary"
                     Command="{Binding DiscardCommand}"
-                    Content="Discard"
+                    Content="{loc:UiText Discard}"
                     IsDanger="True"
                     IsEnabled="{Binding HasChanges}"
                     SizeType="Middle"
-                    atom:ToolTip.Tip="Discard(Esc)" />
+                    arc:Tooltip.Tip="{loc:UiText DiscardShortcutTip}" />
             </StackPanel>
         </Grid>
     </atom:Skeleton>

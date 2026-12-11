@@ -7,6 +7,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:atom="https://atomui.net"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:PatChes.ViewModels.Dialogs"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
@@ -16,23 +17,21 @@
 
         <atom:Form
             HorizontalAlignment="Stretch"
-            LabelColInfo="5*"
-            WrapperColInfo="17*">
-            <Interaction.Behaviors>
-                <EventTriggerBehavior EventName="Submitted">
-                    <InvokeCommandAction Command="{Binding ConfirmCommand}" />
-                </EventTriggerBehavior>
-            </Interaction.Behaviors>
+            LabelAlign="Right"
+            LabelColInfo="120"
+            LabelWrapping="Wrap"
+            Submitted="OnFormSubmitted"
+            WrapperColInfo="*">
 
             <atom:FormItem
                 FieldName="UniqueId"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Id"
+                LabelText="{loc:UiText IdLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
-                    PlaceholderText="Enter Id"
+                    PlaceholderText="{loc:UiText EnterId}"
                     Text="{Binding Document.UniqueId, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -40,11 +39,11 @@
                 FieldName="Title"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Title"
+                LabelText="{loc:UiText TitleLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
-                    PlaceholderText="Enter Title"
+                    PlaceholderText="{loc:UiText EnterTitle}"
                     Text="{Binding Document.Title, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -52,11 +51,11 @@
                 FieldName="Href"
                 IsRequired="True"
                 IsValidateFeedbackEnabled="True"
-                LabelText="Href"
+                LabelText="{loc:UiText HrefLabel}"
                 ValidateTrigger="OnChanged"
                 Validators="{Binding Validators}">
                 <atom:LineEdit
-                    PlaceholderText="Enter Href"
+                    PlaceholderText="{loc:UiText EnterHref}"
                     Text="{Binding Document.Href, Mode=TwoWay}" />
             </atom:FormItem>
 
@@ -68,8 +67,8 @@
                     <atom:Button
                         ButtonType="Default"
                         Command="{Binding CancelCommand}"
-                        Content="Cancel" />
-                    <atom:SubmitButton Content="OK" />
+                        Content="{loc:UiText Cancel}" />
+                    <atom:SubmitButton Content="{loc:UiText Confirm}" />
                 </StackPanel>
             </atom:FormActionsItem>
         </atom:Form>

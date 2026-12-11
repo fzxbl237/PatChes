@@ -270,7 +270,7 @@ public partial class WhereClauseEditorViewModel : DialogViewModelBase, IDataGrid
             var select = new Select
             {
                 OptionsSource = clause.Terms,
-                PlaceholderText = "Values"
+                PlaceholderText = UiText.Get(UiTextKey.ValuesPlaceholder)
             };
             SetSelectMode(select, "Multiple");
             select.Bind(Select.SelectedOptionsProperty, new Binding(nameof(WhereClauseDto.SelectedTerms))
@@ -286,7 +286,7 @@ public partial class WhereClauseEditorViewModel : DialogViewModelBase, IDataGrid
             var select = new Select
             {
                 OptionsSource = clause.Terms,
-                PlaceholderText = "Values"
+                PlaceholderText = UiText.Get(UiTextKey.ValuesPlaceholder)
             };
             SetSelectMode(select, "Single");
             select.Bind(Select.SelectedOptionProperty, new Binding(nameof(WhereClauseDto.SelectedTerm))
@@ -299,7 +299,7 @@ public partial class WhereClauseEditorViewModel : DialogViewModelBase, IDataGrid
 
         var lineEdit = new LineEdit
         {
-            PlaceholderText = "Values"
+            PlaceholderText = UiText.Get(UiTextKey.ValuesPlaceholder)
         };
         lineEdit.Bind(LineEdit.TextProperty, new Binding(nameof(WhereClauseDto.Values))
         {

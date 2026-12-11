@@ -1,0 +1,200 @@
+<UserControl
+    d:DesignHeight="450"
+    d:DesignWidth="800"
+    mc:Ignorable="d"
+    x:Class="PatChes.Views.ProjectConfigView"
+    x:DataType="vm:ProjectConfigViewModel"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:antd-icons="https://atomui.net/icons/antdesign"
+    xmlns:atom="https://atomui.net"
+    xmlns:converter="using:PatChes.Converters"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:loc="using:PatChes"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:PatChes.Models"
+    xmlns:toggles="using:PatChes.Controls.Toggles"
+    xmlns:vm="using:PatChes.ViewModels"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <converter:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
+    </UserControl.Resources>
+    <Border
+        Background="{DynamicResource PatChesSurfaceBrush}"
+        BorderBrush="{DynamicResource PatChesBorderBrush}"
+        BorderThickness="{DynamicResource PatChesHairlineThickness}"
+        CornerRadius="{atom:SharedTokenResource BorderRadius}"
+        Padding="24">
+        <Grid>
+            <StackPanel
+                HorizontalAlignment="Left"
+                IsVisible="{Binding HasCurrentProject}"
+                Spacing="20"
+                Width="560">
+                <StackPanel
+                    Orientation="Horizontal"
+                    Spacing="12"
+                    VerticalAlignment="Center">
+                    <atom:TextBlock
+                        FontSize="18"
+                        FontWeight="SemiBold"
+                        Text="{loc:UiText ProjectConfig}"
+                        VerticalAlignment="Center" />
+                    <atom:Tag
+                        TagColor="blue"
+                        Text="{Binding CurrentProject.ProjectCode}"
+                        VerticalAlignment="Center" />
+                    <atom:TextBlock
+                        Foreground="{DynamicResource PatChesMutedTextBrush}"
+                        Text="{Binding CurrentProject.ProtocolCode}"
+                        VerticalAlignment="Center" />
+                </StackPanel>
+
+                <toggles:SegmentedControl
+                    HorizontalAlignment="Left"
+                    ItemsSource="{Binding SectionItems}"
+                    SelectedItem="{Binding SelectedSection}" />
+
+                <Border
+                    Background="{DynamicResource PatChesDividerBrush}"
+                    Height="1"
+                    HorizontalAlignment="Stretch" />
+
+                <atom:Form
+                    HorizontalAlignment="Stretch"
+                    IsVisible="{Binding IsBasicSectionSelected}"
+                    LabelAlign="Right"
+                    LabelColInfo="6*"
+                    WrapperColInfo="18*">
+                    <atom:FormItem
+                        FieldName="SdtmIgVersion"
+                        LabelText="{loc:UiText SdtmIgVersion}">
+                        <atom:ComboBox
+                            ItemsSource="{Binding SdtmIgVersions}"
+                            SelectedItem="{Binding Config.SdtmIgVersion, Mode=TwoWay}"
+                            Width="240">
+                            <atom:ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:SdtmIgVersion">
+                                    <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
+                                </DataTemplate>
+                            </atom:ComboBox.ItemTemplate>
+                        </atom:ComboBox>
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="AdamIgVersion"
+                        LabelText="{loc:UiText AdamIgVersion}">
+                        <atom:ComboBox
+                            ItemsSource="{Binding AdamIgVersions}"
+                            SelectedItem="{Binding Config.AdamIgVersion, Mode=TwoWay}"
+                            Width="240">
+                            <atom:ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:AdamIgVersion">
+                                    <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
+                                </DataTemplate>
+                            </atom:ComboBox.ItemTemplate>
+                        </atom:ComboBox>
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="Language"
+                        LabelText="{loc:UiText ExportLanguage}">
+                        <atom:ComboBox
+                            ItemsSource="{Binding Languages}"
+                            SelectedItem="{Binding Config.Language, Mode=TwoWay}"
+                            Width="240">
+                            <atom:ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="models:Language">
+                                    <atom:TextBlock Text="{Binding Converter={StaticResource EnumDescriptionConverter}}" />
+                                </DataTemplate>
+                            </atom:ComboBox.ItemTemplate>
+                        </atom:ComboBox>
+                    </atom:FormItem>
+                    <atom:FormActionsItem>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <atom:Button
+                                Color="Default"
+                                Command="{Binding SaveCommand}"
+                                Content="{loc:UiText SaveConfig}"
+                                Icon="{antd-icons:AntDesignIconProvider Kind=SaveOutlined}"
+                                IsLoading="{Binding IsSaving}"
+                                Variant="Solid" />
+                            <atom:Button
+                                ButtonType="Default"
+                                Command="{Binding ResetCommand}"
+                                Content="{loc:UiText Reset}"
+                                Icon="{antd-icons:AntDesignIconProvider Kind=UndoOutlined}" />
+                        </StackPanel>
+                    </atom:FormActionsItem>
+                </atom:Form>
+
+                <atom:Form
+                    HorizontalAlignment="Stretch"
+                    IsVisible="{Binding IsDefineValidationSectionSelected}"
+                    LabelAlign="Right"
+                    LabelColInfo="6*"
+                    WrapperColInfo="18*">
+                    <atom:FormItem
+                        FieldName="ValidationEngine"
+                        LabelText="{loc:UiText ValidationEngine}">
+                        <atom:ComboBox
+                            ItemsSource="{Binding ValidationEngines}"
+                            SelectedItem="{Binding Config.ValidationEngine, Mode=TwoWay}"
+                            Width="240" />
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="DataStandardVersion"
+                        LabelText="{loc:UiText DataStandardVersion}">
+                        <atom:ComboBox
+                            ItemsSource="{Binding DataStandardVersions}"
+                            SelectedItem="{Binding Config.DataStandardVersion, Mode=TwoWay}"
+                            Width="240" />
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="SdtmCtVersion"
+                        LabelText="{loc:UiText SdtmCtVersion}">
+                        <atom:ComboBox
+                            ItemsSource="{Binding SdtmCtVersions}"
+                            SelectedItem="{Binding Config.SdtmCtVersion, Mode=TwoWay}"
+                            Width="240" />
+                    </atom:FormItem>
+                    <atom:FormItem
+                        FieldName="ValidateStandardLabels"
+                        LabelText="{loc:UiText StandardLabelValidation}">
+                        <atom:ToggleSwitch
+                            AutomationProperties.Name="{loc:UiText StandardLabelValidation}"
+                            HorizontalAlignment="Left"
+                            IsChecked="{Binding Config.ValidateStandardLabels, Mode=TwoWay}"
+                            ToolTip.Tip="{loc:UiText StandardLabelValidationHint}"
+                            x:Name="StandardLabelValidationSwitch" />
+                    </atom:FormItem>
+                    <atom:FormActionsItem>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <atom:Button
+                                Color="Default"
+                                Command="{Binding SaveCommand}"
+                                Content="{loc:UiText SaveConfig}"
+                                Icon="{antd-icons:AntDesignIconProvider Kind=SaveOutlined}"
+                                IsLoading="{Binding IsSaving}"
+                                Variant="Solid" />
+                            <atom:Button
+                                ButtonType="Default"
+                                Command="{Binding ResetCommand}"
+                                Content="{loc:UiText Reset}"
+                                Icon="{antd-icons:AntDesignIconProvider Kind=UndoOutlined}" />
+                        </StackPanel>
+                    </atom:FormActionsItem>
+                </atom:Form>
+            </StackPanel>
+
+            <StackPanel
+                HorizontalAlignment="Center"
+                IsVisible="{Binding !HasCurrentProject}"
+                Spacing="8"
+                VerticalAlignment="Center">
+                <atom:TextBlock
+                    FontSize="16"
+                    Foreground="{DynamicResource PatChesMutedTextBrush}"
+                    HorizontalAlignment="Center"
+                    Text="{loc:UiText SelectProjectForConfig}" />
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

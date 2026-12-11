@@ -1,0 +1,12 @@
+<atom:Window
+    x:Class="PatChes.Views.AcrfPreviewWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:atom="https://atomui.net"
+    xmlns:loc="using:PatChes"
+    xmlns:pdf="using:PatChes.Controls.PdfPreview"
+    Title="{loc:UiText AcrfPreviewTitle}"
+    Width="1060" Height="800" MinWidth="480" MinHeight="360"
+    WindowStartupLocation="CenterOwner">
+    <pdf:PdfViewer x:Name="Preview" />
+</atom:Window>

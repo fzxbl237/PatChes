@@ -1,8 +1,11 @@
-﻿using Avalonia;
+﻿using System;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
+using PatChes.Controls.DataGrid;
 using AtomContextMenu = AtomUI.Desktop.Controls.ContextMenu;
 using AtomMenuItem = AtomUI.Desktop.Controls.MenuItem;
 
@@ -10,10 +13,10 @@ namespace PatChes.Controls.TableView;
 
 internal sealed class TableViewHeader : Border
 {
-    private readonly TextBlock _title;
-    private readonly Border _filterButton;
-    private readonly FilterGeometryIcon _filterIcon;
-    private readonly TableViewColumn _column;
+    private readonly Border? _filterButton;
+    private readonly FilterGeometryIcon? _filterIcon;
+    private readonly TableViewColumn? _filterColumn;
+    private TopLevel? _attachedTopLevel;
     private bool _isPointerOverFilterButton;
 
     private const string FunnelGeometry =
@@ -24,29 +27,37 @@ internal sealed class TableViewHeader : Border
     private const string FunnelWithDotGeometry =
         FunnelGeometry + " M832 288a96 96 0 1 1-192 0 96 96 0 0 1 192 0z";
 
-    private static readonly IBrush FilterBackgroundHover = new SolidColorBrush(Color.Parse("#E0E0E0"));
-    private static readonly IBrush FilterIconDefaultBrush = new SolidColorBrush(Color.Parse("#888888"));
-    private static readonly IBrush FilterIconActiveBrush = new SolidColorBrush(Color.Parse("#0078D4"));
+    private static readonly IBrush FilterBackgroundHover = ThemeBrushes.Pressed;
+    private static readonly IBrush FilterIconDefaultBrush = ThemeBrushes.MutedText;
+    private static readonly IBrush FilterIconActiveBrush = ThemeBrushes.Link;
 
-    public TableViewHeader(TableViewColumn column)
+    public TableViewHeader(object? title, TableViewColumn? filterColumn = null, bool highlighted = false)
     {
-        _column = column;
+        _filterColumn = filterColumn;
         Padding = new Thickness(4, 0, 3, 0);
-        Background = new SolidColorBrush(Color.Parse("#F0F0F0"));
-        BorderBrush = new SolidColorBrush(Color.Parse("#E8E8E8"));
-        BorderThickness = new Thickness(0, 0, 0.5, 0.5);
+        Background = highlighted ? ThemeBrushes.InfoFill : ThemeBrushes.Header;
+        BorderBrush = ThemeBrushes.Divider;
+        RefreshHairline();
 
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,28") };
-        _title = new TextBlock
+        var label = new TextBlock
         {
-            Text = column.Header?.ToString() ?? string.Empty,
+            Text = title is UiTextKey key ? UiText.Get(key) : title?.ToString(),
             VerticalAlignment = VerticalAlignment.Center,
             FontSize = 13,
-            FontWeight = FontWeight.SemiBold,
-            Foreground = new SolidColorBrush(Color.Parse("#333333")),
+            FontWeight = highlighted ? FontWeight.Bold : FontWeight.SemiBold,
+            Foreground = ThemeBrushes.Text,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
+        if (title is UiTextKey textKey)
+            UiText.Bind(label, TextBlock.TextProperty, textKey);
 
+        if (filterColumn is null)
+        {
+            Child = label;
+            return;
+        }
+
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,28") };
         _filterIcon = new FilterGeometryIcon
         {
             PathData = FunnelGeometry,
@@ -85,18 +96,48 @@ internal sealed class TableViewHeader : Border
         };
         PointerPressed += OnHeaderPointerPressed;
 
-        Grid.SetColumn(_title, 0);
         Grid.SetColumn(_filterButton, 1);
-        grid.Children.Add(_title);
+        grid.Children.Add(label);
         grid.Children.Add(_filterButton);
         Child = grid;
         RefreshState();
     }
 
-    internal void RefreshState()
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        _filterIcon.PathData = _column.IsFiltered ? FunnelWithDotGeometry : FunnelGeometry;
-        _filterIcon.Fill = _column.IsFiltered ? FilterIconActiveBrush : FilterIconDefaultBrush;
+        base.OnAttachedToVisualTree(e);
+        DataGridHairline.AttachScalingListener(this, ref _attachedTopLevel, OnTopLevelScalingChanged);
+        RefreshHairline();
+        if (_filterColumn is not null)
+        {
+            _filterColumn.FilterChanged += RefreshState;
+            RefreshState();
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        DataGridHairline.DetachScalingListener(ref _attachedTopLevel, OnTopLevelScalingChanged);
+        if (_filterColumn is not null)
+            _filterColumn.FilterChanged -= RefreshState;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnTopLevelScalingChanged(object? sender, EventArgs e) => RefreshHairline();
+
+    private void RefreshHairline()
+    {
+        var hairline = DataGridHairline.GetThickness(this);
+        BorderThickness = new Thickness(0, 0, hairline, hairline);
+    }
+
+    private void RefreshState()
+    {
+        if (_filterColumn is null || _filterIcon is null || _filterButton is null)
+            return;
+
+        _filterIcon.PathData = _filterColumn.IsFiltered ? FunnelWithDotGeometry : FunnelGeometry;
+        _filterIcon.Fill = _filterColumn.IsFiltered ? FilterIconActiveBrush : FilterIconDefaultBrush;
         _filterButton.Background = _isPointerOverFilterButton ? FilterBackgroundHover : Brushes.Transparent;
     }
 
@@ -111,7 +152,7 @@ internal sealed class TableViewHeader : Border
 
     private void ShowHeaderContextMenu()
     {
-        var owner = _column.Owner;
+        var owner = _filterColumn?.Owner;
         if (owner is null)
             return;
 
@@ -130,6 +171,7 @@ internal sealed class TableViewHeader : Border
 
     private void ShowFilterFlyout()
     {
-        _column.Owner?.ShowFilterFlyout(_column, this);
+        if (_filterColumn is not null)
+            _filterColumn.Owner?.ShowFilterFlyout(_filterColumn, this);
     }
 }

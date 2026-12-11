@@ -18,7 +18,7 @@ namespace PatChes.Controls.DataGrid;
 public abstract class DataGridColumn : AvaloniaObject
 {
     internal static readonly IBrush DefaultCellTextForeground =
-        new SolidColorBrush(Color.Parse("#181D1F"));
+        ThemeBrushes.Text;
 
     public static readonly StyledProperty<string?> HeaderProperty =
         AvaloniaProperty.Register<DataGridColumn, string?>(nameof(Header));
@@ -131,6 +131,15 @@ public abstract class DataGridColumn : AvaloniaObject
     {
         return false;
     }
+
+    internal virtual bool CanEditItem(object? dataItem) => !IsReadOnly && dataItem != null;
+
+    internal virtual bool ShouldBeginEditOnSingleClick(DataGridCell cell, PointerPressedEventArgs e) => false;
+
+    // Selection-only editors must not start editing on text input.
+    internal virtual bool SupportsTextInput => false;
+
+    internal virtual TextBox? GetTextInputEditor(Control editingElement) => null;
 
     /// <summary>
     /// Generates the editable element for a cell. Called when entering edit mode.

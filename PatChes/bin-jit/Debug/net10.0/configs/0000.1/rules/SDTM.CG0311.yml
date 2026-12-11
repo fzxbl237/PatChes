@@ -1,0 +1,36 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: "variable_label"
+      operator: longer_than
+      value: 40
+Citations:
+  - Cited Guidance: Variable descriptive names (labels), up to 40 characters, should be provided as data variable labels for all variables, including Supplemental Qualifier variables.
+    Document: IG v3.4
+    Section: 4.2.1
+Core:
+  Id: CDISC.SDTMIG.CG0311
+  Version: '1'
+Description: Raise and error if Variable label length > 40 characters
+Outcome:
+  Message: Variable label length should be less than or equal to 40 characters
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0311
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Metadata Check
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

@@ -1,0 +1,42 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: --TPTNUM
+      operator: exists
+    - name: --TPT
+      operator: not_exists
+Citations:
+  - Cited Guidance: '"The description of the time when a protocol-defined activity
+      is planned to occur, used for study data tabulation."'
+    Document: Model v2.0
+    Section:  Timing
+    Item:  --TPT
+Core:
+  Id: CDISC.SDTMIG.CG0091
+  Version: '1'
+Description: Raise an error when --TPT is not present but --TPTNUM is present in dataset.
+Outcome:
+  Message: --TPT is not present when --TPTNUM is present in a dataset
+  Output Variables:
+    - --TPTNUM
+    - --TPT
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0091
+      Version: '1'
+    Version: '2.0'
+Rule Type: Variable Presence
+Scopes:
+  Classes:
+    Include:
+      - All
+  Domains:
+    Include:
+      - All
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Dataset
+Severity: Error

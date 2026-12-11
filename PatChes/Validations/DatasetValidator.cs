@@ -3,7 +3,9 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
+using PatChes.Extensions;
 using Avalonia.Metadata;
 using PatChes.Models;
 using PatChes.Models.Dto;
@@ -17,6 +19,7 @@ namespace PatChes.Validations;
 
 public class DatasetValidator:AbstractValidator<DatasetDto>
 {
+    private const string NavigationContextKey = "DatasetNavigationSnapshot";
     private readonly ISqlSugarClient _sqlSugar;
     private readonly ConcurrentDictionary<CdiscDataType, Lazy<Task<IReadOnlyDictionary<string, Dataset>>>> _standardDatasetCache = new();
     private readonly ConcurrentDictionary<CdiscDataType, Lazy<Task<HashSet<string>>>> _standardTemplateNameCache = new();
@@ -41,6 +44,9 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
 
         RuleFor(x => x.Label).CustomAsync(async (x, context, token) =>
         {
+            if (!context.ShouldValidateStandardLabels())
+                return;
+
             DatasetDto dto = context.InstanceToValidate;
 
             var std = await GetStandardDatasetAsync(dto);
@@ -140,10 +146,10 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
                 if (!string.IsNullOrWhiteSpace(s) && s.StartsWith("SUPP"))
                 {
                     var domain = s.Replace("SUPP", "");
-                    var exist=await sqlSugar.Queryable<Dataset>()
-                        .AnyAsync(o=>o.CdiscDataType == dto.CdiscDataType 
-                                     && o.ProjectId == dto.ProjectId
-                                     && o.Name == domain);
+                    var exist = GetNavigationSnapshot(context) is { } snapshot
+                        ? snapshot.DatasetNames.Contains(domain)
+                        : await sqlSugar.Queryable<Dataset>().AnyAsync(o => o.CdiscDataType == dto.CdiscDataType
+                            && o.ProjectId == dto.ProjectId && o.Name == domain);
 
                     if (!exist)
                     {
@@ -192,7 +198,10 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
             if (keyVariableNames.Count == 0)
                 return;
 
-            var variableNames = await GetVariableNamesAsync(dto);
+            var snapshot = GetNavigationSnapshot(context);
+            var variableNames = !dto.IsTemplate && snapshot != null
+                ? FindVariableNames(await snapshot.VariableNames.Value, dto.Name)
+                : await GetVariableNamesAsync(dto);
             var unknownNames = keyVariableNames
                 .Where(keyVariableName => !variableNames.Contains(keyVariableName))
                 .ToList();
@@ -212,6 +221,37 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
             .WithSeverity(Severity.Error)
             .WithMessage("Repeating is required");
     }
+
+    // The navigation reader returns persisted rows for a single project/type, so their context
+    // is already known. Keep this snapshot local to the refresh; edit/template rules still use their usual lookups.
+    internal async Task ValidateNavigationRowsAsync(IReadOnlyList<DatasetDto> datasets, CancellationToken cancellationToken,
+        bool validateStandardLabels = true)
+    {
+        if (datasets.Count == 0)
+            return;
+
+        var first = datasets[0];
+        var snapshot = new NavigationSnapshot(
+            datasets.Select(dto => dto.Name).ToHashSet(StringComparer.Ordinal),
+            new Lazy<Task<IReadOnlyDictionary<string, HashSet<string>>>>(
+                () => LoadVariablesByDatasetAsync(first.ProjectId, first.CdiscDataType)));
+
+        foreach (var dto in datasets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await this.ValidateDtoWithContextAsync(dto, context =>
+            {
+                context.RootContextData[NavigationContextKey] = snapshot;
+                context.SetStandardLabelValidation(validateStandardLabels);
+            }, cancellationToken: cancellationToken);
+        }
+    }
+
+    private sealed record NavigationSnapshot(HashSet<string?> DatasetNames,
+        Lazy<Task<IReadOnlyDictionary<string, HashSet<string>>>> VariableNames);
+
+    private static NavigationSnapshot? GetNavigationSnapshot(ValidationContext<DatasetDto> context) =>
+        context.RootContextData.TryGetValue(NavigationContextKey, out var value) ? (NavigationSnapshot)value : null;
 
     private static string? GetStandardLabel(DatasetDto dto, Dataset standardDataset)
     {
@@ -286,10 +326,11 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
     {
         var (projectId, dataType) = await GetVariableContextAsync(dto);
         var variablesByDataset = await GetVariablesByDatasetAsync(projectId, dataType);
-        return variablesByDataset.TryGetValue(dto.Name ?? string.Empty, out var names)
-            ? names
-            : [];
+        return FindVariableNames(variablesByDataset, dto.Name);
     }
+
+    private static HashSet<string> FindVariableNames(IReadOnlyDictionary<string, HashSet<string>> variablesByDataset,
+        string? name) => variablesByDataset.TryGetValue(name ?? string.Empty, out var names) ? names : [];
 
     private async Task<(int ProjectId, CdiscDataType DataType)> GetVariableContextAsync(DatasetDto dto)
     {
@@ -328,16 +369,24 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
 
     private async Task<IReadOnlyDictionary<string, HashSet<string>>> LoadVariablesByDatasetAsync(int projectId, CdiscDataType dataType)
     {
-        var variables = await _sqlSugar.Queryable<Variable>()
-            .Where(o => o.ProjectId == projectId && o.CdiscDataType == dataType)
-            .Select(o => new { o.DatasetName, o.VariableName })
-            .ToListAsync();
+        const string sql = """
+            SELECT DatasetName, VariableName FROM [Variable]
+            WHERE ProjectId = @projectId AND CdiscDataType = @dataType
+              AND DatasetName IS NOT NULL AND VariableName IS NOT NULL
+            """;
+        using var reader = await Services.VariableService.OpenProjectMetadataReaderAsync(_sqlSugar, sql, projectId, dataType);
+        var variables = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        while (reader.Read())
+        {
+            var dataset = reader.GetString(0);
+            var variable = reader.GetString(1);
+            if (string.IsNullOrWhiteSpace(dataset) || string.IsNullOrWhiteSpace(variable))
+                continue;
 
-        return variables
-            .Where(o => !string.IsNullOrWhiteSpace(o.DatasetName) && !string.IsNullOrWhiteSpace(o.VariableName))
-            .GroupBy(o => o.DatasetName!)
-            .ToDictionary(
-                g => g.Key,
-                g => g.Select(o => o.VariableName!).ToHashSet(StringComparer.Ordinal));
+            if (!variables.TryGetValue(dataset, out var names))
+                variables.Add(dataset, names = new HashSet<string>(StringComparer.Ordinal));
+            names.Add(variable);
+        }
+        return variables;
     }
 }

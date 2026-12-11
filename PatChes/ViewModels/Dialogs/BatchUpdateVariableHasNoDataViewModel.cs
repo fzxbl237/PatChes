@@ -39,7 +39,7 @@ public partial class BatchUpdateVariableHasNoDataItem : ObservableObject
 
 public partial class BatchUpdateVariableHasNoDataViewModel : DialogViewModelBase
 {
-    public string Message => "Select variables to update the Has No Data flag from XPT:";
+    public string Message => UiText.Get(UiTextKey.BatchUpdateHasNoDataHint);
 
     [ObservableProperty]
     private ObservableCollection<BatchUpdateVariableHasNoDataItem> _variables = [];
@@ -49,7 +49,7 @@ public partial class BatchUpdateVariableHasNoDataViewModel : DialogViewModelBase
         CancellationToken cancellationToken)
     {
         parameters ??= new DialogParameters();
-        EnsureTitle(parameters, "Batch Update Has No Data");
+        EnsureTitle(parameters, UiText.Get(UiTextKey.BatchUpdateHasNoDataTitle));
         if (parameters.TryGetValue<List<BatchUpdateVariableHasNoData>>("Differences", out var differences))
         {
             Variables = new ObservableCollection<BatchUpdateVariableHasNoDataItem>(

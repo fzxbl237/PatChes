@@ -2,6 +2,7 @@
 using System.Threading.Tasks;
 using PatChes.Models;
 using PatChes.Models.Dto;
+using SqlSugar;
 
 namespace PatChes.Services.Interface;
 
@@ -19,5 +20,5 @@ public interface IMethodService
     Task<MethodDto> InsertMethodAsync(Method method);
     Task<MethodDto> InsertMethodAsync(MethodDto methodDto, bool linkMatchingVariables, string? variableMatchMode, string? variableMatchText);
     Task<int> SaveMethodsAsync(List<MethodDto> methods);
-    Task<int> InitializeTemplateMethodsAsync(IReadOnlyCollection<Variable> importedVariables);
+    Task<int> InitializeTemplateMethodsAsync(IReadOnlyCollection<Variable> importedVariables, ISqlSugarClient? db = null);
 }

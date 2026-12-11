@@ -1,0 +1,44 @@
+Authority:
+  Organization: CDISC
+Check:
+  all:
+    - name: RSUBJID
+      operator: non_empty
+    - name: RSUBJID
+      operator: equal_to
+      value: USUBJID
+Citations:
+  - Cited Guidance: Identifier used to identify a related subject or pool of subjects.
+      RSUBJID will be populated with either the USUBJID of the related subject or
+      the POOLID of the related pool.
+    Document: Model v2.0
+    Item: RSUBJID
+    Section: RELSUB
+Core:
+  Id: CDISC.SDTMIG.CG0363
+  Version: '1'
+Description: Verify that when RSUBJID populated , RSUBJID does not equal USUBJID
+Outcome:
+  Message: RSUBJID when populated cannot equal USUBJID
+  Output Variables:
+    - "RSUBJID"
+    - "USUBJID"
+References:
+  - Origin: SDTM and SDTMIG Conformance Rules
+    Rule Identifier:
+      Id: CG0363
+      Version: '1'
+    Version: '2.0'
+Rule Type: Value Presence
+Scopes:
+  Classes:
+    Include:
+      - Relationship
+  Domains:
+    Include:
+      - RELSUB
+  Standards:
+    - Name: SDTMIG
+      Version: '3.4'
+Sensitivity: Value
+Severity: Error

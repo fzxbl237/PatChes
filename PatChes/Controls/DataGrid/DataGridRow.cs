@@ -4,6 +4,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 
 namespace PatChes.Controls.DataGrid;
@@ -107,35 +108,53 @@ public class DataGridRow : Control
     protected override Size MeasureOverride(Size availableSize)
     {
         foreach (var cell in _cells) cell.EnsureBuilt();
-        double w = OwningGrid?.Columns.Sum(c => c.GetEffectiveWidth()) ?? 0;
+        double w = (OwningGrid?.Columns.Sum(c => c.GetEffectiveWidth()) ?? 0) + (OwningGrid?.RowDragHandleOffset ?? 0);
         return new Size(w, availableSize.Height);
     }
 
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        if (OwningGrid?.CanUserReorderRows != true)
+        var grid = OwningGrid;
+        if (grid?.CanUserReorderRows != true)
             return;
 
-        var handleBounds = new Rect(6, Math.Max(4, (Bounds.Height - 24) / 2), 24, 24);
-        if (_dragHandle.IsPointerOver)
-            context.DrawRectangle(new SolidColorBrush(Color.Parse("#F5F5F5")), null, handleBounds, 4, 4);
-
-        var handleBrush = new SolidColorBrush(Color.Parse(_isDragging ? "#1677FF" : "#8C8C8C"));
-        var centerX = 18d;
-        var centerY = Bounds.Height / 2;
-        for (var row = -1; row <= 1; row++)
+        var leftFrozen = Math.Min(grid.LeftFrozenColumnCount, grid.Columns.Count);
+        var dragWidth = grid.RowDragHandleOffset;
+        var handleLeft = leftFrozen > 0 ? 0d : -grid.HorizontalOffset;
+        if (handleLeft + dragWidth > 0)
         {
-            for (var column = -1; column <= 0; column++)
-                context.DrawEllipse(handleBrush, null, new Point(centerX + column * 5, centerY + row * 5), 1.1, 1.1);
+            // 拖动手柄区域不属于任何单元格，悬停/选中时要把行底色补到这条竖条上。
+            if (IsSelected || _isPointerOver)
+            {
+                context.DrawRectangle(
+                    grid.GetRowSurfaceBrush(IsSelected, _isPointerOver),
+                    null,
+                    new Rect(handleLeft, 0, dragWidth, Bounds.Height));
+            }
+
+            var handleBounds = new Rect(handleLeft + 6, Math.Max(4, (Bounds.Height - 24) / 2), 24, 24);
+            if (_dragHandle.IsPointerOver)
+                context.DrawRectangle(ThemeBrushes.Subtle, null, handleBounds, 4, 4);
+
+            var handleBrush = _isDragging ? ThemeBrushes.Link : ThemeBrushes.MutedText;
+            var centerX = handleLeft + 18d;
+            var centerY = Bounds.Height / 2;
+            for (var row = -1; row <= 1; row++)
+            {
+                for (var column = -1; column <= 0; column++)
+                    context.DrawEllipse(handleBrush, null, new Point(centerX + column * 5, centerY + row * 5), 1.1, 1.1);
+            }
         }
 
-        if (OwningGrid.GridLinesVisibility is DataGridGridLinesVisibility.Horizontal or DataGridGridLinesVisibility.Both)
+        if (grid.GridLinesVisibility is DataGridGridLinesVisibility.Horizontal or DataGridGridLinesVisibility.Both)
         {
+            var hairline = grid.GridLineThickness;
+            var y = Math.Max(0, Bounds.Height - hairline * 0.5);
             context.DrawLine(
-                new Pen(new SolidColorBrush(Color.Parse("#E8E8E8")), 0.5),
-                new Point(0, Math.Max(0, Bounds.Height - 0.25)),
-                new Point(Bounds.Width, Math.Max(0, Bounds.Height - 0.25)));
+                new Pen(ThemeBrushes.Divider, hairline),
+                new Point(0, y),
+                new Point(Bounds.Width, y));
         }
     }
 
@@ -164,14 +183,15 @@ public class DataGridRow : Control
             rightFrozenW += columns[i].GetEffectiveWidth();
 
         double scrollableEnd = leftFrozenW + scrollableW - hOff;
-        double rightFrozenMaxX = vpW - rightFrozenW;
-        if (rightFrozenMaxX < 0) rightFrozenMaxX = 0;
+        double rightFrozenMaxX = Math.Max(0, vpW - rightFrozenW - grid.RowDragHandleOffset);
         scrollableEnd = Math.Min(scrollableEnd, rightFrozenMaxX);
 
-        _dragHandle.IsVisible = grid.CanUserReorderRows;
-        _dragHandle.ZIndex = 100;
-        _dragHandle.Arrange(new Rect(0, 0, grid.RowDragHandleOffset, finalSize.Height));
+        double handleLeft = leftFrozen > 0 ? 0 : -hOff;
+        _dragHandle.IsVisible = grid.CanUserReorderRows && handleLeft + grid.RowDragHandleOffset > 0;
+        _dragHandle.ZIndex = leftFrozen > 0 ? 100 : 1;
+        _dragHandle.Arrange(new Rect(handleLeft, 0, grid.RowDragHandleOffset, finalSize.Height));
 
+        double layoutScale = LayoutHelper.GetLayoutScale(this);
         foreach (var cell in _cells)
         {
             var col = cell.Column;
@@ -200,10 +220,13 @@ public class DataGridRow : Control
             }
 
             cell.ZIndex = colIdx < leftFrozen || colIdx >= totalCount - rightFrozen ? 2 : 0;
-            cell.Arrange(new Rect(cellX + grid.RowDragHandleOffset, 0, w, finalSize.Height));
+            double rawLeft = cellX + grid.RowDragHandleOffset;
+            double snappedLeft = LayoutHelper.RoundLayoutValue(rawLeft, layoutScale);
+            double snappedRight = LayoutHelper.RoundLayoutValue(rawLeft + w, layoutScale);
+            cell.Arrange(new Rect(snappedLeft, 0, Math.Max(0, snappedRight - snappedLeft), finalSize.Height));
         }
 
-        ClipToBounds = (leftFrozen > 0 || rightFrozen > 0);
+        ClipToBounds = true;
         return finalSize;
     }
 
@@ -327,6 +350,7 @@ public class DataGridRow : Control
 
     public void RefreshVisuals()
     {
+        InvalidateVisual();
         foreach (var cell in _cells)
         {
             if (cell == null) continue;
