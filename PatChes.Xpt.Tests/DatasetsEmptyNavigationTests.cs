@@ -304,11 +304,9 @@ public sealed class DatasetKeyVariablesReorderTests(TrialDesignHeadlessFixture h
                 Layout(window);
 
                 var grid = datasetsView.FindControl<DataGrid>("DatasetsGrid")!;
-                DataGridCell FindNameCell(DatasetDto target)
-                {
-                    var row = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), r => r.IsVisible && ReferenceEquals(r.DataContext, target));
-                    return Assert.Single(row.Cells, c => Equals(c.Column?.Header, "Name"));
-                }
+                var nameColumn = Assert.Single(grid.Columns, c => Equals(c.Header, "Name"));
+                DataGridValidationSeverity GetNameSeverity(DatasetDto target) =>
+                    grid.GetCellValidationSeverity(target, nameColumn);
 
                 // 1. Initial load marks duplicate CM rows with Name validation error and keeps DM/VS valid.
                 var cmRows = vm.Datasets.Where(d => d.Name == "CM").ToList();
@@ -318,15 +316,15 @@ public sealed class DatasetKeyVariablesReorderTests(TrialDesignHeadlessFixture h
                     Assert.True(cm.IsDuplicate);
                     Assert.Contains(cm.GetErrors(nameof(DatasetDto.Name)).Cast<DataGridValidationResult>(),
                         r => r.Message == "Name is duplicate" && r.Severity == DataGridValidationSeverity.Error);
-                    Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(cm).ValidationSeverity);
+                    Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(cm));
                 });
 
                 var dmRow = Assert.Single(vm.Datasets, d => d.Name == "DM");
                 var vsRow = Assert.Single(vm.Datasets, d => d.Name == "VS");
                 Assert.False(dmRow.IsDuplicate);
                 Assert.False(vsRow.IsDuplicate);
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(dmRow).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(vsRow).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(dmRow));
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(vsRow));
 
                 // 2. Renaming DM -> VS triggers duplicate validation on BOTH the edited row and the sibling VS row cell.
                 dmRow.Name = "VS";
@@ -335,8 +333,8 @@ public sealed class DatasetKeyVariablesReorderTests(TrialDesignHeadlessFixture h
 
                 Assert.True(dmRow.IsDuplicate);
                 Assert.True(vsRow.IsDuplicate);
-                Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(dmRow).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(vsRow).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(dmRow));
+                Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(vsRow));
 
                 // 3. Renaming one CM -> EX clears duplicate validation on the sibling CM row cell.
                 cmRows[0].Name = "EX";
@@ -345,8 +343,8 @@ public sealed class DatasetKeyVariablesReorderTests(TrialDesignHeadlessFixture h
 
                 Assert.False(cmRows[0].IsDuplicate);
                 Assert.False(cmRows[1].IsDuplicate);
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(cmRows[0]).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(cmRows[1]).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(cmRows[0]));
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(cmRows[1]));
 
                 return true;
             }
@@ -421,24 +419,21 @@ public sealed class DatasetKeyVariablesReorderTests(TrialDesignHeadlessFixture h
                 Layout(window);
 
                 var grid = datasetsView.FindControl<DataGrid>("DatasetsGrid")!;
-                DataGridCell FindNameCell(DatasetDto target)
-                {
-                    var row = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), r => r.IsVisible && ReferenceEquals(r.DataContext, target));
-                    return Assert.Single(row.Cells, c => Equals(c.Column?.Header, "Name"));
-                }
+                var nameColumn = Assert.Single(grid.Columns, c => Equals(c.Header, "Name"));
+                DataGridValidationSeverity GetNameSeverity(DatasetDto target) =>
+                    grid.GetCellValidationSeverity(target, nameColumn);
 
                 var aeRows = vm.Datasets.Where(d => d.Name == "AE").ToList();
                 var cmRows = vm.Datasets.Where(d => d.Name == "CM").ToList();
                 Assert.Equal(2, aeRows.Count);
                 Assert.Equal(2, cmRows.Count);
-                Assert.All(aeRows, ae => Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(ae).ValidationSeverity));
-                Assert.All(cmRows, cm => Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(cm).ValidationSeverity));
+                Assert.All(aeRows, ae => Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(ae)));
+                Assert.All(cmRows, cm => Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(cm)));
 
                 // Edit first AE cell via DataGrid BeginEdit/CommitEdit to AE1 (triggers swap with second AE).
-                var firstAeCell = FindNameCell(aeRows[0]);
-                grid.BeginEdit(firstAeCell);
+                Assert.True(grid.BeginEdit(aeRows[0], nameColumn));
                 Layout(window);
-                var editor = Assert.IsAssignableFrom<TextBox>(firstAeCell.ContentControl);
+                var editor = Assert.IsAssignableFrom<TextBox>(grid.ActiveEditor);
                 editor.Text = "AE1";
                 grid.CommitEdit();
                 await Task.Delay(150);
@@ -446,34 +441,32 @@ public sealed class DatasetKeyVariablesReorderTests(TrialDesignHeadlessFixture h
 
                 Assert.Same(aeRows[1], vm.Datasets[0]);
                 Assert.Same(aeRows[0], vm.Datasets[1]);
-                Assert.Equal(DataGridValidationSeverity.Warning, FindNameCell(aeRows[0]).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(aeRows[1]).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Warning, GetNameSeverity(aeRows[0]));
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(aeRows[1]));
 
                 // Edit second CM cell via DataGrid BeginEdit/CommitEdit to CM1 (no swap).
-                var secondCmCell = FindNameCell(cmRows[1]);
-                grid.BeginEdit(secondCmCell);
+                Assert.True(grid.BeginEdit(cmRows[1], nameColumn));
                 Layout(window);
-                var cmEditor = Assert.IsAssignableFrom<TextBox>(secondCmCell.ContentControl);
+                var cmEditor = Assert.IsAssignableFrom<TextBox>(grid.ActiveEditor);
                 cmEditor.Text = "CM1";
                 grid.CommitEdit();
                 await Task.Delay(150);
                 Layout(window);
 
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(cmRows[0]).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.Warning, FindNameCell(cmRows[1]).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(cmRows[0]));
+                Assert.Equal(DataGridValidationSeverity.Warning, GetNameSeverity(cmRows[1]));
 
                 // Subsequent re-duplication on the swapped row must STILL trigger its cell validation (subscription preserved).
-                var renamedAeCell = FindNameCell(aeRows[0]);
-                grid.BeginEdit(renamedAeCell);
+                Assert.True(grid.BeginEdit(aeRows[0], nameColumn));
                 Layout(window);
-                var editor2 = Assert.IsAssignableFrom<TextBox>(renamedAeCell.ContentControl);
+                var editor2 = Assert.IsAssignableFrom<TextBox>(grid.ActiveEditor);
                 editor2.Text = "AE";
                 grid.CommitEdit();
                 await Task.Delay(150);
                 Layout(window);
 
-                Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(aeRows[0]).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(aeRows[1]).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(aeRows[0]));
+                Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(aeRows[1]));
 
                 return true;
             }
@@ -541,63 +534,57 @@ public sealed class DatasetKeyVariablesReorderTests(TrialDesignHeadlessFixture h
                 Layout(window);
 
                 var grid = datasetsView.FindControl<DataGrid>("DatasetsGrid")!;
-                DataGridCell FindNameCell(DatasetDto target)
-                {
-                    var row = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), r => r.IsVisible && ReferenceEquals(r.DataContext, target));
-                    return Assert.Single(row.Cells, c => Equals(c.Column?.Header, "Name"));
-                }
+                var nameColumn = Assert.Single(grid.Columns, c => Equals(c.Header, "Name"));
+                DataGridValidationSeverity GetNameSeverity(DatasetDto target) =>
+                    grid.GetCellValidationSeverity(target, nameColumn);
 
                 var aeRows = vm.Datasets.Where(d => d.Name == "AE").ToList();
                 var cmRows = vm.Datasets.Where(d => d.Name == "CM").ToList();
-                Assert.All(aeRows, ae => Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(ae).ValidationSeverity));
-                Assert.All(cmRows, cm => Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(cm).ValidationSeverity));
+                Assert.All(aeRows, ae => Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(ae)));
+                Assert.All(cmRows, cm => Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(cm)));
 
                 // Edit first AE -> AE1; async validation yields while SortAndBind swaps row 0 and row 1.
-                var firstAeCell = FindNameCell(aeRows[0]);
-                grid.BeginEdit(firstAeCell);
+                Assert.True(grid.BeginEdit(aeRows[0], nameColumn));
                 Layout(window);
-                Assert.IsAssignableFrom<TextBox>(firstAeCell.ContentControl).Text = "AE1";
+                Assert.IsAssignableFrom<TextBox>(grid.ActiveEditor).Text = "AE1";
                 grid.CommitEdit();
                 await Task.Delay(150);
                 Layout(window);
 
-                Assert.Equal(DataGridValidationSeverity.Warning, FindNameCell(aeRows[0]).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(aeRows[1]).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Warning, GetNameSeverity(aeRows[0]));
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(aeRows[1]));
 
                 // Edit first CM -> CM1; async validation yields while SortAndBind swaps row 2 and row 3.
-                var firstCmCell = FindNameCell(cmRows[0]);
-                grid.BeginEdit(firstCmCell);
+                Assert.True(grid.BeginEdit(cmRows[0], nameColumn));
                 Layout(window);
-                Assert.IsAssignableFrom<TextBox>(firstCmCell.ContentControl).Text = "CM1";
+                Assert.IsAssignableFrom<TextBox>(grid.ActiveEditor).Text = "CM1";
                 grid.CommitEdit();
                 await Task.Delay(150);
                 Layout(window);
 
-                Assert.Equal(DataGridValidationSeverity.Warning, FindNameCell(cmRows[0]).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(cmRows[1]).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Warning, GetNameSeverity(cmRows[0]));
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(cmRows[1]));
 
                 // Also verify row shifting via item removal preserves validation subscriptions for remaining rows:
                 // re-duplicate CM, remove AE1 at top, then clear CM duplicate and confirm the shifted row clears.
-                var cm1Cell = FindNameCell(cmRows[0]);
-                grid.BeginEdit(cm1Cell);
+                Assert.True(grid.BeginEdit(cmRows[0], nameColumn));
                 Layout(window);
-                Assert.IsAssignableFrom<TextBox>(cm1Cell.ContentControl).Text = "CM";
+                Assert.IsAssignableFrom<TextBox>(grid.ActiveEditor).Text = "CM";
                 grid.CommitEdit();
                 await Task.Delay(150);
                 Layout(window);
-                Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(cmRows[0]).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(cmRows[1]).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(cmRows[0]));
+                Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(cmRows[1]));
 
                 // Rename back AE1 -> AE (causes row swap back), then rename CM -> CM2 and verify sibling CM clears.
-                var cm0Cell = FindNameCell(cmRows[0]);
-                grid.BeginEdit(cm0Cell);
+                Assert.True(grid.BeginEdit(cmRows[0], nameColumn));
                 Layout(window);
-                Assert.IsAssignableFrom<TextBox>(cm0Cell.ContentControl).Text = "CM2";
+                Assert.IsAssignableFrom<TextBox>(grid.ActiveEditor).Text = "CM2";
                 grid.CommitEdit();
                 await Task.Delay(150);
                 Layout(window);
-                Assert.Equal(DataGridValidationSeverity.Warning, FindNameCell(cmRows[0]).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(cmRows[1]).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Warning, GetNameSeverity(cmRows[0]));
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(cmRows[1]));
 
                 return true;
             }
@@ -641,14 +628,12 @@ public sealed class DatasetKeyVariablesReorderTests(TrialDesignHeadlessFixture h
                 window.Show();
                 Layout(window);
 
-                DataGridCell FindNameCell(DatasetDto target)
-                {
-                    var row = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), r => r.IsVisible && ReferenceEquals(r.DataContext, target));
-                    return Assert.Single(row.Cells, c => Equals(c.Column?.Header, "Name"));
-                }
+                var nameColumn = Assert.Single(grid.Columns, c => Equals(c.Header, "Name"));
+                DataGridValidationSeverity GetNameSeverity(DatasetDto target) =>
+                    grid.GetCellValidationSeverity(target, nameColumn);
 
-                Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(row1).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(row2).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(row1));
+                Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(row2));
 
                 // Removing index 0 shifts row1 -> index 0 and row2 -> index 1.
                 items.RemoveAt(0);
@@ -661,15 +646,15 @@ public sealed class DatasetKeyVariablesReorderTests(TrialDesignHeadlessFixture h
                 Dispatcher.UIThread.RunJobs();
                 Layout(window);
 
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(row1).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.None, FindNameCell(row2).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(row1));
+                Assert.Equal(DataGridValidationSeverity.None, GetNameSeverity(row2));
 
                 // Re-setting validation must also still update their cells.
                 row1.SetError(nameof(DatasetDto.Name), new DataGridValidationResult("Name is duplicate", DataGridValidationSeverity.Error));
                 Dispatcher.UIThread.RunJobs();
                 Layout(window);
 
-                Assert.Equal(DataGridValidationSeverity.Error, FindNameCell(row1).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Error, GetNameSeverity(row1));
                 return Task.FromResult(true);
             }
             finally

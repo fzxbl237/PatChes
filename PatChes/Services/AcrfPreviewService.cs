@@ -27,19 +27,10 @@ public sealed class AcrfPreviewService(ICurrentProjectService projects, ILiteDat
 
         token.ThrowIfCancellationRequested();
         var storageId = file.StorageId.ToString();
-        if (database.FileStorage.FindById(storageId) == null)
-            return new DocumentResult(null, UiTextKey.AcrfPreviewMissingFile);
-
-        using var input = database.FileStorage.OpenRead(storageId);
-        using var bytes = new MemoryStream();
-        var buffer = new byte[81920];
-        int count;
-        while ((count = input.Read(buffer, 0, buffer.Length)) > 0)
-        {
-            token.ThrowIfCancellationRequested();
-            bytes.Write(buffer, 0, count);
-        }
-        return new DocumentResult(bytes.ToArray(), null);
+        var bytes = LiteDbFileStorage.TryReadAllBytes(database, storageId, token);
+        return bytes is null
+            ? new DocumentResult(null, UiTextKey.AcrfPreviewMissingFile)
+            : new DocumentResult(bytes, null);
     }
 
     internal sealed record DocumentResult(byte[]? Bytes, UiTextKey? Error);

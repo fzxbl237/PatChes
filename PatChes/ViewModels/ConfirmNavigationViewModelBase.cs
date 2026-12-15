@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AsyncNavigation;
@@ -7,8 +9,10 @@ using AsyncNavigation.Core;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
+using DynamicData;
 using PatChes.Extensions;
 using PatChes.Messages;
+using PatChes.Models.Dto;
 using PatChes.Services;
 
 namespace PatChes.ViewModels;
@@ -18,6 +22,7 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
     private readonly object _activeRefreshGate = new();
     private CancellationTokenSource? _activeRefreshCancellation;
     private Func<CancellationToken, Task>? _activeProjectRefresh;
+    private readonly Dictionary<(object Target, string Key), CancellationTokenSource> _propertyValidations = new();
 
     protected ConfirmNavigationViewModelBase()
     {
@@ -114,7 +119,7 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
     {
         try
         {
-            while (IsLoading)
+            while (IsLoading || IsSaving)
             {
                 await Task.Delay(25, cancellation.Token);
             }
@@ -164,6 +169,188 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
     [ObservableProperty]
     private bool _isLoading;
 
+    [ObservableProperty]
+    private bool _isSaving;
+
+    protected readonly record struct DirtySnapshot<TDto>(
+        TDto Dto,
+        int DirtyVersion,
+        int ValidationDirtyVersion,
+        int OriginalId)
+        where TDto : BaseDto;
+
+    protected async Task ExecuteSaveAsync(Func<Task> saveAction)
+    {
+        if (IsSaving)
+            return;
+
+        IsSaving = true;
+        try
+        {
+            await saveAction();
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    protected static List<DirtySnapshot<TDto>> CaptureDirtySnapshots<TDto>(IEnumerable<TDto> items)
+        where TDto : BaseDto
+    {
+        var snapshots = new List<DirtySnapshot<TDto>>();
+        foreach (var item in items)
+        {
+            if (item.HasChanged || (item.HasValidationDirty && item.Id > 0))
+            {
+                snapshots.Add(new DirtySnapshot<TDto>(
+                    item,
+                    item.DirtyVersion,
+                    item.ValidationDirtyVersion,
+                    item.Id));
+            }
+        }
+
+        return snapshots;
+    }
+
+    protected static bool CommitSavedSnapshots<TDto>(
+        IReadOnlyList<DirtySnapshot<TDto>> snapshots,
+        IEnumerable<TDto> allItems,
+        SourceCache<TDto, int>? idKeyedCache = null)
+        where TDto : BaseDto
+    {
+        if (idKeyedCache != null)
+        {
+            List<DirtySnapshot<TDto>>? rekeyed = null;
+            foreach (var snapshot in snapshots)
+            {
+                if (snapshot.OriginalId != snapshot.Dto.Id)
+                    (rekeyed ??= []).Add(snapshot);
+            }
+
+            if (rekeyed != null)
+            {
+                idKeyedCache.Edit(cache =>
+                {
+                    foreach (var snapshot in rekeyed)
+                    {
+                        cache.RemoveKey(snapshot.OriginalId);
+                        cache.AddOrUpdate(snapshot.Dto);
+                    }
+                });
+            }
+        }
+
+        foreach (var snapshot in snapshots)
+        {
+            if (snapshot.Dto.DirtyVersion == snapshot.DirtyVersion)
+                snapshot.Dto.HasChanged = false;
+            if (snapshot.Dto.ValidationDirtyVersion == snapshot.ValidationDirtyVersion)
+                snapshot.Dto.HasValidationDirty = false;
+        }
+
+        return allItems.Any(static dto => dto.HasChanged);
+    }
+
+    protected static void MarkValidationDirtySiblings<TDto>(IEnumerable<TDto> affected, TDto? exclude = null)
+        where TDto : BaseDto
+    {
+        foreach (var item in affected)
+        {
+            if (ReferenceEquals(item, exclude) || item.Id <= 0)
+                continue;
+            item.HasValidationDirty = true;
+        }
+    }
+
+    protected static async Task PersistUnaffectedValidationSiblingsAsync<TDto>(
+        IEnumerable<TDto> affectedSiblings,
+        Func<List<TDto>, Task> saveAsync,
+        TDto? exclude = null)
+        where TDto : BaseDto
+    {
+        List<TDto>? toPersist = null;
+        HashSet<TDto>? seen = null;
+        foreach (var sibling in affectedSiblings)
+        {
+            if (ReferenceEquals(sibling, exclude) || sibling.Id <= 0)
+                continue;
+
+            seen ??= new HashSet<TDto>(ReferenceEqualityComparer.Instance);
+            if (!seen.Add(sibling))
+                continue;
+
+            if (sibling.HasChanged)
+            {
+                sibling.HasValidationDirty = true;
+            }
+            else
+            {
+                (toPersist ??= []).Add(sibling);
+            }
+        }
+
+        if (toPersist is null || toPersist.Count == 0)
+            return;
+
+        var snapshots = toPersist
+            .Select(static dto => (Dto: dto, ValidationVersion: dto.ValidationDirtyVersion))
+            .ToList();
+        await saveAsync(toPersist);
+        foreach (var (dto, version) in snapshots)
+        {
+            if (dto.ValidationDirtyVersion == version)
+                dto.HasValidationDirty = false;
+        }
+    }
+
+    /// <summary>
+    /// Runs property validation on the UI thread with per-(target, key) cancellation so rapid
+    /// sequential edits never interleave out of order or mutate UI collections from a ThreadPool worker.
+    /// </summary>
+    protected void SchedulePropertyValidation(object target, string key, Func<CancellationToken, Task> validationAction)
+    {
+        var slotKey = (target, key);
+        if (_propertyValidations.TryGetValue(slotKey, out var previous))
+            previous.Cancel();
+
+        var cts = new CancellationTokenSource();
+        _propertyValidations[slotKey] = cts;
+        RunPropertyValidationAsync(slotKey, cts, validationAction).AwaitWithOpt(onError: exception =>
+            Console.Error.WriteLine($"Failed to validate {GetType().Name}.{key}: {exception}"));
+    }
+
+    protected void CancelPendingPropertyValidations()
+    {
+        if (_propertyValidations.Count == 0)
+            return;
+
+        foreach (var cts in _propertyValidations.Values)
+            cts.Cancel();
+        _propertyValidations.Clear();
+    }
+
+    private async Task RunPropertyValidationAsync(
+        (object Target, string Key) slotKey,
+        CancellationTokenSource cts,
+        Func<CancellationToken, Task> validationAction)
+    {
+        try
+        {
+            await validationAction(cts.Token);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (_propertyValidations.TryGetValue(slotKey, out var current) && ReferenceEquals(current, cts))
+                _propertyValidations.Remove(slotKey);
+            cts.Dispose();
+        }
+    }
+
     protected void ScheduleLoading(Func<Task> action)
     {
         Dispatcher.UIThread.Post(() => ExecuteLoadingAsync(action).AwaitWithOpt());
@@ -203,6 +390,7 @@ public partial class ConfirmNavigationViewModelBase : ViewModelBase, INavigation
     public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
         IsPageActive = false;
+        CancelPendingPropertyValidations();
         return Task.CompletedTask;
     }
 

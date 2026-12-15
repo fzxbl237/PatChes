@@ -49,36 +49,32 @@
                 SelectionMode="Extended"
                 SelectionUnit="Cell"
                 x:Name="DatasetsGrid">
-                <controls:DataGrid.Styles>
-                    <Style Selector="controls|DataGridRow">
-                        <Setter Property="ContextMenu">
-                            <atom:ContextMenu x:DataType="model:DatasetDto">
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).GenerateSuppCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Generate SUPP"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=FormatPainterOutlined}"
-                                    IsVisible="{Binding CanGenerateSupp}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).UpdateHasNoDataCommand}"
-                                    Header="Update All Has No Data"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=ReloadOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).DeleteCommand}"
-                                    CommandParameter="{Binding}"
-                                    Foreground="{atom:SharedTokenResource ColorError}"
-                                    Header="Delete"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).DeleteSelectedCommand}"
-                                    CommandParameter="{Binding #DatasetsGrid.SelectedItems}"
-                                    Foreground="{atom:SharedTokenResource ColorError}"
-                                    Header="Delete Selected"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                            </atom:ContextMenu>
-                        </Setter>
-                    </Style>
-                </controls:DataGrid.Styles>
+                <controls:DataGrid.RowContextMenu>
+                    <atom:ContextMenu x:DataType="model:DatasetDto">
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).GenerateSuppCommand}"
+                            CommandParameter="{Binding}"
+                            Header="Generate SUPP"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=FormatPainterOutlined}"
+                            IsVisible="{Binding CanGenerateSupp}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).UpdateHasNoDataCommand}"
+                            Header="Update All Has No Data"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=ReloadOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).DeleteCommand}"
+                            CommandParameter="{Binding}"
+                            Foreground="{atom:SharedTokenResource ColorError}"
+                            Header="Delete"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:DatasetsViewModel)DataContext).DeleteSelectedCommand}"
+                            CommandParameter="{Binding #DatasetsGrid.SelectedItems}"
+                            Foreground="{atom:SharedTokenResource ColorError}"
+                            Header="Delete Selected"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                    </atom:ContextMenu>
+                </controls:DataGrid.RowContextMenu>
                 <controls:DataGrid.SearchBarRightContent>
                     <StackPanel
                         HorizontalAlignment="Right"

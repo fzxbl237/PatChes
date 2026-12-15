@@ -65,6 +65,12 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     public AvaloniaList<string> SourceOptions { get; set; } = [.. ConstantOptions.Sources];
     
     private readonly SourceCache<VariableDto, int> _sourceCache = new(o => o.Id);
+    private readonly DuplicateKeyTracker<VariableDto, (string Dataset, string Name)> _variableDuplicates = new(
+        static variable => (variable.DatasetName?.Trim() ?? string.Empty, variable.VariableName?.Trim() ?? string.Empty),
+        static variable => variable.IsDuplicate,
+        static (variable, isDuplicate) => variable.IsDuplicate = isDuplicate,
+        static key => key.Dataset.Length > 0 && key.Name.Length > 0,
+        DuplicateKeyComparers.PairOrdinalIgnoreCase);
 
     [ObservableProperty] private string? _searchText;
     [ObservableProperty] private VariableDto? _scrollTarget;
@@ -247,7 +253,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
 
         // SQLite 的 async API 实际同步执行，查询与逐行校验必须离开 UI 线程，否则切换 Project 时界面会冻结。
         // 此处的 DTO 尚未进入 _sourceCache，也未订阅 PropertyChanged，因此后台线程上校验不会触碰任何 UI 绑定。
-        var (list, templateDefinitions, projectWithStandardLabelsDisabled) = await Task.Run(async () =>
+        var (list, duplicateSnapshot, templateDefinitions, projectWithStandardLabelsDisabled) = await Task.Run(async () =>
         {
             var variableTask = _variableService.GetAllVariableDtosAsync();
             var templateDefinitionsTask = _variableService.GetTemplateVariableDefinitionsAsync(cdiscDataType);
@@ -258,7 +264,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             var templates = await templateDefinitionsTask;
             var config = variables.Count == 0 ? null : await _projectConfigService.GetByProjectIdAsync(variables[0].ProjectId);
             var validateStandardLabels = config?.ValidateStandardLabels ?? true;
-            MarkDuplicates(variables);
+            var snapshot = _variableDuplicates.BuildSnapshot(variables);
 
             foreach (var variableDto in variables)
             {
@@ -266,16 +272,18 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
                 await _validator.ValidateMetadataDtoAsync(variableDto, validateStandardLabels, templates);
             }
 
-            return (variables, templates, validateStandardLabels ? null : config?.ProjectId);
+            return (variables, snapshot, templates, validateStandardLabels ? null : config?.ProjectId);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
+        CancelPendingPropertyValidations();
 
         foreach (var variableDto in _sourceCache.Items)
             UnregisterVariableDtoPropertyChanged(variableDto);
 
         _templateVariableDefinitions = templateDefinitions;
         _projectWithStandardLabelsDisabled = projectWithStandardLabelsDisabled;
+        _variableDuplicates.Adopt(duplicateSnapshot);
         foreach (var variableDto in list)
             RegisterVariableDtoPropertyChanged(variableDto);
 
@@ -288,7 +296,10 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     }
 
     private Task ValidateVariableAsync(VariableDto variable, params string[] propertyNames) =>
-        _validator.ValidateMetadataDtoAsync(variable, variable.ProjectId != _projectWithStandardLabelsDisabled, _templateVariableDefinitions, propertyNames);
+        ValidateVariableAsync(variable, CancellationToken.None, propertyNames);
+
+    private Task ValidateVariableAsync(VariableDto variable, CancellationToken cancellationToken, params string[] propertyNames) =>
+        _validator.ValidateMetadataDtoAsync(variable, variable.ProjectId != _projectWithStandardLabelsDisabled, _templateVariableDefinitions, cancellationToken, propertyNames);
 
     private void RegisterVariableDtoPropertyChanged(VariableDto variableDto)
     {
@@ -332,63 +343,77 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        Observable.StartAsync(async () =>
+        var propertyName = e.PropertyName!;
+        List<VariableDto>? changedDuplicateRows = null;
+        if (propertyName is nameof(VariableDto.DatasetName) or nameof(VariableDto.VariableName))
         {
-            switch (e.PropertyName)
+            changedDuplicateRows = _variableDuplicates.Update(variableDto);
+            MarkValidationDirtySiblings(changedDuplicateRows, variableDto);
+        }
+
+        SchedulePropertyValidation(variableDto, propertyName, async ct =>
+        {
+            switch (propertyName)
             {
                 case nameof(VariableDto.DatasetName):
                 case nameof(VariableDto.VariableName):
                 {
-                    var changedDuplicateRows = MarkDuplicates(_sourceCache.Items);
                     await ValidateVariableAsync(
                         variableDto,
+                        ct,
                         nameof(VariableDto.DatasetName),
                         nameof(VariableDto.VariableName),
                         nameof(VariableDto.Label),
                         nameof(VariableDto.Origin),
                         nameof(VariableDto.CodeListUniqueId));
-                    foreach (var affected in changedDuplicateRows)
+                    if (changedDuplicateRows != null)
                     {
-                        if (!ReferenceEquals(affected, variableDto))
-                            await ValidateVariableAsync(affected, nameof(VariableDto.VariableName));
+                        foreach (var affected in changedDuplicateRows)
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            if (!ReferenceEquals(affected, variableDto))
+                                await ValidateVariableAsync(affected, ct, nameof(VariableDto.VariableName));
+                        }
                     }
                     break;
                 }
                 case nameof(VariableDto.Label):
                     await ValidateVariableAsync(
                         variableDto,
+                        ct,
                         nameof(VariableDto.VariableName),
                         nameof(VariableDto.Label));
                     break;
                 case nameof(VariableDto.DataType):
-                    await _validator.ValidateDtoAsync(variableDto, nameof(VariableDto.DataType), nameof(VariableDto.Length), nameof(VariableDto.SignificantDigits));
+                    await _validator.ValidateDtoAsync(variableDto, ct, nameof(VariableDto.DataType), nameof(VariableDto.Length), nameof(VariableDto.SignificantDigits));
                     break;
                 case nameof(VariableDto.Origin):
-                    await _validator.ValidateDtoAsync(variableDto, nameof(VariableDto.Origin), nameof(VariableDto.MethodUniqueId), nameof(VariableDto.Predecessor), nameof(VariableDto.Pages));
+                    await _validator.ValidateDtoAsync(variableDto, ct, nameof(VariableDto.Origin), nameof(VariableDto.MethodUniqueId), nameof(VariableDto.Predecessor), nameof(VariableDto.Pages));
                     break;
                 case nameof(VariableDto.Source):
-                    await _validator.ValidateDtoAsync(variableDto, nameof(VariableDto.Source), nameof(VariableDto.Pages));
+                    await _validator.ValidateDtoAsync(variableDto, ct, nameof(VariableDto.Source), nameof(VariableDto.Pages));
                     break;
                 case nameof(VariableDto.MethodUniqueId):
                     ApplyMethod(variableDto, variableDto.MethodUniqueId);
-                    await _validator.ValidateDtoAsync(variableDto, nameof(VariableDto.MethodUniqueId));
+                    await _validator.ValidateDtoAsync(variableDto, ct, nameof(VariableDto.MethodUniqueId));
                     break;
                 case nameof(VariableDto.CodeListUniqueId):
                     ApplyCodeList(variableDto, variableDto.CodeListUniqueId);
-                    await _validator.ValidateDtoAsync(variableDto, nameof(VariableDto.CodeListUniqueId));
+                    await _validator.ValidateDtoAsync(variableDto, ct, nameof(VariableDto.CodeListUniqueId));
                     break;
                 case nameof(VariableDto.HasNoData):
                     await _validator.ValidateDtoAsync(
                         variableDto,
+                        ct,
                         nameof(VariableDto.HasNoData),
                         nameof(VariableDto.CommentUniqueId));
                     break;
                 case nameof(VariableDto.CommentUniqueId):
                     ApplyComment(variableDto, variableDto.CommentUniqueId);
-                    await _validator.ValidateDtoAsync(variableDto, nameof(VariableDto.CommentUniqueId));
+                    await _validator.ValidateDtoAsync(variableDto, ct, nameof(VariableDto.CommentUniqueId));
                     break;
                 default:
-                    await _validator.ValidateDtoAsync(variableDto, e.PropertyName);
+                    await _validator.ValidateDtoAsync(variableDto, ct, propertyName);
                     break;
             }
             _sourceCache.AddOrUpdate(variableDto);
@@ -488,7 +513,8 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         {
             o.Remove(variable);
         });
-        await RefreshDuplicatesValidationAsync();
+        await RevalidateAndPersistDeletedDuplicatesAsync(_variableDuplicates.Remove(variable));
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _messageService.Success("Variable deleted successfully.");
     }
 
@@ -510,33 +536,25 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         if (result.Result != DialogButtonResult.OK)
             return;
 
+        await _variableService.DeleteVariablesAsync(selectedVariables);
         foreach (var variable in selectedVariables)
-        {
             UnregisterVariableDtoPropertyChanged(variable);
-            await _variableService.DeleteVariableAsync(variable);
-        }
 
         _sourceCache.Remove(selectedVariables);
-        await RefreshDuplicatesValidationAsync();
+        await RevalidateAndPersistDeletedDuplicatesAsync(_variableDuplicates.RemoveRange(selectedVariables));
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _notificationService.Success($"{selectedVariables.Count} variable(s) deleted successfully.");
     }
 
-    private static List<VariableDto> MarkDuplicates(IEnumerable<VariableDto> variables)
+    private async Task RevalidateAndPersistDeletedDuplicatesAsync(List<VariableDto> changedDuplicateRows)
     {
-        return variables.SyncDuplicates(
-            variable => (
-                Dataset: variable.DatasetName?.Trim().ToUpperInvariant() ?? string.Empty,
-                Name: variable.VariableName?.Trim().ToUpperInvariant() ?? string.Empty),
-            variable => variable.IsDuplicate,
-            (variable, isDuplicate) => variable.IsDuplicate = isDuplicate,
-            key => key.Dataset.Length > 0 && key.Name.Length > 0);
-    }
+        if (changedDuplicateRows.Count == 0)
+            return;
 
-    private async Task RefreshDuplicatesValidationAsync()
-    {
-        var changedDuplicateRows = MarkDuplicates(_sourceCache.Items);
         foreach (var affected in changedDuplicateRows)
             await ValidateVariableAsync(affected, nameof(VariableDto.VariableName));
+
+        await PersistUnaffectedValidationSiblingsAsync(changedDuplicateRows, _variableService.SaveVariablesAsync);
     }
     
     [RelayCommand]
@@ -929,8 +947,7 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
         if (variable.CodeList == null)
             return;
 
-        var codeListDto = (await _codeListService.GetAllCodeListDtosAsync())
-            .FirstOrDefault(o => o.Id == variable.CodeList.Id);
+        var codeListDto = await _codeListService.GetCodeListDtoAsync(variable.CodeList.Id);
         if (codeListDto == null)
             return;
 
@@ -1118,15 +1135,26 @@ public partial class VariablesViewModel : ConfirmNavigationViewModelBase
     }
     
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => ExecuteSaveAsync(async () =>
     {
-        if (!HasChanges) return;
-        await _variableService.SaveVariablesAsync(_sourceCache.Items.Where(o=>o.HasChanged).ToList());
-        //await _variableService.SaveVariablesAsync(_sourceCache.Items);
-        HasChanges = false;
+        var projectId = _currentProjectService.CurrentProject?.Id;
+        var dataType = _currentProjectService.CdiscDataType;
+        if (projectId is null)
+            return;
+
+        var snapshots = CaptureDirtySnapshots(_sourceCache.Items);
+        if (snapshots.Count == 0)
+        {
+            HasChanges = false;
+            return;
+        }
+
+        await _variableService.SaveVariablesAsync(snapshots.Select(static s => s.Dto).ToList());
+        if (_currentProjectService.CurrentProject?.Id == projectId && _currentProjectService.CdiscDataType == dataType)
+            HasChanges = CommitSavedSnapshots(snapshots, _sourceCache.Items, _sourceCache);
+
         _messageService.Success("Variables saved successfully.");
-        await LoadVariablesAsync();
-    }
+    });
     
     [RelayCommand]
     private async Task DiscardAsync()

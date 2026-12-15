@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,6 +12,8 @@ using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LiteDB;
+using PatChes.Controls.TableView;
+using PatChes.Services;
 using PatChes.Models;
 using PatChes.Models.Enums;
 using PatChes.Services.Interface;
@@ -108,7 +112,11 @@ public partial class XptViewModel : ViewModelBase
         return Task.CompletedTask;
     }
 
-    public override Task OnNavigatedFromAsync(NavigationContext navigationContext)
+    public override Task OnNavigatedFromAsync(NavigationContext navigationContext) => Deactivate();
+
+    public override Task OnUnloadAsync(CancellationToken cancellationToken) => Deactivate();
+
+    private Task Deactivate()
     {
         _isPageActive = false;
         _currentProjectService.Changed -= OnCurrentProjectServiceChanged;
@@ -168,10 +176,12 @@ public partial class XptViewModel : ViewModelBase
         var pendingLoad = _loadCancellationTokenSource;
         _loadCancellationTokenSource = null;
         pendingLoad?.Cancel();
+        pendingLoad?.Dispose();
     }
 
     private void ClearData()
     {
+        (Rows as XptPreviewRows)?.ReleasePages();
         Rows = Array.Empty<IReadOnlyList<string?>>();
         Columns = Array.Empty<string>();
     }
@@ -188,13 +198,26 @@ public partial class XptViewModel : ViewModelBase
         }
 
         var cancellationTokenSource = new CancellationTokenSource();
+        var token = cancellationTokenSource.Token;
         _loadCancellationTokenSource = cancellationTokenSource;
         IsLoading = true;
         StatusText = $"正在读取 {file.FileName}…";
         try
         {
-            var result = await _xptImportService.ReadDataAsync(file, cancellationTokenSource.Token);
-            if (cancellationTokenSource.IsCancellationRequested)
+            SdtmXptDataResult? result;
+            if (_xptImportService is IXptPreviewReader reader)
+            {
+                var preview = await reader.OpenPreviewAsync(file, token);
+                token.ThrowIfCancellationRequested();
+                result = preview == null ? null : new SdtmXptDataResult(preview.Columns,
+                    new XptPreviewRows(preview, token, error => StatusText = $"读取失败：{error.Message}"));
+            }
+            else
+            {
+                // Compatibility with readers that only provide in-memory datasets.
+                result = await _xptImportService.ReadDataAsync(file, token);
+            }
+            if (token.IsCancellationRequested)
                 return;
 
             if (result == null)
@@ -212,17 +235,173 @@ public partial class XptViewModel : ViewModelBase
         }
         catch (Exception exception)
         {
-            if (!cancellationTokenSource.IsCancellationRequested)
+            if (!token.IsCancellationRequested)
                 StatusText = $"读取失败：{exception.Message}";
         }
         finally
         {
+            // Keep the token alive for page reads and filter scans until the selection changes.
             if (ReferenceEquals(_loadCancellationTokenSource, cancellationTokenSource))
-            {
-                _loadCancellationTokenSource = null;
                 IsLoading = false;
-            }
-            cancellationTokenSource.Dispose();
         }
     }
+}
+
+// Avalonia needs non-generic IList for indexed access; an IEnumerable alone is copied in full.
+internal sealed class XptPreviewRows(XptPreview preview, CancellationToken lifetime, Action<Exception> onError,
+    List<int>? indices = null) : IReadOnlyList<IReadOnlyList<string?>>, IVirtualTableRows
+{
+    internal const int PageSize = 128;
+    internal const int PageLimit = 8;
+    private readonly Dictionary<int, Page> _pages = [];
+    private long _clock;
+    internal int CachedPageCount => _pages.Count;
+    internal int LoadedRowCount => _pages.Values.Sum(page => page.Rows.Count(row => row.Loaded));
+    public int SourceCount => preview.Count;
+    public int Count => indices?.Count ?? SourceCount;
+    public int GetSourceIndex(int index) => (uint)index < Count ? indices?[index] ?? index : -1;
+
+    public int IndexOfSource(int sourceIndex)
+    {
+        if ((uint)sourceIndex >= SourceCount)
+            return -1;
+        var index = indices?.BinarySearch(sourceIndex) ?? sourceIndex;
+        return index >= 0 ? index : -1;
+    }
+
+    public IReadOnlyList<string?> this[int index]
+    {
+        get
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+            if (lifetime.IsCancellationRequested)
+                return Array.Empty<string?>();
+            var start = index / PageSize * PageSize;
+            if (!_pages.TryGetValue(start, out var page))
+            {
+                if (_pages.Count == PageLimit)
+                {
+                    var oldest = _pages.MinBy(pair => pair.Value.LastUse);
+                    _pages.Remove(oldest.Key);
+                    oldest.Value.Pending?.Cancel();
+                }
+                var rows = new Row[Math.Min(PageSize, Count - start)];
+                for (var i = 0; i < rows.Length; i++)
+                    rows[i] = new Row(this, start + i, preview.Columns.Count);
+                page = new Page(rows);
+                _pages.Add(start, page);
+                _ = LoadPageAsync(start, page);
+            }
+            page.LastUse = ++_clock;
+            return page.Rows[index - start];
+        }
+    }
+
+    private async Task LoadPageAsync(int start, Page page)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        page.Pending = request;
+        try
+        {
+            var values = await preview.ReadPageAsync(start, page.Rows.Length, indices, request.Token);
+            for (var index = 0; index < values.Length && !request.IsCancellationRequested; index++)
+                page.Rows[index].SetValues(values[index]);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            if (!request.IsCancellationRequested)
+                ReportError(error);
+        }
+        finally
+        {
+            page.Pending = null;
+        }
+    }
+
+    public async Task<IVirtualTableRows> FilterAsync(IReadOnlyDictionary<int, IReadOnlySet<string>> filters,
+        CancellationToken token)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime, token);
+        var hits = await preview.FilterAsync(filters, request.Token);
+        request.Token.ThrowIfCancellationRequested();
+        return new XptPreviewRows(preview, lifetime, onError, hits);
+    }
+
+    public async Task<IReadOnlyList<string>> GetFilterValuesAsync(int columnIndex,
+        IReadOnlyDictionary<int, IReadOnlySet<string>> filters, CancellationToken token)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime, token);
+        var values = await preview.GetFilterValuesAsync(columnIndex, filters, request.Token);
+        request.Token.ThrowIfCancellationRequested();
+        return values;
+    }
+
+    public void ReleasePages()
+    {
+        foreach (var page in _pages.Values)
+            page.Pending?.Cancel();
+        _pages.Clear();
+    }
+
+    public void ReportError(Exception error)
+    {
+        if (!lifetime.IsCancellationRequested)
+            onError(error);
+    }
+
+    private sealed class Page(Row[] rows)
+    {
+        public Row[] Rows => rows;
+        public long LastUse { get; set; }
+        public CancellationTokenSource? Pending { get; set; }
+    }
+
+    // The existing compiled cell binding listens for "CellValue". Update only realized cells,
+    // without resetting the collection or moving the scroll offset when a page arrives.
+    private sealed class Row(XptPreviewRows owner, int index, int count) : IReadOnlyList<string?>, INotifyPropertyChanged
+    {
+        private string?[]? _values;
+        public bool Loaded => _values != null;
+        public int Count => count;
+        public string? this[int column] => _values?[column];
+        public int IndexIn(XptPreviewRows source) => ReferenceEquals(owner, source) ? index : -1;
+        public event PropertyChangedEventHandler? PropertyChanged;
+        public void SetValues(string?[] values)
+        {
+            _values = values;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("CellValue"));
+        }
+        public IEnumerator<string?> GetEnumerator()
+        {
+            for (var i = 0; i < Count; i++)
+                yield return this[i];
+        }
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    public IEnumerator<IReadOnlyList<string?>> GetEnumerator()
+    {
+        for (var i = 0; i < Count; i++)
+            yield return this[i];
+    }
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    object? IList.this[int index] { get => this[index]; set => throw new NotSupportedException(); }
+    int IList.IndexOf(object? value) => value is Row row ? row.IndexIn(this) : -1;
+    bool IList.Contains(object? value) => ((IList)this).IndexOf(value) >= 0;
+    bool IList.IsReadOnly => true;
+    bool IList.IsFixedSize => true;
+    bool ICollection.IsSynchronized => false;
+    object ICollection.SyncRoot => this;
+    void ICollection.CopyTo(Array array, int index)
+    {
+        foreach (var row in this)
+            array.SetValue(row, index++);
+    }
+    int IList.Add(object? value) => throw new NotSupportedException();
+    void IList.Clear() => throw new NotSupportedException();
+    void IList.Insert(int index, object? value) => throw new NotSupportedException();
+    void IList.Remove(object? value) => throw new NotSupportedException();
+    void IList.RemoveAt(int index) => throw new NotSupportedException();
 }

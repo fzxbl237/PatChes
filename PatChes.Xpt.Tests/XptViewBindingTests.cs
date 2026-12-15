@@ -226,6 +226,229 @@ public class XptViewBindingTests(TrialDesignHeadlessFixture headless)
         }, CancellationToken.None);
     }
 
+    [Fact]
+    public Task XptPreviewDoesNotMaterializeAllRowsOnOpen() =>
+        headless.Session.Dispatch(async () =>
+        {
+            using var stream = new MemoryStream();
+            using var database = new LiteDatabase(stream);
+            var projects = new CurrentProjectService { CurrentProject = new Project { Id = 1 } };
+            var reader = new SdtmXptImportService(database, null!);
+            var vm = new XptViewModel(database, reader, projects);
+            await vm.OnNavigatedToAsync(null!);
+            var file = new ProjectFile { FileName = "test.xpt", StorageId = ObjectId.NewObjectId() };
+            const int count = 20003;
+            using var xpt = CreatePreviewFile(count);
+            file.Size = xpt.Length;
+            database.FileStorage.Upload(file.StorageId.ToString(), file.FileName, xpt);
+            vm.SelectedFile = file;
+            await Until(() => !vm.IsLoading);
+            Assert.Equal(["ID", "GROUP"], vm.Columns);
+            Assert.Equal(count, vm.Rows.Count);
+            var rows = Assert.IsType<XptPreviewRows>(vm.Rows);
+            Assert.Equal(0, rows.LoadedRowCount);
+            Assert.Equal(0, rows.CachedPageCount);
+            var first = rows[0];
+            await Until(() => first[0] != null);
+            Assert.Equal("R000000", first[0]);
+            Assert.Null(first[1]);
+            Assert.Equal(128, rows.LoadedRowCount);
+            Assert.Equal("R000127", rows[127][0]);
+            var last = rows[^1];
+            await Until(() => last[0] != null);
+            Assert.Equal("R020002", last[0]);
+            Assert.Equal(2, rows.CachedPageCount);
+            Assert.Equal(128 + count % 128, rows.LoadedRowCount);
+            for (var i = 1; i < 20; i++)
+                _ = rows[i * 128];
+            await Until(() => rows[19 * 128][0] != null);
+            Assert.Equal(8, rows.CachedPageCount);
+            Assert.InRange(rows.LoadedRowCount, 128, 1024);
+            Assert.NotSame(first, rows[0]);
+            await vm.OnNavigatedFromAsync(null!);
+            Assert.Empty(vm.Rows);
+            Assert.Equal(0, rows.CachedPageCount);
+            Assert.Empty(rows[0]);
+            Assert.Equal(0, rows.CachedPageCount);
+            return true;
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task XptPreviewReattachesWhileFirstPageIsPending() =>
+        headless.Session.Dispatch(async () =>
+        {
+            using var xpt = CreatePreviewFile(300);
+            var bytes = xpt.ToArray();
+            var firstStarted = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var errors = new List<Exception>();
+            var preview = new XptPreview(["ID", "GROUP"], 300, token =>
+            {
+                if (firstStarted.TrySetResult(token))
+                {
+                    if (!token.WaitHandle.WaitOne(TimeSpan.FromSeconds(10)))
+                        throw new TimeoutException("First page was not cancelled");
+                    token.ThrowIfCancellationRequested();
+                }
+                return new Pinnacle21.Validator.Data.SasTransportDataSource(SourceOptions.FromFile("test.xpt"),
+                    new Pinnacle21.Validator.Data.DataEntryFactory(), () => new MemoryStream(bytes, writable: false));
+            });
+            var rows = new XptPreviewRows(preview, default, errors.Add);
+            var table = new RecordTable { SourceItems = rows };
+            table.Columns.Add(new TableViewColumn { Header = "ID", Width = new GridLength(180), Binding = XptView.CreateCellBinding(0) });
+            var window = new Window { Width = 640, Height = 360, Content = table };
+            try
+            {
+                window.Show();
+                window.UpdateLayout();
+                var firstToken = await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                table.SelectedIndex = 3;
+                window.Content = null;
+                Assert.True(firstToken.IsCancellationRequested);
+                Assert.Equal(0, rows.CachedPageCount);
+                window.Content = table;
+                window.UpdateLayout();
+                Assert.Equal(3, table.SelectedIndex);
+                await Until(() =>
+                {
+                    window.UpdateLayout();
+                    return table.GetVisualDescendants().OfType<TableViewCell>().Any(cell => Equals(cell.Content, "R000003"));
+                });
+                Assert.InRange(rows.LoadedRowCount, 1, 256);
+                Assert.Empty(errors);
+            }
+            finally
+            {
+                window.Close();
+            }
+            Assert.Equal(0, rows.CachedPageCount);
+            return true;
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task XptPreviewFilterCannotSubmitWhileLoadingOrWithoutCandidates() =>
+        headless.Session.Dispatch(() =>
+        {
+            var flyout = new ExcelFilterFlyout(new RecordTable(), new TableViewColumn());
+            var root = Assert.IsType<StackPanel>(flyout.Content);
+            var apply = root.Children.OfType<StackPanel>().SelectMany(panel => panel.Children)
+                .OfType<AtomButton>().Single(button => Equals(button.Content, "确定"));
+            Assert.False(apply.IsEnabled);
+            flyout.RefreshValues([]);
+            Assert.False(apply.IsEnabled);
+            flyout.RefreshValues(["", "odd"]);
+            Assert.True(apply.IsEnabled);
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task XptPreviewRendersLoadedCellsAndFiltersAcrossPagesInSourceOrder() =>
+        headless.Session.Dispatch(async () =>
+        {
+            using var stream = new MemoryStream();
+            using var database = new LiteDatabase(stream);
+            var projects = new CurrentProjectService { CurrentProject = new Project { Id = 1 } };
+            var vm = new XptViewModel(database, new SdtmXptImportService(database, null!), projects);
+            var view = new XptView { DataContext = vm };
+            var table = view.FindControl<RecordTable>("DataTable")!;
+            var window = new Window { Width = 900, Height = 520, Content = view };
+            try
+            {
+                await vm.OnNavigatedToAsync(null!);
+                window.Show();
+                var file = new ProjectFile { FileName = "ae.xpt", StorageId = ObjectId.NewObjectId() };
+                const int count = 3002;
+                using var xpt = CreatePreviewFile(count);
+                database.FileStorage.Upload(file.StorageId.ToString(), file.FileName, xpt);
+                vm.SelectedFile = file;
+                await Until(() => !vm.IsLoading);
+                var rows = Assert.IsType<XptPreviewRows>(vm.Rows);
+                Assert.Same(rows, table.ItemsSource);
+                await Until(() =>
+                {
+                    window.UpdateLayout();
+                    return table.GetVisualDescendants().OfType<TableViewCell>().Any(cell => Equals(cell.Content, "R000000"));
+                });
+                Assert.InRange(rows.LoadedRowCount, 1, 256);
+                var group = Assert.IsType<TableViewColumn>(table.Columns[1]);
+                var id = Assert.IsType<TableViewColumn>(table.Columns[0]);
+                var options = await rows.GetFilterValuesAsync(1, new Dictionary<int, IReadOnlySet<string>>(), default);
+                Assert.Equal(["", "odd"], options);
+                table.SelectedIndex = 4;
+                group.SetFilter(["odd"]);
+                await Until(() => table.FilteredItemCount == 2001);
+                var filtered = Assert.IsType<XptPreviewRows>(table.ItemsSource);
+                Assert.Equal(2, table.SelectedIndex);
+                Assert.Equal(0, rows.CachedPageCount);
+                var last = filtered[^1];
+                await Until(() => last[0] != null);
+                Assert.Equal("R003001", last[0]);
+                Assert.Equal("R002999", filtered[^2][0]);
+                Assert.Equal(1, table.ActiveFilterCount);
+                var constrained = await rows.GetFilterValuesAsync(1, new Dictionary<int, IReadOnlySet<string>>
+                {
+                    [0] = new HashSet<string>(["R000000", "R003000"], StringComparer.OrdinalIgnoreCase)
+                }, default);
+                Assert.Equal([""], constrained);
+                id.SetFilter(["R000000", "R003001"]);
+                await Until(() => table.FilteredItemCount == 1);
+                Assert.Equal(2, table.ActiveFilterCount);
+                Assert.Equal(0, filtered.CachedPageCount);
+                table.ClearAllFilters();
+                Assert.Same(rows, table.ItemsSource);
+                group.SetFilter([""]);
+                table.ClearAllFilters();
+                Assert.Equal(count, table.FilteredItemCount);
+                group.SetFilter(["odd"]);
+                vm.SelectedFile = new ProjectFile { StorageId = ObjectId.NewObjectId(), FileName = "missing.xpt" };
+                await Until(() => !vm.IsLoading);
+                Assert.Equal("无法读取 XPT 文件", vm.StatusText);
+                Assert.Empty(vm.Rows);
+                Assert.Equal(0, table.SourceItemCount);
+                Assert.Equal(0, rows.CachedPageCount);
+            }
+            finally
+            {
+                await vm.OnUnloadAsync(default);
+                window.Close();
+            }
+            return true;
+        }, CancellationToken.None);
+
+    private static async Task Until(Func<bool> ready)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!ready())
+            await Task.Delay(10, timeout.Token);
+    }
+
+    private static MemoryStream CreatePreviewFile(int count)
+    {
+        var stream = new MemoryStream();
+        void Header(string name, string countText = "") => stream.Write(System.Text.Encoding.ASCII.GetBytes(
+            ("HEADER RECORD*******" + name).PadRight(54).Insert(54, countText).PadRight(80)));
+        Header("LIBRARY");
+        Header("NAMESTR", "0002");
+        foreach (var (name, offset) in new[] { ("ID", 0), ("GROUP", 16) })
+        {
+            var definition = new byte[140];
+            definition[1] = 2;
+            definition[5] = 16;
+            definition[87] = (byte)offset;
+            System.Text.Encoding.ASCII.GetBytes(name.PadRight(8), definition.AsSpan(8));
+            stream.Write(definition);
+        }
+        stream.Write(new byte[40]);
+        Header("OBS");
+        for (var i = 0; i < count; i++)
+        {
+            var group = (i % 3) switch { 0 => "", 1 => "odd", _ => "ODD" };
+            stream.Write(System.Text.Encoding.ASCII.GetBytes($"R{i:D6}".PadRight(16) + group.PadRight(16)));
+        }
+        while (stream.Position % 80 != 0)
+            stream.WriteByte(32);
+        stream.Position = 0;
+        return stream;
+    }
+
     private sealed class ControlledXptReader : ISdtmXptImportService
     {
         public List<(CancellationToken Token, TaskCompletionSource<SdtmXptDataResult?> Completion)> Loads { get; } = [];

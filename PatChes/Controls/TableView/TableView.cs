@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Collections;
 using Avalonia.Controls;
@@ -24,6 +26,17 @@ using AvaloniaTableViewColumn = Avalonia.Controls.TableViewColumn;
 using AvaloniaTableViewRow = Avalonia.Controls.TableViewRow;
 
 namespace PatChes.Controls.TableView;
+
+internal interface IVirtualTableRows : IList
+{
+    int SourceCount { get; }
+    int GetSourceIndex(int index);
+    int IndexOfSource(int sourceIndex);
+    Task<IVirtualTableRows> FilterAsync(IReadOnlyDictionary<int, IReadOnlySet<string>> filters, CancellationToken token);
+    Task<IReadOnlyList<string>> GetFilterValuesAsync(int columnIndex, IReadOnlyDictionary<int, IReadOnlySet<string>> filters, CancellationToken token);
+    void ReleasePages();
+    void ReportError(Exception error);
+}
 
 public sealed class TableView : AvaloniaTableView
 {
@@ -53,6 +66,12 @@ public sealed class TableView : AvaloniaTableView
     private Border? _statusBarBorder;
     private Border? _outerBorder;
     private TopLevel? _attachedTopLevel;
+    private IVirtualTableRows? _virtualSourceItems;
+    private IVirtualTableRows? _virtualDisplayedRows;
+    private CancellationTokenSource? _virtualFilterCancellation;
+    private CancellationTokenSource? _filterValuesCancellation;
+    private int? _detachedVirtualSelection;
+    private bool _resumeVirtualFilter;
 
     private const string CellGridLineThicknessResourceKey = "TableViewHairlineGridThickness";
 
@@ -131,10 +150,28 @@ public sealed class TableView : AvaloniaTableView
         base.OnAttachedToVisualTree(e);
         DataGridHairline.AttachScalingListener(this, ref _attachedTopLevel, OnTopLevelScalingChanged);
         RefreshGridLineThickness();
+        if (_detachedVirtualSelection is { } selection && _virtualDisplayedRows is { } rows)
+        {
+            _detachedVirtualSelection = null;
+            ItemsSource = rows;
+            SelectedIndex = selection;
+            if (_resumeVirtualFilter)
+                ApplyFilteredItems(preserveSelection: true);
+        }
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        CloseFilterFlyout();
+        if (_virtualDisplayedRows is not null)
+        {
+            _resumeVirtualFilter = _virtualFilterCancellation is not null;
+            CancelVirtualFilterTask();
+            // Unbind cancelled placeholders so the next layout requests fresh rows.
+            _detachedVirtualSelection = SelectedIndex;
+            ItemsSource = null;
+            ReleaseVirtualPages();
+        }
         DataGridHairline.DetachScalingListener(ref _attachedTopLevel, OnTopLevelScalingChanged);
         base.OnDetachedFromVisualTree(e);
     }
@@ -169,10 +206,26 @@ public sealed class TableView : AvaloniaTableView
         if (change.Property == SourceItemsProperty)
         {
             CloseFilterFlyout();
+            CancelVirtualFilterTask();
             if (ResetFiltersOnSourceChange)
                 ClearColumnFilters();
             if (_sourceCollection is not null)
                 _sourceCollection.CollectionChanged -= OnSourceCollectionChanged;
+
+            var nextVirtualSource = SourceItems as IVirtualTableRows;
+            if (!ReferenceEquals(_virtualSourceItems, nextVirtualSource))
+            {
+                ReleaseVirtualPages();
+                _detachedVirtualSelection = null;
+                _virtualSourceItems = nextVirtualSource;
+                _virtualDisplayedRows = nextVirtualSource;
+                if (nextVirtualSource is not null)
+                {
+                    ItemsSource = nextVirtualSource;
+                    SourceItemCount = nextVirtualSource.SourceCount;
+                    FilteredItemCount = nextVirtualSource.Count;
+                }
+            }
 
             _sourceCollection = SourceItems as INotifyCollectionChanged;
             if (_sourceCollection is not null)
@@ -276,8 +329,12 @@ public sealed class TableView : AvaloniaTableView
     internal void ShowFilterFlyout(TableViewColumn column, Control target)
     {
         CloseFilterFlyout();
-        // Only the visible flyout needs to enumerate and retain the column's distinct values.
-        var content = new ExcelFilterFlyout(this, column, GetFilterContextItems(column));
+        var virtualSource = _virtualSourceItems;
+        // Never enumerate a virtual list to populate the flyout.
+        var content = virtualSource is null
+            ? new ExcelFilterFlyout(this, column, GetFilterContextItems(column))
+            : new ExcelFilterFlyout(this, column);
+
         var flyout = new AtomFlyout
         {
             Content = content,
@@ -288,17 +345,27 @@ public sealed class TableView : AvaloniaTableView
         };
         flyout.Closed += (_, _) =>
         {
-            if (_filterFlyout?.Flyout == flyout)
-                _filterFlyout = null;
+            if (_filterFlyout?.Flyout != flyout)
+                return;
+            _filterFlyout = null;
+            CancelFilterValuesRequest();
         };
         _filterFlyout = (column, content, flyout);
         flyout.ShowAt(target);
+        if (virtualSource is not null && _filterFlyout?.Content == content)
+        {
+            var cancellation = new CancellationTokenSource();
+            _filterValuesCancellation = cancellation;
+            var filters = GetVirtualFilterSnapshot(column);
+            _ = LoadVirtualFilterValuesAsync(virtualSource, Columns.IndexOf(column), filters, content, cancellation);
+        }
     }
 
     internal void CloseFilterFlyout()
     {
         var flyout = _filterFlyout?.Flyout;
         _filterFlyout = null;
+        CancelFilterValuesRequest();
         flyout?.Hide();
     }
 
@@ -324,6 +391,12 @@ public sealed class TableView : AvaloniaTableView
 
     private void ApplyFilteredItems(bool preserveSelection = false)
     {
+        if (_virtualSourceItems is { } virtualSource)
+        {
+            ApplyVirtualFilteredItems(virtualSource, preserveSelection);
+            return;
+        }
+
         var selected = preserveSelection ? SelectedItem : null;
         var filterColumns = Columns.OfType<TableViewColumn>().Where(column => column.IsFiltered).ToArray();
         int sourceCount;
@@ -371,10 +444,164 @@ public sealed class TableView : AvaloniaTableView
         UpdateStatusBar();
     }
 
+    private void ApplyVirtualFilteredItems(IVirtualTableRows source, bool preserveSelection)
+    {
+        CloseFilterFlyout();
+        CancelVirtualFilterTask();
+        if (_detachedVirtualSelection.HasValue)
+        {
+            _resumeVirtualFilter = true;
+            return;
+        }
+
+        var filters = GetVirtualFilterSnapshot();
+        SourceItemCount = source.SourceCount;
+        ActiveFilterCount = filters.Count;
+
+        if (filters.Count == 0)
+        {
+            PublishVirtualRows(source, preserveSelection);
+            return;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        _virtualFilterCancellation = cancellation;
+        UpdateStatusBar();
+        _ = FilterVirtualRowsAsync(source, filters, preserveSelection, cancellation);
+    }
+
+    private async Task FilterVirtualRowsAsync(
+        IVirtualTableRows source,
+        IReadOnlyDictionary<int, IReadOnlySet<string>> filters,
+        bool preserveSelection,
+        CancellationTokenSource cancellation)
+    {
+        try
+        {
+            var result = await source.FilterAsync(filters, cancellation.Token);
+            if (ReferenceEquals(_virtualFilterCancellation, cancellation))
+                PublishVirtualRows(result, preserveSelection);
+            else if (!ReferenceEquals(result, source) && !ReferenceEquals(result, _virtualDisplayedRows))
+                result.ReleasePages();
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            if (ReferenceEquals(_virtualFilterCancellation, cancellation))
+            {
+                ClearAllFilters();
+                source.ReportError(error);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_virtualFilterCancellation, cancellation))
+            {
+                _virtualFilterCancellation = null;
+                UpdateStatusBar();
+            }
+            cancellation.Dispose();
+        }
+    }
+
+    private async Task LoadVirtualFilterValuesAsync(
+        IVirtualTableRows source,
+        int columnIndex,
+        IReadOnlyDictionary<int, IReadOnlySet<string>> filters,
+        ExcelFilterFlyout content,
+        CancellationTokenSource cancellation)
+    {
+        try
+        {
+            var values = await source.GetFilterValuesAsync(columnIndex, filters, cancellation.Token);
+            if (!cancellation.IsCancellationRequested && ReferenceEquals(_virtualSourceItems, source) &&
+                ReferenceEquals(_filterFlyout?.Content, content))
+                content.RefreshValues(values);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            if (!cancellation.IsCancellationRequested && ReferenceEquals(_virtualSourceItems, source) &&
+                ReferenceEquals(_filterFlyout?.Content, content))
+            {
+                CloseFilterFlyout();
+                source.ReportError(error);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_filterValuesCancellation, cancellation))
+                _filterValuesCancellation = null;
+            cancellation.Dispose();
+        }
+    }
+
+    private Dictionary<int, IReadOnlySet<string>> GetVirtualFilterSnapshot(TableViewColumn? excludedColumn = null)
+    {
+        var filters = new Dictionary<int, IReadOnlySet<string>>();
+        for (var index = 0; index < Columns.Count; index++)
+        {
+            if (Columns[index] is not TableViewColumn column || column == excludedColumn ||
+                column.ActiveFilterValues is not { } activeValues)
+                continue;
+
+            filters[index] = new HashSet<string>(activeValues, StringComparer.OrdinalIgnoreCase);
+        }
+
+        return filters;
+    }
+
+    private void PublishVirtualRows(IVirtualTableRows rows, bool preserveSelection)
+    {
+        // Selection can change while the background scan runs.
+        var previousRows = _virtualDisplayedRows;
+        var selected = preserveSelection && previousRows is not null && SelectedIndex >= 0
+            ? previousRows.GetSourceIndex(SelectedIndex) : -1;
+        _virtualDisplayedRows = rows;
+        FilteredItemCount = rows.Count;
+        ItemsSource = rows;
+        if (preserveSelection)
+            SelectedIndex = selected >= 0 ? rows.IndexOfSource(selected) : -1;
+        if (!ReferenceEquals(previousRows, rows))
+            previousRows?.ReleasePages();
+        UpdateStatusBar();
+    }
+
+    private void CancelVirtualFilterTask()
+    {
+        var cancellation = _virtualFilterCancellation;
+        _virtualFilterCancellation = null;
+        cancellation?.Cancel();
+    }
+
+    private void CancelFilterValuesRequest()
+    {
+        var cancellation = _filterValuesCancellation;
+        _filterValuesCancellation = null;
+        cancellation?.Cancel();
+    }
+
+    private void ReleaseVirtualPages()
+    {
+        _virtualDisplayedRows?.ReleasePages();
+        if (!ReferenceEquals(_virtualSourceItems, _virtualDisplayedRows))
+            _virtualSourceItems?.ReleasePages();
+    }
+
     private void UpdateStatusBar()
     {
         if (_statusBar is null)
             return;
+
+        if (_virtualFilterCancellation is not null)
+        {
+            _statusBar.Text = "正在筛选…";
+            return;
+        }
 
         _statusBar.Text = SourceItemCount == FilteredItemCount
             ? $"{SourceItemCount:N0} rows"

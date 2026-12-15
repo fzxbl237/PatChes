@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using PatChes.Models;
 using PatChes.Models.Dto;
@@ -10,6 +11,8 @@ namespace PatChes.Services.Interface;
 public interface ICodeListService
 {
     Task<List<CodeListDto>> GetAllCodeListDtosAsync();
+    async Task<CodeListDto?> GetCodeListDtoAsync(int id) =>
+        (await GetAllCodeListDtosAsync()).FirstOrDefault(codeList => codeList.Id == id);
     Task<List<CodeListDto>> GetAllCodeListDtosWithoutErrorAsync();
     Task<Dictionary<string, CodeListDto>> GetAllCodeListDtosWithoutErrorDictionaryAsync();
     Task<List<CodeList>> GetAllCodeListsWithoutErrorAsync();
@@ -18,6 +21,17 @@ public interface ICodeListService
     Task<HashSet<int>> GetReferencedCodeListIdsAsync();
 
     Task<bool> DeleteCodeListAsync(CodeListDto codeListDto, bool clearReferences = true);
+    async Task<int> DeleteCodeListsAsync(IReadOnlyList<CodeListDto> codeLists, IReadOnlyDictionary<int, bool>? clearReferencesById = null)
+    {
+        var deleted = 0;
+        var seen = new HashSet<int>();
+        foreach (var codeList in codeLists)
+            if (codeList.Id > 0 && seen.Add(codeList.Id) && await DeleteCodeListAsync(
+                    codeList,
+                    clearReferencesById == null || !clearReferencesById.TryGetValue(codeList.Id, out var clear) || clear))
+                deleted++;
+        return deleted;
+    }
     
     Task<int> UpdateCodeListAsync(CodeListDto codeListDto, bool updateReferenceIds = false);
 

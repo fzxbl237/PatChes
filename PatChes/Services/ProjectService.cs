@@ -74,24 +74,36 @@ public class ProjectService : IProjectService
 
     public async Task<List<ProjectDto>> GetAllProjectDtosAsync()
     {
+        var (_, dtos) = await GetStartupProjectsAsync(runOnBackgroundThread: true);
+        return dtos;
+    }
+
+    internal async Task<(List<Project> Projects, List<ProjectDto> ProjectDtos)> GetStartupProjectsAsync(bool runOnBackgroundThread = true)
+    {
         if (ShouldRunOnCurrentContext())
         {
             var projects = await _sqlSugar.Value.Queryable<Project>().ToListAsync();
             var dtos = MapProjectDtos(projects);
-            await _issueService.Value.RestoreErrorsAsync(dtos, nameof(ProjectDto), static dto => dto.Id);
-            return dtos;
+            if (dtos.Count > 0)
+                await _issueService.Value.RestoreErrorsAsync(dtos, nameof(ProjectDto), static dto => dto.Id);
+            return (projects, dtos);
         }
 
-        return await RunBackgroundDbAsync(async () =>
+        async Task<(List<Project> Projects, List<ProjectDto> ProjectDtos)> QueryIsolatedAsync()
         {
             using var isolatedClient = _sqlSugar.Value.CreateIsolatedClient();
             var projects = await isolatedClient.GetConnection("project")
                 .Queryable<Project>()
                 .ToListAsync();
             var dtos = MapProjectDtos(projects);
-            await _issueService.Value.RestoreErrorsAsync(dtos, nameof(ProjectDto), static dto => dto.Id);
-            return dtos;
-        });
+            if (dtos.Count > 0)
+                await _issueService.Value.RestoreErrorsAsync(dtos, nameof(ProjectDto), static dto => dto.Id);
+            return (projects, dtos);
+        }
+
+        return runOnBackgroundThread
+            ? await RunBackgroundDbAsync(QueryIsolatedAsync)
+            : await QueryIsolatedAsync();
     }
 
     private static List<ProjectDto> MapProjectDtos(List<Project> projects) =>
@@ -295,33 +307,55 @@ public class ProjectService : IProjectService
 
     private async Task SaveInitialProjectFilesAsync(int projectId, IReadOnlyList<PendingProjectFileUpload> files)
     {
-        var liteDatabase = _liteDatabase.Value;
-        var collection = liteDatabase.GetCollection<ProjectFile>("project_files");
-        collection.EnsureIndex(x => x.ProjectId);
-        collection.EnsureIndex(x => x.FileType);
-
         var deduplicated = files
             .Where(file => !string.IsNullOrWhiteSpace(file.LocalPath) && File.Exists(file.LocalPath))
             .GroupBy(file => (file.FileType, FileName: file.FileName.Trim()), new FileUploadKeyComparer())
             .Select(group => group.Last())
             .ToList();
 
+        if (deduplicated.Count == 0)
+            return;
+
         await Task.Run(() =>
         {
-            foreach (var file in deduplicated)
+            var liteDatabase = _liteDatabase.Value;
+            var collection = liteDatabase.GetCollection<ProjectFile>("project_files");
+            collection.EnsureIndex(x => x.ProjectId);
+            collection.EnsureIndex(x => x.FileType);
+
+            var startedTransaction = liteDatabase.BeginTrans();
+            try
             {
-                using var stream = File.OpenRead(file.LocalPath);
-                var storageId = ObjectId.NewObjectId();
-                liteDatabase.FileStorage.Upload(storageId.ToString(), file.FileName, stream);
-                collection.Insert(new ProjectFile
+                foreach (var file in deduplicated)
                 {
-                    ProjectId = projectId,
-                    FileType = file.FileType,
-                    FileName = file.FileName,
-                    Size = stream.Length,
-                    UploadedAt = DateTime.Now,
-                    StorageId = storageId
-                });
+                    using var stream = new FileStream(
+                        file.LocalPath,
+                        FileMode.Open,
+                        FileAccess.Read,
+                        FileShare.Read,
+                        bufferSize: LiteDbFileStorage.MaxChunkSize,
+                        FileOptions.SequentialScan);
+                    var storageId = ObjectId.NewObjectId();
+                    liteDatabase.FileStorage.Upload(storageId.ToString(), file.FileName, stream);
+                    collection.Insert(new ProjectFile
+                    {
+                        ProjectId = projectId,
+                        FileType = file.FileType,
+                        FileName = file.FileName,
+                        Size = stream.Length,
+                        UploadedAt = DateTime.Now,
+                        StorageId = storageId
+                    });
+                }
+
+                if (startedTransaction)
+                    liteDatabase.Commit();
+            }
+            catch
+            {
+                if (startedTransaction)
+                    liteDatabase.Rollback();
+                throw;
             }
         });
     }

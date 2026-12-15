@@ -172,42 +172,88 @@ public class DictionaryService(ISqlSugarClient sqlSugar, ICurrentProjectService 
 
     public async Task<int> DeleteDictionaryAsync(DictionaryDto dictionary, bool clearReferences = true)
     {
-        if (clearReferences)
-        {
-            await sqlSugar.Updateable<Variable>()
-                .SetColumns(x => new Variable
-                {
-                    DictionaryId = 0,
-                    DictionaryUniqueId = string.Empty,
-                    CodeListUniqueId = string.Empty
-                })
-                .Where(x => x.ProjectId == dictionary.ProjectId && x.CdiscDataType == dictionary.CdiscDataType && x.DictionaryId == dictionary.Id)
-                .ExecuteCommandAsync();
-            await sqlSugar.Updateable<ValueLevel>()
-                .SetColumns(x => new ValueLevel
-                {
-                    DictionaryId = 0,
-                    DictionaryUniqueId = string.Empty,
-                    CodeListUniqueId = string.Empty
-                })
-                .Where(x => x.ProjectId == dictionary.ProjectId && x.CdiscDataType == dictionary.CdiscDataType && x.DictionaryId == dictionary.Id)
-                .ExecuteCommandAsync();
-        }
+        return await DeleteDictionariesAsync([dictionary], new Dictionary<int, bool> { [dictionary.Id] = clearReferences });
+    }
 
-        var entity = dictionary.ToEntity();
-        var result = await sqlSugar.Deleteable(entity).ExecuteCommandAsync();
-        await lookupStore.RefreshAsync(LookupKind.Dictionary);
-        return result;
+    public async Task<int> DeleteDictionariesAsync(IReadOnlyList<DictionaryDto> dictionaries, IReadOnlyDictionary<int, bool>? clearReferencesById = null)
+    {
+        var (projectId, dataType) = (CurrentProjectId, CurrentDataType);
+        var ids = ReferenceDeletionBatch.NormalizeIds(dictionaries
+            .Where(dictionary => dictionary.CdiscDataType == dataType &&
+                                 (dictionary.ProjectId == 0 || dictionary.ProjectId == projectId))
+            .Select(dictionary => dictionary.Id));
+        if (projectId <= 0 || ids.Count == 0)
+            return 0;
+
+        var deleted = await ReferenceDeletionBatch.ExecuteInProjectTransactionAsync(sqlSugar, async projectDb =>
+        {
+            var total = 0;
+            foreach (var batch in ReferenceDeletionBatch.ChunkIds(ids))
+            {
+                var validIds = await projectDb.Queryable<Dictionary>()
+                    .Where(dictionary => dictionary.ProjectId == projectId && dictionary.CdiscDataType == dataType &&
+                                         batch.Contains(dictionary.Id))
+                    .Select(dictionary => dictionary.Id)
+                    .ToListAsync();
+                if (validIds.Count == 0)
+                    continue;
+
+                var clearIds = validIds.Where(id => ReferenceDeletionBatch.ShouldClearReferences(clearReferencesById, id)).ToList();
+                foreach (var referenceBatch in ReferenceDeletionBatch.ChunkIds(clearIds))
+                {
+                    if (referenceBatch.Count == 0)
+                        continue;
+                    await projectDb.Updateable<Variable>()
+                        .SetColumns(variable => new Variable
+                        {
+                            DictionaryId = 0,
+                            DictionaryUniqueId = string.Empty,
+                            CodeListUniqueId = string.Empty
+                        })
+                        .Where(variable => variable.ProjectId == projectId && variable.CdiscDataType == dataType &&
+                                           referenceBatch.Contains(variable.DictionaryId))
+                        .ExecuteCommandAsync();
+                    await projectDb.Updateable<ValueLevel>()
+                        .SetColumns(valueLevel => new ValueLevel
+                        {
+                            DictionaryId = 0,
+                            DictionaryUniqueId = string.Empty,
+                            CodeListUniqueId = string.Empty
+                        })
+                        .Where(valueLevel => valueLevel.ProjectId == projectId && valueLevel.CdiscDataType == dataType &&
+                                             referenceBatch.Contains(valueLevel.DictionaryId))
+                        .ExecuteCommandAsync();
+                }
+                await projectDb.Deleteable<Issue>()
+                    .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                    issue.EntityType == nameof(DictionaryDto) && validIds.Contains(issue.EntityId))
+                    .ExecuteCommandAsync();
+                total += await projectDb.Deleteable<Dictionary>()
+                    .Where(dictionary => dictionary.ProjectId == projectId && dictionary.CdiscDataType == dataType &&
+                                         validIds.Contains(dictionary.Id))
+                    .ExecuteCommandAsync();
+            }
+            return total;
+        });
+
+        if (deleted > 0)
+            await lookupStore.RefreshAsync(LookupKind.Dictionary);
+        return deleted;
     }
 
     public async Task<int> SaveDictionariesAsync(List<DictionaryDto> dictionaries)
     {
-        var list = dictionaries.Select(static dto => dto.ToEntity()).ToList();
-        var storage = await sqlSugar.Storageable(list).ToStorageAsync();
-        var inserted = await storage.AsInsertable.ExecuteCommandAsync();
-        var updated = await storage.AsUpdateable.ExecuteCommandAsync();
-        await issueService.SyncIssuesAsync(dictionaries, nameof(DictionaryDto), dto => dto.Id);
-        await lookupStore.RefreshAsync(LookupKind.Dictionary);
-        return inserted + updated;
+        var columns = new[]
+        {
+            "UniqueId", "Name", "DataType", "DictionaryName", "Version", "HasErrors"
+        };
+        var saved = await SqliteMetadataBatchSave.SaveAsync(
+            sqlSugar, currentProjectService, "Dictionary", dictionaries, columns,
+            static row =>
+            [row.UniqueId, row.Name, row.DataType, row.DictionaryName, row.Version, row.HasErrors],
+            issueService: issueService);
+        if (saved > 0)
+            await lookupStore.RefreshAsync(LookupKind.Dictionary);
+        return saved;
     }
 }

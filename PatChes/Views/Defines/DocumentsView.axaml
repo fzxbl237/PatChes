@@ -114,29 +114,25 @@
                 SelectScrollIntoViewItem="True"
                 SelectionMode="Extended"
                 SelectionUnit="Cell">
-                <customGrid:DataGrid.Styles>
-                    <Style Selector="customGrid|DataGridRow">
-                        <Setter Property="ContextMenu">
-                            <atom:ContextMenu x:DataType="dto:DocumentDto">
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).EditDocumentCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Edit"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).DeleteCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).DeleteSelectedCommand}"
-                                    CommandParameter="{Binding #DocumentsGrid.SelectedItems}"
-                                    Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                            </atom:ContextMenu>
-                        </Setter>
-                    </Style>
-                </customGrid:DataGrid.Styles>
+                <customGrid:DataGrid.RowContextMenu>
+                    <atom:ContextMenu x:DataType="dto:DocumentDto">
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).EditDocumentCommand}"
+                            CommandParameter="{Binding}"
+                            Header="Edit"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).DeleteCommand}"
+                            CommandParameter="{Binding}"
+                            Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:DocumentsViewModel)DataContext).DeleteSelectedCommand}"
+                            CommandParameter="{Binding #DocumentsGrid.SelectedItems}"
+                            Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                    </atom:ContextMenu>
+                </customGrid:DataGrid.RowContextMenu>
                 <customGrid:DataGrid.SearchBarRightContent>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <ToggleButton

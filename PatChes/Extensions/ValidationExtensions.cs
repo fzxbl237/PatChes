@@ -7,6 +7,7 @@ using PatChes.Controls.DataGrid;
 using PatChes.Models.Dto;
 using PatChes.Models.Settings;
 using FluentValidation;
+using FluentValidation.Internal;
 
 namespace PatChes.Extensions;
 
@@ -18,15 +19,29 @@ public static class ValidationExtensions
         return ValidateDtoAsync(validator, dto, null, propertyNames);
     }
 
+    internal static Task ValidateDtoAsync<TDto>(
+        this IValidator<TDto> validator,
+        TDto dto,
+        CancellationToken cancellationToken,
+        params string[]? propertyNames)
+        where TDto : BaseDto =>
+        validator.ValidateMetadataDtoAsync(dto, true, null, cancellationToken, propertyNames);
+
     public static Task ValidateDtoAsync<TDto>(
         this IValidator<TDto> validator,
         TDto dto,
         IReadOnlyDictionary<TemplateVariableKey, TemplateVariableDefinition>? templateVariableDefinitions,
         params string[]? propertyNames)
-        where TDto : BaseDto => validator.ValidateMetadataDtoAsync(dto, true, templateVariableDefinitions, propertyNames);
+        where TDto : BaseDto => validator.ValidateMetadataDtoAsync(dto, true, templateVariableDefinitions, CancellationToken.None, propertyNames);
 
     internal static Task ValidateMetadataDtoAsync<TDto>(this IValidator<TDto> validator, TDto dto,
         bool validateStandardLabels, IReadOnlyDictionary<TemplateVariableKey, TemplateVariableDefinition>? templateVariableDefinitions,
+        params string[]? propertyNames)
+        where TDto : BaseDto => validator.ValidateMetadataDtoAsync(dto, validateStandardLabels, templateVariableDefinitions, CancellationToken.None, propertyNames);
+
+    internal static Task ValidateMetadataDtoAsync<TDto>(this IValidator<TDto> validator, TDto dto,
+        bool validateStandardLabels, IReadOnlyDictionary<TemplateVariableKey, TemplateVariableDefinition>? templateVariableDefinitions,
+        CancellationToken cancellationToken,
         params string[]? propertyNames)
         where TDto : BaseDto => validator.ValidateDtoWithContextAsync(dto, context =>
         {
@@ -34,7 +49,7 @@ public static class ValidationExtensions
             if (templateVariableDefinitions != null)
                 context.RootContextData[Validations.VariableValidator.TemplateVariableDefinitionsContextKey] =
                     templateVariableDefinitions;
-        }, propertyNames);
+        }, propertyNames, cancellationToken);
 
     private const string StandardLabelValidationContextKey = "ValidateStandardLabels";
 
@@ -43,6 +58,9 @@ public static class ValidationExtensions
 
     internal static bool ShouldValidateStandardLabels(this IValidationContext context) =>
         !context.RootContextData.TryGetValue(StandardLabelValidationContextKey, out var enabled) || enabled is not false;
+
+    private static readonly IValidatorSelector DefaultAndExcludeRuleSets =
+        new RulesetValidatorSelector(["default", "Exclude"]);
 
     internal static async Task ValidateDtoWithContextAsync<TDto>(this IValidator<TDto> validator, TDto dto,
         Action<ValidationContext<TDto>> configure, string[]? propertyNames = null, CancellationToken cancellationToken = default)
@@ -54,13 +72,21 @@ public static class ValidationExtensions
             .ToArray();
         var validateAllProperties = selectedProperties is null || selectedProperties.Length == 0;
 
+        // FluentValidation's built-in CompositeValidatorSelector uses OR semantics when combining rulesets
+        // and properties; intersect them so targeted revalidation skips unrelated rules and DB queries.
+        var selector = validateAllProperties
+            ? DefaultAndExcludeRuleSets
+            : new IntersectionValidatorSelector(
+                DefaultAndExcludeRuleSets,
+                new MemberNameValidatorSelector(selectedProperties!));
+
         var context = ValidationContext<TDto>.CreateWithOptions(dto, options =>
         {
-            options.IncludeRulesNotInRuleSet();
-            options.IncludeRuleSets("Exclude");
+            options.UseCustomSelector(selector);
         });
         configure(context);
         var result = await validator.ValidateAsync(context, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var groupedFailures = result.Errors
             .Where(failure => validateAllProperties || selectedProperties!.Contains(failure.PropertyName, StringComparer.Ordinal))
@@ -89,5 +115,11 @@ public static class ValidationExtensions
                 propertyName,
                 groupedFailures.TryGetValue(propertyName, out var results) ? results : null);
         }
+    }
+
+    private sealed class IntersectionValidatorSelector(IValidatorSelector first, IValidatorSelector second) : IValidatorSelector
+    {
+        public bool CanExecute(IValidationRule rule, string propertyPath, IValidationContext context) =>
+            first.CanExecute(rule, propertyPath, context) && second.CanExecute(rule, propertyPath, context);
     }
 }

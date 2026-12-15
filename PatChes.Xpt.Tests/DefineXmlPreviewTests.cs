@@ -327,6 +327,116 @@ public class DefineXmlPreviewTests
         text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 }
 
+public sealed class DefineXmlExportTests(Xunit.Abstractions.ITestOutputHelper output)
+{
+    private static readonly XNamespace Odm = "http://www.cdisc.org/ns/odm/v1.3";
+    private static readonly XNamespace Def = "http://www.cdisc.org/ns/def/v2.1";
+
+    private XDocument Render(CdiscDataType type, IReadOnlyList<Dataset> datasets, IReadOnlyList<Variable> variables,
+        IReadOnlyList<ValueLevel> levels, IReadOnlyDictionary<int, List<WhereClause>> stored,
+        IReadOnlyList<CodeList> lists, IReadOnlyList<Term> terms)
+    {
+        using var stream = new MemoryStream();
+        DefineXmlExportService.WriteXml(stream, new Project { ProtocolCode = "TEST" }, new ProjectConfig(), type,
+            datasets, variables, levels, stored, lists, terms, [], [], [], []);
+        var xml = Encoding.UTF8.GetString(stream.ToArray());
+        var stable = System.Text.RegularExpressions.Regex.Replace(xml, "CreationDateTime=\"[^\"]+\"", "CreationDateTime=\"\"");
+        output.WriteLine($"{type}: {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(stable)))}");
+        return XDocument.Parse(xml);
+    }
+
+    [Theory]
+    [InlineData(CdiscDataType.Sdtm)]
+    [InlineData(CdiscDataType.Adam)]
+    public void ExportPreservesKeysTermTiesAndSharedConditionReferences(CdiscDataType type)
+    {
+        var xml = Render(type,
+            [new() { Name = "VS", Class = "FINDINGS", KeyVariables = "missing, id ID, other TEST" },
+             new() { Name = "AE", Class = "EVENTS", KeyVariables = "other,ID" }],
+            [new() { DatasetName = "VS", VariableName = "ID", Order = 2 },
+             new() { DatasetName = "vs", VariableName = "TEST", Order = 1 },
+             new() { DatasetName = "VS", VariableName = "RESULT", Order = 3 },
+             new() { DatasetName = "VS", VariableName = "UNIT", Order = 4 },
+             new() { DatasetName = "AE", VariableName = "ID", Order = 1 },
+             new() { DatasetName = "AE", VariableName = "OTHER", Order = 2 }],
+            [new() { Id = 1, Dataset = "VS", Variable = "RESULT", Order = 2, WhereClause = "ID EQ ignored" },
+             new() { Id = 2, Dataset = "VS", Variable = "RESULT", Order = 1, WhereClause = "UNKNOWN NOT IN (X, Y) AND test >= 1" },
+             new() { Id = 3, Dataset = "VS", Variable = "UNIT", Order = 1, WhereClause = "VS.TEST IN (A, B) and ID = 7" },
+             new() { Id = 4, Dataset = "AE", Variable = "ID", WhereClause = "invalid" }],
+            new Dictionary<int, List<WhereClause>>
+            {
+                [1] = [new() { Variable = "ID", Comparator = "=", Values = "7" },
+                       new() { Variable = "TEST", Comparator = "IN", Values = "A,B" }],
+                [2] = []
+            },
+            [new() { Id = 5, UniqueId = "MIXED" }, new() { Id = 6, UniqueId = "ENUM" },
+             new() { Id = 7, UniqueId = "EMPTY", Terminology = "SDTM 2026-03-27" }],
+            [new() { CodeListId = 5, Name = "Z", Order = 2.5f }, new() { CodeListId = 6, Name = "E" },
+             new() { CodeListId = 5, Name = "B", Order = 1.5f, DecodedValue = "Beta" },
+             new() { CodeListId = 5, Name = "A", Order = 1.5f }]);
+
+        var groups = xml.Descendants(Odm + "ItemGroupDef").ToArray();
+        Assert.Equal(["IG.AE", "IG.VS"], groups.Select(g => (string?)g.Attribute("OID")));
+        Assert.Equal(["2", "1", "3", "1", null, null], groups.Elements(Odm + "ItemRef").Select(r => (string?)r.Attribute("KeySequence")));
+        var lists = xml.Descendants(Odm + "CodeList").ToArray();
+        Assert.Equal(["B", "A", "Z"], lists[0].Elements(Odm + "CodeListItem").Select(t => (string?)t.Attribute("CodedValue")));
+        Assert.Equal("E", (string?)lists[1].Element(Odm + "EnumeratedItem")?.Attribute("CodedValue"));
+        var empty = Assert.Single(lists[2].Elements(Odm + "EnumeratedItem"));
+        Assert.Equal("", (string?)empty.Attribute("CodedValue"));
+        Assert.Equal("Yes", (string?)empty.Attribute(Def + "ExtendedValue"));
+
+        const string shared = "VS.TEST.IN.VS.ID.EQ.AB7";
+        const string other = "VS.test.GE.VS.UNKNOWN.NOT IN.1XY";
+        var clauses = xml.Descendants(Def + "WhereClauseDef").ToArray();
+        Assert.Equal(["WC." + shared, "WC." + other], clauses.Select(c => (string?)c.Attribute("OID")));
+        // The first occurrence supplies the original RangeCheck order, not the sorted OID order.
+        Assert.Equal(["IT.VS.ID", "IT.VS.TEST"], clauses[0].Elements(Odm + "RangeCheck").Select(r => (string?)r.Attribute(Def + "ItemOID")));
+        Assert.Equal(["7", "A", "B"], clauses[0].Descendants(Odm + "CheckValue").Select(v => v.Value));
+        Assert.Equal(["WC." + other, "WC." + shared, "WC." + shared],
+            xml.Descendants(Def + "WhereClauseRef").Select(r => (string?)r.Attribute("WhereClauseOID")));
+        var refs = xml.Descendants(Def + "ValueListDef").Elements(Odm + "ItemRef").Select(r => (string?)r.Attribute("ItemOID")).ToArray();
+        Assert.Equal(["IT.VS.RESULT." + other, "IT.VS.RESULT." + shared, "IT.VS.UNIT." + shared], refs);
+        var items = xml.Descendants(Odm + "ItemDef").ToArray();
+        Assert.Equal([refs[1], refs[0], refs[2]], items.Skip(6).Select(i => (string?)i.Attribute("OID")));
+        Assert.Equal(["VL.VS.RESULT", "VL.VS.UNIT"], items.Elements(Def + "ValueListRef").Select(r => (string?)r.Attribute("ValueListOID")));
+    }
+
+    [Fact]
+    public void ExportDoesNotRescanMetadataForEveryItem()
+    {
+        var datasets = Enumerable.Range(0, 10).Select(i => new Dataset { Name = $"D{i}", KeyVariables = "V0 V1" }).ToArray();
+        var variables = new CountingList<Variable>(datasets.SelectMany(d => Enumerable.Range(0, 100)
+            .Select(i => new Variable { DatasetName = d.Name, VariableName = $"V{i}", Order = i })).ToArray());
+        var levels = new CountingList<ValueLevel>(datasets.SelectMany(d => Enumerable.Range(0, 10)
+            .Select(i => new ValueLevel { Dataset = d.Name, Variable = "V99", Order = i, WhereClause = $"V0 EQ {i}" })).ToArray());
+        var lists = Enumerable.Range(1, 100).Select(i => new CodeList { Id = i, UniqueId = $"L{i}" }).ToArray();
+        var terms = new CountingList<Term>(lists.SelectMany(l => Enumerable.Range(0, 20)
+            .Select(i => new Term { CodeListId = l.Id, Name = $"T{i}", Order = i })).ToArray());
+
+        var xml = Render(CdiscDataType.Sdtm, datasets, variables, levels, new Dictionary<int, List<WhereClause>>(), lists, terms);
+        Assert.Equal(1100, xml.Descendants(Odm + "ItemDef").Count());
+        Assert.Equal(100, xml.Descendants(Def + "WhereClauseDef").Count());
+        Assert.Equal(2000, xml.Descendants(Odm + "EnumeratedItem").Count());
+        output.WriteLine($"Variables: {variables.Reads}, levels: {levels.Reads}, terms: {terms.Reads}");
+        Assert.InRange(variables.Reads, variables.Count, 2 * variables.Count);
+        Assert.Equal(levels.Count, levels.Reads);
+        Assert.Equal(terms.Count, terms.Reads);
+    }
+
+    private sealed class CountingList<T>(T[] items) : IReadOnlyList<T>
+    {
+        public int Reads { get; private set; }
+        public int Count => items.Length;
+        public T this[int index] { get { Reads++; return items[index]; } }
+        public IEnumerator<T> GetEnumerator()
+        {
+            for (var i = 0; i < Count; i++)
+                yield return this[i];
+        }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+}
+
 [Collection(HeadlessUiCollection.Name)]
 public sealed class DefineLoadingMessageTests(TrialDesignHeadlessFixture headless)
 {

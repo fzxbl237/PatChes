@@ -48,10 +48,11 @@ public partial class MainWindowViewModel : ObservableObject
     private CancellationTokenSource? _pendingNavigationCts;
     private bool _suppressNavSelectionNavigation;
     private bool _hasInitialNavigationCompleted;
+    private int? _lastPersistedProjectId;
 
     public AvaloniaList<Project> Projects { get; set; } = [];
 
-    private const string CurrentProjectIdKey = "CurrentProjectId";
+    internal const string CurrentProjectIdKey = "CurrentProjectId";
     
     public IReadOnlyList<SegmentedOption> ThemeOptions { get; } =
     [
@@ -202,8 +203,44 @@ public partial class MainWindowViewModel : ObservableObject
         {
             _ = NavigateToFilesAsync(message.FileType);
         });
-        LoadProjects().AwaitWithOpt();
         CheckForUpdatesOnStartupAsync().AwaitWithOpt();
+    }
+
+    internal void InitializeStartupProjects(IReadOnlyList<Project> projects, int? savedProjectId)
+    {
+        Projects.Clear();
+        Projects.AddRange(projects);
+        var resolved = ResolveCurrentProject(Projects, selectedProjectId: null, savedProjectId);
+        // Never rewrite settings.json during initial restore (even when falling back to Projects[0]);
+        // only persist when the user or a project-mutation flow changes CurrentProject afterwards.
+        _lastPersistedProjectId = resolved?.Id ?? savedProjectId;
+        CurrentProject = resolved;
+    }
+
+    internal async Task InitializeNavigationAsync(
+        string viewName,
+        INavigationParameters? parameters = null,
+        CancellationToken cancellationToken = default)
+    {
+        CancelPendingNavigation();
+
+        if (viewName is "SdtmDefine" or "TrialDesign")
+        {
+            _currentProjectService.CdiscDataType = CdiscDataType.Sdtm;
+        }
+
+        _suppressNavSelectionNavigation = true;
+        try
+        {
+            SelectedNavigationKey = viewName;
+        }
+        finally
+        {
+            _suppressNavSelectionNavigation = false;
+        }
+
+        _hasInitialNavigationCompleted = true;
+        await NavigateAsync(viewName, parameters, cancellationToken);
     }
     
     public AvaloniaList<SidebarItem> SidebarItems { get; } = BuildSidebarItems();
@@ -471,10 +508,11 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _currentProjectService.CurrentProject = value;
 
-        if (value?.Id == null)
+        if (value?.Id is not { } projectId || projectId == _lastPersistedProjectId)
             return;
 
-        _settingsService.SetAsync(CurrentProjectIdKey, value.Id).AwaitWithOpt();
+        _lastPersistedProjectId = projectId;
+        _settingsService.SetAsync(CurrentProjectIdKey, projectId).AwaitWithOpt();
         ScheduleSaveCurrentProject();
     }
 
@@ -525,6 +563,7 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task SetCurrentProjectAsync(int? selectedProjectId = null)
     {
         var savedProjectId = await _settingsService.GetAsync<int?>(CurrentProjectIdKey);
+        _lastPersistedProjectId = savedProjectId;
         CurrentProject = ResolveCurrentProject(Projects, selectedProjectId, savedProjectId);
     }
 

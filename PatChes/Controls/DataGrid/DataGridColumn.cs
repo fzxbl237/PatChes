@@ -15,7 +15,7 @@ namespace PatChes.Controls.DataGrid;
 /// Base class for DataGrid columns. Defines common properties and editing lifecycle methods.
 /// Follows the ProDataGrid DataGridColumn pattern with GenerateElement/GenerateEditingElement split.
 /// </summary>
-public abstract class DataGridColumn : AvaloniaObject
+public abstract class DataGridColumn : StyledElement
 {
     internal static readonly IBrush DefaultCellTextForeground =
         ThemeBrushes.Text;
@@ -66,8 +66,26 @@ public abstract class DataGridColumn : AvaloniaObject
     public DataGrid? DataGridOwner { get; internal set; }
     public int Index { get; internal set; } = -1;
 
+    /// <summary>
+    /// Optional AOT-safe fast value reader that bypasses Avalonia BindingProbe and reflection.
+    /// Used by cell rendering, filtering, searching, and clipboard copy when provided.
+    /// </summary>
+    public Func<object, object?>? ValueGetter { get; set; }
+
+    /// <summary>
+    /// Optional AOT-safe fast value writer for programmatic or custom column updates.
+    /// </summary>
+    public Action<object, object?>? ValueSetter { get; set; }
+
+    /// <summary>
+    /// Enables OpenType tabular figures (<c>tnum</c>) so digits maintain fixed advance width while scrolling.
+    /// Numeric, ISO-8601 date, and ISO-8601 duration columns enable this automatically.
+    /// </summary>
+    public bool IsTabularNumbers { get; set; }
+
     public bool IsFilterable { get; set; } = true;
     public bool IsFiltered => _activeFilterValues != null && _activeFilterValues.Count > 0;
+    internal IReadOnlySet<string>? ActiveFilterValues => _activeFilterValues;
     private HashSet<string>? _activeFilterValues;
     private Type? _filterPropertyType;
     private string? _filterPropertyPath;
@@ -102,6 +120,9 @@ public abstract class DataGridColumn : AvaloniaObject
     {
         if (dataItem == null) return "";
 
+        if (ValueGetter is { } getter)
+            return getter(dataItem)?.ToString() ?? "";
+
         if (this is DataGridBoundColumn bound && !string.IsNullOrEmpty(bound.BindingPath))
         {
             var type = dataItem.GetType();
@@ -127,6 +148,39 @@ public abstract class DataGridColumn : AvaloniaObject
     /// </summary>
     public abstract Control GenerateElement(DataGridCell cell, object? dataItem);
 
+    /// <summary>
+    /// Whether this column requires a hosted Avalonia control in display mode (placed in <see cref="DataGridTemplateLayer"/>)
+    /// rather than self-drawn rendering in <see cref="DataGridCellsLayer"/>.
+    /// </summary>
+    internal virtual bool UsesHostedDisplay => CellTemplate != null;
+
+    internal virtual bool TryUpdateHostedElement(Control element, object? dataItem)
+    {
+        if (dataItem == null)
+            return false;
+
+        element.DataContext = dataItem;
+        return true;
+    }
+
+    internal virtual DataGridCellIconKind GetCellTrailingIcon(object? dataItem) => DataGridCellIconKind.None;
+
+    internal virtual double GetCellLeftPadding() => 4d;
+
+    internal virtual double GetCellFontSize() => 13d;
+
+    internal virtual FontWeight GetCellFontWeight() => FontWeight.Normal;
+
+    internal virtual IBrush GetCellForeground() => DefaultCellTextForeground;
+
+    internal virtual TextTrimming GetCellTextTrimming() => TextTrimming.WordEllipsis;
+
+    internal virtual bool UseTabularNumbers => false;
+
+    internal bool EffectiveTabularNumbers => UseTabularNumbers || IsTabularNumbers;
+
+    internal virtual bool ShowCellToolTip => false;
+
     internal virtual bool TryUpdateElement(DataGridCell cell, Control element, object? dataItem)
     {
         return false;
@@ -135,6 +189,8 @@ public abstract class DataGridColumn : AvaloniaObject
     internal virtual bool CanEditItem(object? dataItem) => !IsReadOnly && dataItem != null;
 
     internal virtual bool ShouldBeginEditOnSingleClick(DataGridCell cell, PointerPressedEventArgs e) => false;
+
+    internal virtual bool ShouldBeginEditOnSingleClick(object? dataItem, double localX, double cellWidth) => false;
 
     // Selection-only editors must not start editing on text input.
     internal virtual bool SupportsTextInput => false;
@@ -198,6 +254,10 @@ public abstract class DataGridColumn : AvaloniaObject
         else if (change.Property == IsVisibleProperty)
         {
             DataGridOwner?.OnColumnVisibilityChanged(this);
+        }
+        else if (change.Property == HeaderProperty)
+        {
+            DataGridOwner?.OnColumnHeaderChanged(this);
         }
     }
 }

@@ -176,10 +176,6 @@ public class DatasetValidator:AbstractValidator<DatasetDto>
             .WithSeverity(Severity.Error)
             .WithMessage("Class is required");
         
-        RuleFor(x=>x.Class).NotEmpty()
-            .WithSeverity(Severity.Error)
-            .WithMessage("Class is required");
-        
         RuleFor(x=>x.Structure).NotEmpty()
             .WithSeverity(Severity.Error)
             .WithMessage("Structure is required");

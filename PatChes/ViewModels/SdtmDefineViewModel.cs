@@ -61,6 +61,7 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
     private readonly IDatasetService _datasetService;
     private readonly IDialogHostService _dialogHostService;
     private readonly ISdtmDefineSpecImportService _sdtmDefineSpecImportService;
+    private readonly ILookupStore? _lookupStore;
     private readonly AcrfPreviewService _acrfPreviewService;
     private readonly IMessageService _messageService;
     private readonly INotificationService _notificationService;
@@ -108,7 +109,8 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
         INotificationService notificationService,
         IDatasetService datasetService,
         IDialogHostService dialogHostService,
-        ISdtmDefineSpecImportService sdtmDefineSpecImportService)
+        ISdtmDefineSpecImportService sdtmDefineSpecImportService,
+        ILookupStore? lookupStore = null)
     {
         _sqlSugar = sqlSugar;
         _regionManager = regionManager;
@@ -122,6 +124,7 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
         _datasetService = datasetService;
         _dialogHostService = dialogHostService;
         _sdtmDefineSpecImportService = sdtmDefineSpecImportService;
+        _lookupStore = lookupStore;
         SelectedSegmentedItem = SegmentedItems[0];
         // _sqlSugar.CodeFirst.InitTables<Comment>();
         // _sqlSugar.CodeFirst.InitTables<Variable>();
@@ -522,6 +525,7 @@ public partial class SdtmDefineViewModel : ViewModelBase, IDisposable
     public override async Task OnNavigatedToAsync(NavigationContext context)
     {
         await base.OnNavigatedToAsync(context);
+        _lookupStore?.EnsureLoadedForCurrentProject();
         if (SelectedSegmentedItem is not { Value: string header } || string.IsNullOrWhiteSpace(header))
             return;
         if (!_regionManager.TryGetRegion(DefineRegionName, out _))

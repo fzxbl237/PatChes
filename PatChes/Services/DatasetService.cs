@@ -82,7 +82,6 @@ public class DatasetService(
         var dataType = currentProjectService.CdiscDataType;
 
         return await sqlSugar.Queryable<Dataset>()
-            .Includes(o => o.Comment)
             .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType)
             .WhereIF(excludeErrors, x => !x.HasErrors)
             .ToListAsync();
@@ -312,92 +311,108 @@ public class DatasetService(
 
     public async Task<int> SaveDatasetsAsync(IReadOnlyList<DatasetDto> datasetDtos)
     {
-        var list = datasetDtos.Select(static dto => dto.ToEntity()).ToList();
-        await sqlSugar.Utilities.PageEachAsync(list, 200, async pageList =>
+        var columns = new[]
         {
-            var storage = await sqlSugar.Storageable(pageList).ToStorageAsync();
-            await storage.AsInsertable.ExecuteCommandAsync();
-            await storage.AsUpdateable.ExecuteCommandAsync();
-        });
-        await lookupStore.RefreshAsync(LookupKind.Dataset);
+            "Name", "Label", "Class", "SubClass", "Structure", "KeyVariables", "Standard", "HasNoData",
+            "Repeating", "ReferenceData", "CommentId", "CommentUniqueId", "DeveloperNotes", "Language",
+            "IsTemplate", "HasErrors"
+        };
+        var saved = await SqliteMetadataBatchSave.SaveAsync(
+            sqlSugar, currentProjectService, "Dataset", datasetDtos, columns,
+            static row =>
+            [
+                row.Name, row.Label, row.Class, row.SubClass, row.Structure, row.KeyVariables, row.Standard,
+                row.HasNoData, row.Repeating, row.ReferenceData, row.CommentId, row.CommentUniqueId,
+                row.DeveloperNotes, (int)row.Language, row.IsTemplate, row.HasErrors
+            ]);
+        if (saved > 0)
+            await lookupStore.RefreshAsync(LookupKind.Dataset);
         return 1;
+    }
+
+    public async Task<int> DeleteDatasetsAsync(IReadOnlyList<DatasetDto> datasets)
+    {
+        var projectId = currentProjectService.CurrentProject?.Id ?? 0;
+        var dataType = currentProjectService.CdiscDataType;
+        var ids = ReferenceDeletionBatch.NormalizeIds(datasets
+            .Where(dataset => dataset.CdiscDataType == dataType &&
+                              (dataset.ProjectId == 0 || dataset.ProjectId == projectId))
+            .Select(dataset => dataset.Id));
+        if (projectId <= 0 || ids.Count == 0)
+            return 0;
+
+        var deleted = await ReferenceDeletionBatch.ExecuteInProjectTransactionAsync(sqlSugar, async projectDb =>
+        {
+            var total = 0;
+            foreach (var batch in ReferenceDeletionBatch.ChunkIds(ids))
+            {
+                var validIds = await projectDb.Queryable<Dataset>()
+                    .Where(dataset => dataset.ProjectId == projectId && dataset.CdiscDataType == dataType && batch.Contains(dataset.Id))
+                    .Select(dataset => dataset.Id)
+                    .ToListAsync();
+                if (validIds.Count == 0)
+                    continue;
+
+                var valueLevelIds = await projectDb.Queryable<ValueLevel>()
+                    .Where(valueLevel => valueLevel.ProjectId == projectId && valueLevel.CdiscDataType == dataType &&
+                                         validIds.Contains(valueLevel.DatasetId))
+                    .Select(valueLevel => valueLevel.Id)
+                    .ToListAsync();
+                foreach (var valueLevelBatch in ReferenceDeletionBatch.ChunkIds(valueLevelIds))
+                {
+                    await projectDb.Deleteable<Issue>()
+                        .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                        (issue.EntityType == nameof(ValueLevelDto) || issue.EntityType == nameof(ValueLevel)) &&
+                                        valueLevelBatch.Contains(issue.EntityId))
+                        .ExecuteCommandAsync();
+                    await projectDb.Deleteable<WhereClause>()
+                        .Where(whereClause => valueLevelBatch.Contains(whereClause.ValueLevelId))
+                        .ExecuteCommandAsync();
+                    await projectDb.Deleteable<ValueLevel>()
+                        .Where(valueLevel => valueLevel.ProjectId == projectId && valueLevel.CdiscDataType == dataType &&
+                                             valueLevelBatch.Contains(valueLevel.Id))
+                        .ExecuteCommandAsync();
+                }
+
+                var variableIds = await projectDb.Queryable<Variable>()
+                    .Where(variable => variable.ProjectId == projectId && variable.CdiscDataType == dataType &&
+                                       validIds.Contains(variable.DatasetId))
+                    .Select(variable => variable.Id)
+                    .ToListAsync();
+                foreach (var variableBatch in ReferenceDeletionBatch.ChunkIds(variableIds))
+                {
+                    await projectDb.Deleteable<Issue>()
+                        .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                        (issue.EntityType == nameof(VariableDto) || issue.EntityType == nameof(Variable)) &&
+                                        variableBatch.Contains(issue.EntityId))
+                        .ExecuteCommandAsync();
+                    await projectDb.Deleteable<Variable>()
+                        .Where(variable => variable.ProjectId == projectId && variable.CdiscDataType == dataType &&
+                                           variableBatch.Contains(variable.Id))
+                        .ExecuteCommandAsync();
+                }
+
+                await projectDb.Deleteable<Issue>()
+                    .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                    issue.EntityType == nameof(DatasetDto) && validIds.Contains(issue.EntityId))
+                    .ExecuteCommandAsync();
+                total += await projectDb.Deleteable<Dataset>()
+                    .Where(dataset => dataset.ProjectId == projectId && dataset.CdiscDataType == dataType &&
+                                      validIds.Contains(dataset.Id))
+                    .ExecuteCommandAsync();
+            }
+            return total;
+        });
+
+        if (deleted > 0)
+            await lookupStore.RefreshAsync(LookupKind.Dataset);
+        return deleted;
     }
 
     public async Task<bool> DeleteDatasetAsync(DatasetDto datasetDto)
     {
-        if (datasetDto.Id <= 0)
-            return false;
-
-        var projectId = datasetDto.ProjectId > 0
-            ? datasetDto.ProjectId
-            : currentProjectService.CurrentProject?.Id ?? 0;
-        if (projectId <= 0)
-            return false;
-
-        using var isolatedClient = sqlSugar.CreateIsolatedClient();
-        var projectDb = isolatedClient.GetConnection("project");
-        await projectDb.Ado.BeginTranAsync();
-        try
-        {
-            var valueLevelIds = await projectDb.Queryable<ValueLevel>()
-                .Where(o => o.ProjectId == projectId && o.DatasetId == datasetDto.Id)
-                .Select(o => o.Id)
-                .ToListAsync();
-            var variableIds = await projectDb.Queryable<Variable>()
-                .Where(o => o.ProjectId == projectId && o.DatasetId == datasetDto.Id)
-                .Select(o => o.Id)
-                .ToListAsync();
-
-            if (valueLevelIds.Count > 0)
-            {
-                await projectDb.Deleteable<Issue>()
-                    .Where(o => o.ProjectId == projectId &&
-                                o.CdiscDataType == datasetDto.CdiscDataType &&
-                                o.EntityType == nameof(ValueLevel) &&
-                                valueLevelIds.Contains(o.EntityId))
-                    .ExecuteCommandAsync();
-                await projectDb.Deleteable<WhereClause>()
-                    .Where(o => valueLevelIds.Contains(o.ValueLevelId))
-                    .ExecuteCommandAsync();
-                await projectDb.Deleteable<ValueLevel>()
-                    .Where(o => valueLevelIds.Contains(o.Id))
-                    .ExecuteCommandAsync();
-            }
-
-            if (variableIds.Count > 0)
-            {
-                await projectDb.Deleteable<Issue>()
-                    .Where(o => o.ProjectId == projectId &&
-                                o.CdiscDataType == datasetDto.CdiscDataType &&
-                                o.EntityType == nameof(Variable) &&
-                                variableIds.Contains(o.EntityId))
-                    .ExecuteCommandAsync();
-                await projectDb.Deleteable<Variable>()
-                    .Where(o => variableIds.Contains(o.Id))
-                    .ExecuteCommandAsync();
-            }
-
-            await projectDb.Deleteable<Issue>()
-                .Where(o => o.ProjectId == projectId &&
-                            o.CdiscDataType == datasetDto.CdiscDataType &&
-                            o.EntityType == nameof(DatasetDto) &&
-                            o.EntityId == datasetDto.Id)
-                .ExecuteCommandAsync();
-            var deleted = await projectDb.Deleteable<Dataset>()
-                .Where(o => o.ProjectId == projectId &&
-                            o.CdiscDataType == datasetDto.CdiscDataType &&
-                            o.Id == datasetDto.Id)
-                .ExecuteCommandAsync();
-
-            await projectDb.Ado.CommitTranAsync();
-            await lookupStore.RefreshAsync(LookupKind.Dataset);
-            return deleted > 0;
-        }
-        catch
-        {
-            await projectDb.Ado.RollbackTranAsync();
-            throw;
-        }
+        var deleted = await DeleteDatasetsAsync([datasetDto]);
+        return deleted > 0;
     }
 
     public Task<bool> DeleteDatasetsByProjectIdAsync(int projectId, ISqlSugarClient? projectDb = null)

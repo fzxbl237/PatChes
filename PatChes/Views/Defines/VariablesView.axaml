@@ -45,49 +45,45 @@
                 SelectScrollIntoViewItem="True"
                 SelectionUnit="Cell"
                 x:Name="VariablesGrid">
-                <customGrid:DataGrid.Styles>
-                    <Style Selector="customGrid|DataGridRow">
-                        <Setter Property="ContextMenu">
-                            <atom:ContextMenu x:DataType="model:VariableDto">
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:VariablesViewModel)DataContext).CreateCodeListCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Create CodeList"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />
-                                <atom:MenuItem
-                                    Header="Batch Update"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=BuildOutlined}">
-                                    <atom:MenuItem
-                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).BatchUpdateLengthAndSignificantDigitsCommand}"
-                                        CommandParameter="{Binding DatasetName}"
-                                        Header="Length and Decimal Places"
-                                        Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
-                                    <atom:MenuItem
-                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).BatchUpdateAllLengthAndSignificantDigitsCommand}"
-                                        CommandParameter="*"
-                                        Header="All Length and Decimal Places"
-                                        Icon="{antd-icons:AntDesignIconProvider Kind=ReloadOutlined}" />
-                                    <atom:MenuItem
-                                        Command="{Binding #Root.((vm:VariablesViewModel)DataContext).BatchUpdateAllHasNoDataCommand}"
-                                        Header="All Has No Data"
-                                        Icon="{antd-icons:AntDesignIconProvider Kind=DatabaseOutlined}" />
-                                </atom:MenuItem>
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCommand}"
-                                    CommandParameter="{Binding}"
-                                    Foreground="{atom:SharedTokenResource ColorError}"
-                                    Header="Delete"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteSelectedCommand}"
-                                    CommandParameter="{Binding #VariablesGrid.SelectedItems}"
-                                    Foreground="{atom:SharedTokenResource ColorError}"
-                                    Header="Delete Selected"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                            </atom:ContextMenu>
-                        </Setter>
-                    </Style>
-                </customGrid:DataGrid.Styles>
+                <customGrid:DataGrid.RowContextMenu>
+                    <atom:ContextMenu x:DataType="model:VariableDto">
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).CreateCodeListCommand}"
+                            CommandParameter="{Binding}"
+                            Header="Create CodeList"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=PlusOutlined}" />
+                        <atom:MenuItem
+                            Header="Batch Update"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=BuildOutlined}">
+                            <atom:MenuItem
+                                Command="{Binding #Root.((vm:VariablesViewModel)DataContext).BatchUpdateLengthAndSignificantDigitsCommand}"
+                                CommandParameter="{Binding DatasetName}"
+                                Header="Length and Decimal Places"
+                                Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
+                            <atom:MenuItem
+                                Command="{Binding #Root.((vm:VariablesViewModel)DataContext).BatchUpdateAllLengthAndSignificantDigitsCommand}"
+                                CommandParameter="*"
+                                Header="All Length and Decimal Places"
+                                Icon="{antd-icons:AntDesignIconProvider Kind=ReloadOutlined}" />
+                            <atom:MenuItem
+                                Command="{Binding #Root.((vm:VariablesViewModel)DataContext).BatchUpdateAllHasNoDataCommand}"
+                                Header="All Has No Data"
+                                Icon="{antd-icons:AntDesignIconProvider Kind=DatabaseOutlined}" />
+                        </atom:MenuItem>
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteCommand}"
+                            CommandParameter="{Binding}"
+                            Foreground="{atom:SharedTokenResource ColorError}"
+                            Header="Delete"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:VariablesViewModel)DataContext).DeleteSelectedCommand}"
+                            CommandParameter="{Binding #VariablesGrid.SelectedItems}"
+                            Foreground="{atom:SharedTokenResource ColorError}"
+                            Header="Delete Selected"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                    </atom:ContextMenu>
+                </customGrid:DataGrid.RowContextMenu>
                 <customGrid:DataGrid.SearchBarRightContent>
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <ToggleButton

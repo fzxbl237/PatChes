@@ -127,12 +127,15 @@ public class TermService(ISqlSugarClient sqlSugar, IIssueService issueService, I
     {
         var (projectId, dataType) = GetCurrentProjectContext();
         var list = await sqlSugar.Queryable<Term>()
-            .Includes(o=>o.CodeList)
-            .Where(x => x.ProjectId == projectId 
+            .Where(x => x.ProjectId == projectId
                         && x.CdiscDataType == dataType
-                        && !string.IsNullOrWhiteSpace(x.Code)
-                        && x.CodeListUniqueId==codeListId).ToListAsync();
-        return list.Select(o=>o.Code).Distinct().ToList();
+                        && x.Code != null && x.Code != string.Empty
+                        && x.CodeListUniqueId == codeListId)
+            .OrderBy(x => x.Id)
+            .Select(x => x.Code)
+            .ToListAsync();
+        // SQLite's whitespace checks don't cover all .NET whitespace characters.
+        return list.Where(code => !string.IsNullOrWhiteSpace(code)).Distinct().ToList();
     }
 
     public async Task<CodeListTerm?> GetCodeListTermByCodeValueAsync(string? codeListCode, string? codeValue)
@@ -163,8 +166,40 @@ public class TermService(ISqlSugarClient sqlSugar, IIssueService issueService, I
 
     public async Task<int> DeleteTermAsync(TermDto term)
     {
-        return await sqlSugar.Deleteable(term.ToEntity())
-            .ExecuteCommandAsync();
+        return await DeleteTermsAsync([term]);
+    }
+
+    public async Task<int> DeleteTermsAsync(IReadOnlyList<TermDto> terms)
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var ids = ReferenceDeletionBatch.NormalizeIds(terms
+            .Where(term => term.CdiscDataType == dataType && (term.ProjectId == 0 || term.ProjectId == projectId))
+            .Select(term => term.Id));
+        if (projectId <= 0 || ids.Count == 0)
+            return 0;
+
+        return await ReferenceDeletionBatch.ExecuteInProjectTransactionAsync(sqlSugar, async projectDb =>
+        {
+            var deleted = 0;
+            foreach (var batch in ReferenceDeletionBatch.ChunkIds(ids))
+            {
+                var validIds = await projectDb.Queryable<Term>()
+                    .Where(term => term.ProjectId == projectId && term.CdiscDataType == dataType && batch.Contains(term.Id))
+                    .Select(term => term.Id)
+                    .ToListAsync();
+                if (validIds.Count == 0)
+                    continue;
+
+                await projectDb.Deleteable<Issue>()
+                    .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                    issue.EntityType == nameof(TermDto) && validIds.Contains(issue.EntityId))
+                    .ExecuteCommandAsync();
+                deleted += await projectDb.Deleteable<Term>()
+                    .Where(term => term.ProjectId == projectId && term.CdiscDataType == dataType && validIds.Contains(term.Id))
+                    .ExecuteCommandAsync();
+            }
+            return deleted;
+        });
     }
 
     public async Task<int> UpdateTermAsync(TermDto termDto)
@@ -194,13 +229,21 @@ public class TermService(ISqlSugarClient sqlSugar, IIssueService issueService, I
 
     public async Task<int> SaveTermsAsync(List<TermDto> terms)
     {
-        var list = terms.Select(static dto => dto.ToEntity()).ToList();
-        var x= await sqlSugar.Storageable(list).ToStorageAsync();
-        var res1 = await x.AsInsertable.ExecuteCommandAsync();
-        var res2 = await x.AsUpdateable.ExecuteCommandAsync();
+        if (terms.Count == 0)
+            return 0;
 
-        await issueService.SyncIssuesAsync(terms, nameof(TermDto), dto => dto.Id);
-
-        return res1+res2;
+        var columns = new[]
+        {
+            "Name", "CommentId", "CodeListId", "CodeListUniqueId", "Order", "Code", "DecodedValue",
+            "HasErrors", "IsNameDuplicate", "DecodedValueConsistent"
+        };
+        return await SqliteMetadataBatchSave.SaveAsync(
+            sqlSugar, currentProjectService, "Term", terms, columns,
+            static row =>
+            [
+                row.Name, row.CommentId, row.CodeListId, row.CodeListUniqueId, row.Order, row.Code,
+                row.DecodedValue, row.HasErrors, row.IsNameDuplicate, row.DecodedValueConsistent
+            ],
+            issueService: issueService);
     }
 }

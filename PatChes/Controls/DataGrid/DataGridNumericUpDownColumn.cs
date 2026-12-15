@@ -106,6 +106,8 @@ public class DataGridNumericUpDownColumn : DataGridBoundColumn
 
     internal override bool SupportsTextInput => true;
 
+    internal override bool UseTabularNumbers => true;
+
     internal override TextBox? GetTextInputEditor(Control editingElement) =>
         editingElement is AtomNumericUpDown editor && TextEditors.TryGetValue(editor, out var input) ? input : null;
 

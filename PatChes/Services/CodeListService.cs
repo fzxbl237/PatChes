@@ -24,26 +24,58 @@ public class CodeListService(SqlSugarScope sqlSugar, IIssueService issueService,
         return (projectId, dataType);
     }
     
-    public async Task<List<CodeListDto>> GetAllCodeListDtosAsync()
+    public Task<List<CodeListDto>> GetAllCodeListDtosAsync() => ReadCodeListDtosAsync(null);
+
+    public async Task<CodeListDto?> GetCodeListDtoAsync(int id)
     {
-        const string listSql = $"""
+        var codeLists = await ReadCodeListDtosAsync(id);
+        if (codeLists.Count == 0)
+            return null;
+
+        var codeList = codeLists[0];
+        await issueService.RestoreErrorsAsync(
+            codeList,
+            nameof(CodeListDto),
+            codeList.Id,
+            codeList.ProjectId,
+            codeList.CdiscDataType);
+        return codeList;
+    }
+
+    private async Task<List<CodeListDto>> ReadCodeListDtosAsync(int? codeListId)
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var idFilter = codeListId.HasValue ? " AND l.Id = @codeListId" : string.Empty;
+        var listSql = $"""
             SELECT {CodeListColumns}, {CommentColumns}
             FROM [CodeList] AS l
             LEFT JOIN [Comment] AS c ON c.Id = COALESCE(l.CommentId, 0)
-            WHERE l.ProjectId = @projectId AND l.CdiscDataType = @dataType
+                                      AND c.ProjectId = l.ProjectId
+                                      AND c.CdiscDataType = l.CdiscDataType
+            WHERE l.ProjectId = @projectId AND l.CdiscDataType = @dataType{idFilter}
             ORDER BY l.Id
             """;
-        const string termSql = $"""
+        var termIdFilter = codeListId.HasValue ? " AND t.CodeListId = @codeListId" : string.Empty;
+        var termSql = $"""
             SELECT {TermColumns}
             FROM [Term] AS t
             INNER JOIN [CodeList] AS l ON l.Id = t.CodeListId
             WHERE l.ProjectId = @projectId AND l.CdiscDataType = @dataType
+              AND t.ProjectId = @projectId AND t.CdiscDataType = @dataType{termIdFilter}
             ORDER BY t.Id
             """;
-        var (projectId, dataType) = GetCurrentProjectContext();
+        var parameters = new List<SugarParameter>
+        {
+            new("@projectId", projectId),
+            new("@dataType", (int)dataType)
+        };
+        if (codeListId.HasValue)
+            parameters.Add(new SugarParameter("@codeListId", codeListId.Value));
+
+        var projectDb = sqlSugar.AsTenant().GetConnectionScope("project");
         var list = new List<CodeListDto>();
         var byId = new Dictionary<int, CodeListDto>();
-        using (var reader = await OpenProjectMetadataReaderAsync(sqlSugar, listSql, projectId, dataType))
+        using (var reader = await projectDb.Ado.GetDataReaderAsync(listSql, parameters.ToArray()))
         {
             var comments = new Dictionary<int, Comment>();
             var commentColumn = reader.GetOrdinal("CommentRowId");
@@ -61,7 +93,7 @@ public class CodeListService(SqlSugarScope sqlSugar, IIssueService issueService,
             return list;
 
         // Load children in one pass without repeating the parent fields for each term.
-        using (var reader = await OpenProjectMetadataReaderAsync(sqlSugar, termSql, projectId, dataType))
+        using (var reader = await projectDb.Ado.GetDataReaderAsync(termSql, parameters.ToArray()))
         {
             while (reader.Read())
             {
@@ -70,7 +102,8 @@ public class CodeListService(SqlSugarScope sqlSugar, IIssueService issueService,
                     parent.Terms!.Add(term);
             }
         }
-        await issueService.RestoreErrorsAsync(list, nameof(CodeListDto), static dto => dto.Id);
+        if (!codeListId.HasValue)
+            await issueService.RestoreErrorsAsync(list, nameof(CodeListDto), static dto => dto.Id);
         return list;
     }
     public async Task<List<CodeListDto>> GetAllCodeListDtosWithoutErrorAsync()
@@ -98,9 +131,8 @@ public class CodeListService(SqlSugarScope sqlSugar, IIssueService issueService,
     {
         var (currentProjectId, currentDataType) = GetCurrentProjectContext();
         return await sqlSugar.Queryable<CodeList>()
-            .Includes(o=>o.Comment)
-            .Includes(o=>o.Terms)
-            .Where(x => x.ProjectId == currentProjectId && x.CdiscDataType == currentDataType && !x.HasErrors).ToListAsync();
+            .Where(x => x.ProjectId == currentProjectId && x.CdiscDataType == currentDataType && !x.HasErrors)
+            .ToListAsync();
     }
     public async Task<List<CodeList>> GetAllCodeListsAsync()
     {
@@ -147,23 +179,76 @@ public class CodeListService(SqlSugarScope sqlSugar, IIssueService issueService,
 
     public async Task<bool> DeleteCodeListAsync(CodeListDto codeList, bool clearReferences = true)
     {
-        if (clearReferences)
-        {
-            await sqlSugar.Updateable<Variable>()
-                .SetColumns(x => new Variable { CodeListId = 0, CodeListUniqueId = string.Empty })
-                .Where(x => x.ProjectId == codeList.ProjectId && x.CdiscDataType == codeList.CdiscDataType && x.CodeListId == codeList.Id)
-                .ExecuteCommandAsync();
-            await sqlSugar.Updateable<ValueLevel>()
-                .SetColumns(x => new ValueLevel { CodeListId = 0 })
-                .Where(x => x.ProjectId == codeList.ProjectId && x.CdiscDataType == codeList.CdiscDataType && x.CodeListId == codeList.Id)
-                .ExecuteCommandAsync();
-        }
+        var deleted = await DeleteCodeListsAsync([codeList], new Dictionary<int, bool> { [codeList.Id] = clearReferences });
+        return deleted > 0;
+    }
 
-        var result = await sqlSugar.DeleteNav(codeList.ToEntity())
-            .Include(o => o.Terms)
-            .ExecuteCommandAsync();
-        await lookupStore.RefreshAsync(LookupKind.CodeList);
-        return result;
+    public async Task<int> DeleteCodeListsAsync(IReadOnlyList<CodeListDto> codeLists, IReadOnlyDictionary<int, bool>? clearReferencesById = null)
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var ids = ReferenceDeletionBatch.NormalizeIds(codeLists
+            .Where(codeList => codeList.CdiscDataType == dataType &&
+                               (codeList.ProjectId == 0 || codeList.ProjectId == projectId))
+            .Select(codeList => codeList.Id));
+        if (projectId <= 0 || ids.Count == 0)
+            return 0;
+
+        var deleted = await ReferenceDeletionBatch.ExecuteInProjectTransactionAsync(sqlSugar, async projectDb =>
+        {
+            var total = 0;
+            foreach (var batch in ReferenceDeletionBatch.ChunkIds(ids))
+            {
+                var validIds = await projectDb.Queryable<CodeList>()
+                    .Where(codeList => codeList.ProjectId == projectId && codeList.CdiscDataType == dataType && batch.Contains(codeList.Id))
+                    .Select(codeList => codeList.Id)
+                    .ToListAsync();
+                if (validIds.Count == 0)
+                    continue;
+
+                var clearIds = validIds.Where(id => ReferenceDeletionBatch.ShouldClearReferences(clearReferencesById, id)).ToList();
+                foreach (var referenceBatch in ReferenceDeletionBatch.ChunkIds(clearIds))
+                {
+                    if (referenceBatch.Count == 0)
+                        continue;
+                    await projectDb.Updateable<Variable>()
+                        .SetColumns(variable => new Variable { CodeListId = 0, CodeListUniqueId = string.Empty })
+                        .Where(variable => variable.ProjectId == projectId && variable.CdiscDataType == dataType &&
+                                           referenceBatch.Contains(variable.CodeListId))
+                        .ExecuteCommandAsync();
+                    await projectDb.Updateable<ValueLevel>()
+                        .SetColumns(valueLevel => new ValueLevel { CodeListId = 0, CodeListUniqueId = string.Empty })
+                        .Where(valueLevel => valueLevel.ProjectId == projectId && valueLevel.CdiscDataType == dataType &&
+                                             referenceBatch.Contains(valueLevel.CodeListId))
+                        .ExecuteCommandAsync();
+                }
+
+                var termIds = await projectDb.Queryable<Term>()
+                    .Where(term => term.ProjectId == projectId && term.CdiscDataType == dataType && validIds.Contains(term.CodeListId))
+                    .Select(term => term.Id)
+                    .ToListAsync();
+                foreach (var termBatch in ReferenceDeletionBatch.ChunkIds(termIds))
+                    await projectDb.Deleteable<Issue>()
+                        .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                        issue.EntityType == nameof(TermDto) && termBatch.Contains(issue.EntityId))
+                        .ExecuteCommandAsync();
+                await projectDb.Deleteable<Term>()
+                    .Where(term => term.ProjectId == projectId && term.CdiscDataType == dataType && validIds.Contains(term.CodeListId))
+                    .ExecuteCommandAsync();
+                await projectDb.Deleteable<Issue>()
+                    .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                    issue.EntityType == nameof(CodeListDto) && validIds.Contains(issue.EntityId))
+                    .ExecuteCommandAsync();
+                total += await projectDb.Deleteable<CodeList>()
+                    .Where(codeList => codeList.ProjectId == projectId && codeList.CdiscDataType == dataType &&
+                                       validIds.Contains(codeList.Id))
+                    .ExecuteCommandAsync();
+            }
+            return total;
+        });
+
+        if (deleted > 0)
+            await lookupStore.RefreshAsync(LookupKind.CodeList);
+        return deleted;
     }
 
     public async Task<int> UpdateCodeListAsync(CodeListDto codeListDto, bool updateReferenceIds = false)
@@ -355,13 +440,23 @@ public class CodeListService(SqlSugarScope sqlSugar, IIssueService issueService,
 
     public async Task<int> SaveCodeListsAsync(List<CodeListDto> codeLists)
     {
-        var updateDynamicObject = codeLists.Select(static dto => dto.ToEntity()).ToList();
-        var result = await sqlSugar.Updateable(updateDynamicObject).ExecuteCommandAsync();
-
-        await issueService.SyncIssuesAsync(codeLists, nameof(CodeListDto), dto => dto.Id);
-
-        await lookupStore.RefreshAsync(LookupKind.CodeList);
-        return result;
+        var columns = new[]
+        {
+            "UniqueId", "CodeListRef", "Name", "Code", "Type", "Terminology", "CommentId",
+            "CommentUniqueId", "DeveloperNotes", "HasErrors"
+        };
+        var saved = await SqliteMetadataBatchSave.SaveAsync(
+            sqlSugar, currentProjectService, "CodeList", codeLists, columns,
+            static row =>
+            [
+                row.UniqueId, row.CodeListRef, row.Name, row.Code, row.Type, row.Terminology, row.CommentId,
+                row.CommentUniqueId, row.DeveloperNotes, row.HasErrors
+            ],
+            issueService: issueService,
+            updateOnly: true);
+        if (saved > 0)
+            await lookupStore.RefreshAsync(LookupKind.CodeList);
+        return saved;
     }
 
     public async Task<VariableCodeList?> GetCodeListRefByVariableAsync(string? variableName)

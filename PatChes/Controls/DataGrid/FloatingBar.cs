@@ -5,15 +5,15 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace PatChes.Controls.DataGrid;
 
 /// <summary>
-/// Provides a hover-activated floating action bar for a DataGridColumn.
-/// Ported from ProDataGrid's DataGridColumnPopupBar, renamed to FloatingBar.
+/// Provides a hover-activated floating action bar attached property for a <see cref="DataGridColumn"/>,
+/// backed by a single grid-level <see cref="DataGridFloatingBarManager"/> instead of per-cell controls and timers.
 /// </summary>
 public static class FloatingBar
 {
@@ -25,28 +25,35 @@ public static class FloatingBar
             "FloatingBarTemplate",
             typeof(FloatingBar));
 
-    public static IDataTemplate? GetFloatingBarTemplate(AvaloniaObject column)
-    {
-        return column.GetValue(FloatingBarTemplateProperty);
-    }
+    private static int s_suspendCount;
+    private static DataGridFloatingBarManager? s_activeManager;
 
-    public static void SetFloatingBarTemplate(AvaloniaObject column, IDataTemplate? value)
-    {
+    public static IDataTemplate? GetFloatingBarTemplate(AvaloniaObject column) =>
+        column.GetValue(FloatingBarTemplateProperty);
+
+    public static void SetFloatingBarTemplate(AvaloniaObject column, IDataTemplate? value) =>
         column.SetValue(FloatingBarTemplateProperty, value);
-    }
-
-    internal static bool TryUpdateRow(DataGridColumn column, Control displayElement, object? row)
-    {
-        if (GetFloatingBarTemplate(column) is null)
-            return true;
-
-        return row is not null && displayElement is FloatingBarHost host && host.TryUpdateRow(row);
-    }
 
     public static IDisposable Suspend()
     {
-        FloatingBarHost.PushSuspend();
+        s_suspendCount++;
+        s_activeManager?.ForceClose();
         return new SuspendScope();
+    }
+
+    internal static bool IsSuspended => s_suspendCount > 0;
+
+    internal static void RegisterActive(DataGridFloatingBarManager manager)
+    {
+        if (s_activeManager is not null && !ReferenceEquals(s_activeManager, manager))
+            s_activeManager.ForceClose();
+        s_activeManager = manager;
+    }
+
+    internal static void UnregisterActive(DataGridFloatingBarManager manager)
+    {
+        if (ReferenceEquals(s_activeManager, manager))
+            s_activeManager = null;
     }
 
     private sealed class SuspendScope : IDisposable
@@ -58,7 +65,8 @@ public static class FloatingBar
             if (_disposed)
                 return;
             _disposed = true;
-            FloatingBarHost.PopSuspend();
+            if (s_suspendCount > 0)
+                s_suspendCount--;
         }
     }
 
@@ -76,195 +84,171 @@ public static class FloatingBar
 
         return false;
     }
-
-    internal static Control Build(DataGridColumn column, DataGridCell cell, Control cellContent, object row)
-    {
-        var template = GetFloatingBarTemplate(column);
-        if (template is null)
-            return cellContent;
-
-        var host = new FloatingBarHost(row, template, cell)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch
-        };
-
-        host.Children.Add(new Border
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            Child = cellContent
-        });
-
-        return host;
-    }
 }
 
-internal sealed class FloatingBarHost : Panel
+/// <summary>
+/// Singleton floating action bar manager per <see cref="DataGrid"/>.
+/// Eliminates per-cell wrapper panels and per-cell <see cref="DispatcherTimer"/> allocations.
+/// </summary>
+internal sealed class DataGridFloatingBarManager
 {
     private const int HideDelayMilliseconds = 250;
     private const int RowOverlapPixels = 6;
-    private static FloatingBarHost? s_activeHost;
-    private static int s_suspendCount;
 
-    private object _row;
-    private readonly IDataTemplate _template;
-    private readonly DataGridCell _cell;
+    private readonly DataGrid _grid;
     private readonly DispatcherTimer _hideTimer;
     private Popup? _popup;
-    private bool _pointerOverHost;
+    private Control? _popupContent;
+    private int _rowIndex = -1;
+    private int _columnIndex = -1;
+    private object? _rowItem;
+    private bool _pointerOverCell;
     private bool _pointerOverPopup;
     private bool _suppressReopen;
 
-    public FloatingBarHost(object row, IDataTemplate template, DataGridCell cell)
+    public DataGridFloatingBarManager(DataGrid grid)
     {
-        _row = row;
-        _template = template;
-        _cell = cell;
+        _grid = grid;
         _hideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(HideDelayMilliseconds) };
         _hideTimer.Tick += OnHideTimerTick;
     }
 
-    internal static void PushSuspend()
+    public void OnHoverChanged(int rowIndex, int columnIndex)
     {
-        s_suspendCount++;
-        s_activeHost?.ForceClose();
-    }
-
-    internal static void PopSuspend()
-    {
-        if (s_suspendCount > 0)
-            s_suspendCount--;
-    }
-
-    internal bool TryUpdateRow(object row)
-    {
-        if (ReferenceEquals(_row, row))
-            return true;
-
-        ForceClose();
-        _row = row;
-        return true;
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _cell.PointerEntered += OnCellPointerEntered;
-        _cell.PointerExited += OnCellPointerExited;
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        _cell.PointerEntered -= OnCellPointerEntered;
-        _cell.PointerExited -= OnCellPointerExited;
-        ForceClose();
-        base.OnDetachedFromVisualTree(e);
-    }
-
-    private void OnCellPointerEntered(object? sender, PointerEventArgs e)
-    {
-        _pointerOverHost = true;
-        _hideTimer.Stop();
-        if (_suppressReopen || s_suspendCount > 0)
+        if (FloatingBar.IsSuspended || _grid.IsEditing || rowIndex < 0 || columnIndex < 0 || columnIndex >= _grid.Columns.Count)
+        {
+            _pointerOverCell = false;
+            _suppressReopen = false;
+            ScheduleHide();
             return;
+        }
 
-        OpenPopup();
-    }
+        var column = _grid.Columns[columnIndex];
+        var template = FloatingBar.GetFloatingBarTemplate(column);
+        if (template is null)
+        {
+            _pointerOverCell = false;
+            _suppressReopen = false;
+            ScheduleHide();
+            return;
+        }
 
-    private void OnCellPointerExited(object? sender, PointerEventArgs e)
-    {
-        _pointerOverHost = false;
+        var items = _grid.GetItemsListInternal();
+        if (rowIndex >= items.Count || items[rowIndex] is not { } item)
+        {
+            _pointerOverCell = false;
+            ScheduleHide();
+            return;
+        }
+
+        if (_rowIndex == rowIndex && _columnIndex == columnIndex && ReferenceEquals(_rowItem, item))
+        {
+            _pointerOverCell = true;
+            _hideTimer.Stop();
+            if (!_suppressReopen && _popup is not { IsOpen: true })
+                Open(rowIndex, columnIndex, item, template);
+            return;
+        }
+
         _suppressReopen = false;
-        Dispatcher.UIThread.Post(ScheduleHide, DispatcherPriority.Input);
+        _pointerOverCell = true;
+        _hideTimer.Stop();
+        Open(rowIndex, columnIndex, item, template);
     }
 
-    private void OnHideTimerTick(object? sender, EventArgs e)
+    public void ForceClose()
     {
         _hideTimer.Stop();
-        if (!_pointerOverHost && !_pointerOverPopup)
-            ClosePopup();
+        _pointerOverCell = false;
+        _pointerOverPopup = false;
+        ClosePopup();
     }
 
-    private void EnsurePopup()
+    private void Open(int rowIndex, int columnIndex, object item, IDataTemplate template)
     {
-        if (_popup is not null)
+        if (FloatingBar.IsSuspended || _grid.Viewport is not { } viewport)
             return;
 
-        var content = _template.Build(_row) as Control;
+        ClosePopup();
+
+        var content = template.Build(item) as Control;
         if (content is null)
             return;
 
+        content.DataContext = item;
         content.SetValue(FloatingBar.IsPopupElementProperty, true);
-        WirePopupPointerHandlers(content);
+        content.PointerEntered += OnPopupPointerEntered;
+        content.PointerExited += OnPopupPointerExited;
         content.AddHandler(
             InputElement.PointerReleasedEvent,
             OnPopupContentPointerReleased,
             RoutingStrategies.Bubble,
             handledEventsToo: true);
-        _popup = new Popup
+
+        var anchor = viewport.PositionAnchorAtCell(rowIndex, columnIndex);
+        _popup ??= new Popup
         {
-            PlacementTarget = this,
             Placement = PlacementMode.Top,
             VerticalOffset = RowOverlapPixels,
             IsLightDismissEnabled = false,
             ShouldUseOverlayLayer = true,
-            Child = content
         };
         _popup.SetValue(FloatingBar.IsPopupElementProperty, true);
-        WirePopupPointerHandlers(_popup);
-        Children.Add(_popup);
-    }
+        _popup.PointerEntered -= OnPopupPointerEntered;
+        _popup.PointerExited -= OnPopupPointerExited;
+        _popup.PointerEntered += OnPopupPointerEntered;
+        _popup.PointerExited += OnPopupPointerExited;
 
-    private void OpenPopup()
-    {
-        if (_suppressReopen || s_suspendCount > 0)
-            return;
+        _popup.PlacementTarget = anchor;
+        _popup.Child = content;
+        if (_popup.Parent is null)
+            ((ISetLogicalParent)_popup).SetParent(_grid);
 
-        EnsurePopup();
-        if (_popup is null)
-            return;
+        _popupContent = content;
+        _rowIndex = rowIndex;
+        _columnIndex = columnIndex;
+        _rowItem = item;
 
-        if (s_activeHost is not null && !ReferenceEquals(s_activeHost, this))
-            s_activeHost.ForceClose();
-
-        s_activeHost = this;
+        FloatingBar.RegisterActive(this);
         _popup.IsOpen = true;
     }
 
     private void ClosePopup()
     {
+        if (_popupContent is not null)
+        {
+            _popupContent.PointerEntered -= OnPopupPointerEntered;
+            _popupContent.PointerExited -= OnPopupPointerExited;
+            _popupContent.RemoveHandler(InputElement.PointerReleasedEvent, OnPopupContentPointerReleased);
+            _popupContent = null;
+        }
+
         if (_popup is not null)
         {
             _popup.IsOpen = false;
-            Children.Remove(_popup);
             _popup.Child = null;
-            _popup = null;
+            _popup.PlacementTarget = null;
+            ((ISetLogicalParent)_popup).SetParent(null);
         }
 
-        if (ReferenceEquals(s_activeHost, this))
-            s_activeHost = null;
-    }
-
-    private void ForceClose()
-    {
-        _hideTimer.Stop();
-        _pointerOverHost = false;
-        _pointerOverPopup = false;
-        ClosePopup();
+        _rowIndex = -1;
+        _columnIndex = -1;
+        _rowItem = null;
+        FloatingBar.UnregisterActive(this);
     }
 
     private void ScheduleHide()
     {
         _hideTimer.Stop();
-        if (!_pointerOverHost && !_pointerOverPopup)
+        if (!_pointerOverCell && !_pointerOverPopup && _popup is { IsOpen: true })
             _hideTimer.Start();
     }
 
-    private void WirePopupPointerHandlers(InputElement element)
+    private void OnHideTimerTick(object? sender, EventArgs e)
     {
-        element.PointerEntered += OnPopupPointerEntered;
-        element.PointerExited += OnPopupPointerExited;
+        _hideTimer.Stop();
+        if (!_pointerOverCell && !_pointerOverPopup)
+            ClosePopup();
     }
 
     private void OnPopupPointerEntered(object? sender, PointerEventArgs e)
@@ -284,8 +268,6 @@ internal sealed class FloatingBarHost : Panel
         if (e.InitialPressMouseButton == MouseButton.None)
             return;
 
-        // Command already executed during bubble. Tear the overlay host down now
-        // so it cannot linger above a dialog.
         _suppressReopen = true;
         ForceClose();
     }

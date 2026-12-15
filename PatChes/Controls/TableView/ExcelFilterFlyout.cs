@@ -67,6 +67,10 @@ internal sealed class ExcelFilterFlyout : ContentControl
     private readonly AtomComboBox _matchModeBox;
     private readonly AtomCheckBox _selectAllCheckBox;
     private readonly AtomListBox _filterList;
+    private readonly TextBlock _loadingText;
+    private readonly bool _showEmptyState;
+    private readonly AtomButton _applyButton;
+    private readonly StackPanel _sortPanel;
     private FilterMatchMode _matchMode;
     private bool _syncingSelectAll;
 
@@ -74,10 +78,21 @@ internal sealed class ExcelFilterFlyout : ContentControl
         TableView owner,
         TableViewColumn column,
         IEnumerable<object> contextItems)
+        : this(owner, column, CreateItems(column, contextItems), false)
+    {
+    }
+
+    internal ExcelFilterFlyout(TableView owner, TableViewColumn column)
+        : this(owner, column, new List<ExcelFilterItem>(), true)
+    {
+    }
+
+    private ExcelFilterFlyout(TableView owner, TableViewColumn column, List<ExcelFilterItem> items, bool isLoading)
     {
         _owner = owner;
         _column = column;
-        _items = CreateItems(contextItems);
+        _items = items;
+        _showEmptyState = isLoading;
 
         Background = ThemeBrushes.Surface;
         Padding = new Thickness(0);
@@ -140,6 +155,15 @@ internal sealed class ExcelFilterFlyout : ContentControl
         _filterList.ItemClicked += OnFilterItemClicked;
         ScrollViewer.SetHorizontalScrollBarVisibility(_filterList, ScrollBarVisibility.Auto);
         ScrollViewer.SetVerticalScrollBarVisibility(_filterList, ScrollBarVisibility.Auto);
+        _loadingText = new TextBlock
+        {
+            Text = "正在加载筛选值...",
+            FontSize = 12,
+            Foreground = ThemeBrushes.MutedText,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(12, 18),
+            IsVisible = isLoading,
+        };
 
         var searchGrid = new Grid
         {
@@ -152,7 +176,7 @@ internal sealed class ExcelFilterFlyout : ContentControl
         searchGrid.Children.Add(_searchBox);
         searchGrid.Children.Add(_matchModeBox);
 
-        var sortPanel = new StackPanel
+        _sortPanel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
@@ -162,8 +186,8 @@ internal sealed class ExcelFilterFlyout : ContentControl
         sortAscending.Click += (_, _) => SortItems(true);
         var sortDescending = CreateActionButton("↓ Z-A", 60);
         sortDescending.Click += (_, _) => SortItems(false);
-        sortPanel.Children.Add(sortAscending);
-        sortPanel.Children.Add(sortDescending);
+        _sortPanel.Children.Add(sortAscending);
+        _sortPanel.Children.Add(sortDescending);
 
         var actionPanel = new StackPanel
         {
@@ -178,7 +202,7 @@ internal sealed class ExcelFilterFlyout : ContentControl
             CloseFlyout();
             _column.ClearFilter();
         };
-        var applyButton = new AtomButton
+        _applyButton = new AtomButton
         {
             Content = "确定",
             Color = ButtonColor.Default,
@@ -187,44 +211,73 @@ internal sealed class ExcelFilterFlyout : ContentControl
             FontSize = 13,
             MinWidth = 66,
         };
-        applyButton.Click += (_, _) => ApplyFilter();
+        _applyButton.Click += (_, _) => ApplyFilter();
         actionPanel.Children.Add(clearButton);
-        actionPanel.Children.Add(applyButton);
+        actionPanel.Children.Add(_applyButton);
 
         var root = new StackPanel { Spacing = 0 };
         root.Children.Add(searchGrid);
-        root.Children.Add(sortPanel);
+        root.Children.Add(_sortPanel);
         root.Children.Add(CreateSeparator());
         root.Children.Add(_selectAllCheckBox);
         root.Children.Add(CreateSeparator());
+        root.Children.Add(_loadingText);
         root.Children.Add(_filterList);
         root.Children.Add(CreateSeparator());
         root.Children.Add(actionPanel);
         Content = root;
 
         RenderItems();
+        UpdateValuesVisibility(isLoading);
     }
 
-    private List<ExcelFilterItem> CreateItems(IEnumerable<object> contextItems)
+    private static List<ExcelFilterItem> CreateItems(TableViewColumn column, IEnumerable<object> contextItems)
     {
         return contextItems
-            .Select(_column.GetFilterValue)
+            .Select(column.GetFilterValue)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
-            .Select(value => new ExcelFilterItem
-            {
-                Value = value,
-                DisplayText = string.IsNullOrEmpty(value) ? "(空白)" : value,
-                IsChecked = _column.ActiveFilterValues is null || _column.ActiveFilterValues.Contains(value),
-            })
+            .Select(value => CreateItem(column, value))
             .ToList();
     }
+
+    private static ExcelFilterItem CreateItem(TableViewColumn column, string value) => new()
+    {
+        Value = value,
+        DisplayText = string.IsNullOrEmpty(value) ? "(空白)" : value,
+        IsChecked = column.ActiveFilterValues is null || column.ActiveFilterValues.Contains(value),
+    };
 
     internal void RefreshItems(IEnumerable<object> contextItems)
     {
         _items.Clear();
-        _items.AddRange(CreateItems(contextItems));
+        _items.AddRange(CreateItems(_column, contextItems));
         RenderItems();
+        UpdateValuesVisibility(isLoading: false);
+    }
+
+    internal void RefreshValues(IReadOnlyList<string> values)
+    {
+        _items.Clear();
+        foreach (var value in values)
+            _items.Add(CreateItem(_column, value));
+
+        RenderItems();
+        UpdateValuesVisibility(isLoading: false);
+    }
+
+    private void UpdateValuesVisibility(bool isLoading)
+    {
+        var showEmptyState = _showEmptyState && !isLoading && _items.Count == 0;
+        var ready = !isLoading && !showEmptyState;
+        _applyButton.IsEnabled = ready;
+        _selectAllCheckBox.IsEnabled = ready;
+        _sortPanel.IsEnabled = ready;
+        _searchBox.IsEnabled = ready;
+        _matchModeBox.IsEnabled = ready;
+        _loadingText.Text = isLoading ? "正在加载筛选值..." : "没有可筛选值";
+        _loadingText.IsVisible = isLoading || showEmptyState;
+        _filterList.IsVisible = ready;
     }
 
     private static AtomButton CreateActionButton(string text, double minWidth) => new()
@@ -376,6 +429,9 @@ internal sealed class ExcelFilterFlyout : ContentControl
 
     private void ApplyFilter()
     {
+        if (!_applyButton.IsEnabled)
+            return;
+
         var selected = VisibleItems.Where(item => item.IsChecked).Select(item => item.Value).ToList();
         CloseFlyout();
         if (selected.Count > 0 && selected.Count == _items.Count)

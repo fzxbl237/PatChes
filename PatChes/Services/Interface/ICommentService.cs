@@ -25,6 +25,17 @@ public interface ICommentService
     Task<HashSet<int>> GetReferencedCommentIdsAsync();
     
     Task<int> DeleteCommentAsync(Comment? comment, bool clearReferences = true);
+    async Task<int> DeleteCommentsAsync(IReadOnlyList<Comment> comments, IReadOnlyDictionary<int, bool>? clearReferencesById = null)
+    {
+        var deleted = 0;
+        var seen = new HashSet<int>();
+        foreach (var comment in comments)
+            if (comment.Id > 0 && seen.Add(comment.Id))
+                deleted += await DeleteCommentAsync(
+                    comment,
+                    clearReferencesById == null || !clearReferencesById.TryGetValue(comment.Id, out var clear) || clear);
+        return deleted;
+    }
     
     Task<Comment> InsertCommentAsync(Comment comment);
     

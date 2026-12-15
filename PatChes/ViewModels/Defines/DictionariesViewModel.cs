@@ -57,6 +57,24 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
     private AvaloniaList<AutoCompleteOption> _dictionaryNameOptions = [];
 
     private readonly List<DictionaryDto> _allDictionaries = [];
+    private readonly DuplicateKeyTracker<DictionaryDto, string> _uniqueIdDuplicates = new(
+        static dictionary => dictionary.UniqueId?.Trim() ?? string.Empty,
+        static dictionary => dictionary.IsUniqueIdDuplicate,
+        static (dictionary, isDuplicate) => dictionary.IsUniqueIdDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
+    private readonly DuplicateKeyTracker<DictionaryDto, string> _nameDuplicates = new(
+        static dictionary => dictionary.Name?.Trim() ?? string.Empty,
+        static dictionary => dictionary.IsNameDuplicate,
+        static (dictionary, isDuplicate) => dictionary.IsNameDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
+    private readonly DuplicateKeyTracker<DictionaryDto, string> _dictionaryNameDuplicates = new(
+        static dictionary => dictionary.DictionaryName?.Trim() ?? string.Empty,
+        static dictionary => dictionary.IsDictionaryNameDuplicate,
+        static (dictionary, isDuplicate) => dictionary.IsDictionaryNameDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
     private IDisposable? _activeProjectRefresh;
     public AvaloniaList<DictionaryDto> Dictionaries { get; } = [];
 
@@ -101,7 +119,8 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 
         if (e.PropertyName == nameof(DictionaryDto.IsReferenced))
         {
-            Observable.StartAsync(() => _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.UniqueId)));
+            SchedulePropertyValidation(dictionaryDto, nameof(DictionaryDto.IsReferenced), ct =>
+                _validator.ValidateDtoAsync(dictionaryDto, ct, nameof(DictionaryDto.UniqueId)));
             return;
         }
 
@@ -121,34 +140,45 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
             return;
         }
 
-        Observable.StartAsync(async () =>
+        var propertyName = e.PropertyName!;
+        List<DictionaryDto>? uniqueIdChanged = null;
+        List<DictionaryDto>? nameChanged = null;
+        List<DictionaryDto>? dictionaryNameChanged = null;
+        switch (propertyName)
         {
-            switch (e.PropertyName)
+            case nameof(DictionaryDto.UniqueId):
+                uniqueIdChanged = _uniqueIdDuplicates.Update(dictionaryDto);
+                MarkValidationDirtySiblings(uniqueIdChanged, dictionaryDto);
+                break;
+            case nameof(DictionaryDto.Name):
+                nameChanged = _nameDuplicates.Update(dictionaryDto);
+                MarkValidationDirtySiblings(nameChanged, dictionaryDto);
+                break;
+            case nameof(DictionaryDto.DictionaryName):
+                dictionaryNameChanged = _dictionaryNameDuplicates.Update(dictionaryDto);
+                MarkValidationDirtySiblings(dictionaryNameChanged, dictionaryDto);
+                break;
+        }
+
+        SchedulePropertyValidation(dictionaryDto, propertyName, async ct =>
+        {
+            switch (propertyName)
             {
                 case nameof(DictionaryDto.UniqueId):
-                {
-                    var changed = MarkDuplicates(_allDictionaries);
-                    await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.UniqueId));
-                    await RevalidateDuplicateChangesAsync(changed, dictionaryDto, nameof(DictionaryDto.UniqueId));
+                    await _validator.ValidateDtoAsync(dictionaryDto, ct, nameof(DictionaryDto.UniqueId));
+                    await RevalidateDuplicateChangesAsync(uniqueIdChanged, null, null, dictionaryDto, ct);
                     break;
-                }
                 case nameof(DictionaryDto.Name):
-                {
-                    var changed = MarkDuplicates(_allDictionaries);
-                    await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.Name));
-                    await RevalidateDuplicateChangesAsync(changed, dictionaryDto, nameof(DictionaryDto.Name));
+                    await _validator.ValidateDtoAsync(dictionaryDto, ct, nameof(DictionaryDto.Name));
+                    await RevalidateDuplicateChangesAsync(null, nameChanged, null, dictionaryDto, ct);
                     break;
-                }
                 case nameof(DictionaryDto.DictionaryName):
-                {
-                    var changed = MarkDuplicates(_allDictionaries);
                     // DictionaryName 变了，Version 的标准写法判断也跟着变，两个一起校验。
-                    await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.DictionaryName), nameof(DictionaryDto.Version));
-                    await RevalidateDuplicateChangesAsync(changed, dictionaryDto, nameof(DictionaryDto.DictionaryName));
+                    await _validator.ValidateDtoAsync(dictionaryDto, ct, nameof(DictionaryDto.DictionaryName), nameof(DictionaryDto.Version));
+                    await RevalidateDuplicateChangesAsync(null, null, dictionaryNameChanged, dictionaryDto, ct);
                     break;
-                }
                 case nameof(DictionaryDto.Version):
-                    await _validator.ValidateDtoAsync(dictionaryDto, nameof(DictionaryDto.Version));
+                    await _validator.ValidateDtoAsync(dictionaryDto, ct, nameof(DictionaryDto.Version));
                     break;
             }
         });
@@ -176,11 +206,22 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
             _currentProjectService.CurrentProject == null)
             return;
 
-        await _dictionaryService.InsertDictionaryAsync(dictionary);
-        RegisterDictionaryDtoPropertyChanged(dictionary);
+        var inserted = await _dictionaryService.InsertDictionaryAsync(dictionary);
+        var insertedDto = inserted.ToDto();
+        RegisterDictionaryDtoPropertyChanged(insertedDto);
+        _allDictionaries.Add(insertedDto);
+        var uniqueIdChanged = _uniqueIdDuplicates.Add(insertedDto);
+        var nameChanged = _nameDuplicates.Add(insertedDto);
+        var dictNameChanged = _dictionaryNameDuplicates.Add(insertedDto);
+        await _validator.ValidateDtoAsync(insertedDto);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged, dictNameChanged, insertedDto);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(nameChanged).Concat(dictNameChanged),
+            _dictionaryService.SaveDictionariesAsync,
+            insertedDto);
+        RefreshDictionaries();
+        ScrollTarget = insertedDto;
         _messageService.Success("Dictionary added successfully.");
-        await LoadDictionariesAsync();
-        ScrollTarget = Dictionaries.FirstOrDefault(item => item.UniqueId == dictionary.UniqueId);
     }
 
     [RelayCommand]
@@ -192,9 +233,26 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
             _currentProjectService.CurrentProject == null)
             return;
 
-        await _dictionaryService.UpdateDictionaryAsync(model);
+        var updated = await _dictionaryService.UpdateDictionaryAsync(model);
+        var updatedDto = updated.ToDto();
+        updatedDto.IsReferenced = dictionary.IsReferenced;
+        UnregisterDictionaryDtoPropertyChanged(dictionary);
+        RegisterDictionaryDtoPropertyChanged(updatedDto);
+        var index = _allDictionaries.IndexOf(dictionary);
+        if (index >= 0)
+            _allDictionaries[index] = updatedDto;
+        var uniqueIdChanged = _uniqueIdDuplicates.Replace(dictionary, updatedDto);
+        var nameChanged = _nameDuplicates.Replace(dictionary, updatedDto);
+        var dictNameChanged = _dictionaryNameDuplicates.Replace(dictionary, updatedDto);
+        await _validator.ValidateDtoAsync(updatedDto);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged, dictNameChanged, updatedDto);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(nameChanged).Concat(dictNameChanged),
+            _dictionaryService.SaveDictionariesAsync,
+            updatedDto);
+        RefreshDictionaries();
+        HasChanges = _allDictionaries.Any(item => item.HasChanged);
         _messageService.Success("Dictionary updated successfully.");
-        await LoadDictionariesAsync();
     }
 
     [RelayCommand]
@@ -210,8 +268,15 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         await _dictionaryService.DeleteDictionaryAsync(dictionary, clearReferences.Value);
         UnregisterDictionaryDtoPropertyChanged(dictionary);
         _allDictionaries.Remove(dictionary);
-        await RefreshDuplicatesValidationAsync();
+        var uniqueIdChanged = _uniqueIdDuplicates.Remove(dictionary);
+        var nameChanged = _nameDuplicates.Remove(dictionary);
+        var dictNameChanged = _dictionaryNameDuplicates.Remove(dictionary);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged, dictNameChanged);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(nameChanged).Concat(dictNameChanged),
+            _dictionaryService.SaveDictionariesAsync);
         RefreshDictionaries();
+        HasChanges = _allDictionaries.Any(item => item.HasChanged);
         _messageService.Success("Dictionary deleted successfully.");
     }
 
@@ -233,33 +298,46 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         if (result.Result != DialogButtonResult.OK)
             return;
 
+        await _dictionaryService.DeleteDictionariesAsync(selectedDictionaries);
         foreach (var dictionary in selectedDictionaries)
         {
-            await _dictionaryService.DeleteDictionaryAsync(dictionary);
             UnregisterDictionaryDtoPropertyChanged(dictionary);
             _allDictionaries.Remove(dictionary);
         }
 
-        await RefreshDuplicatesValidationAsync();
+        var uniqueIdChanged = _uniqueIdDuplicates.RemoveRange(selectedDictionaries);
+        var nameChanged = _nameDuplicates.RemoveRange(selectedDictionaries);
+        var dictNameChanged = _dictionaryNameDuplicates.RemoveRange(selectedDictionaries);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged, dictNameChanged);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(nameChanged).Concat(dictNameChanged),
+            _dictionaryService.SaveDictionariesAsync);
         RefreshDictionaries();
+        HasChanges = _allDictionaries.Any(item => item.HasChanged);
         _notificationService.Success($"{selectedDictionaries.Count} dictionary item(s) deleted successfully.");
     }
 
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => ExecuteSaveAsync(async () =>
     {
-        if (_currentProjectService.CurrentProject == null)
+        var projectId = _currentProjectService.CurrentProject?.Id;
+        var dataType = _currentProjectService.CdiscDataType;
+        if (projectId is null)
             return;
 
-        var changedDictionaries = _allDictionaries.Where(dictionary => dictionary.HasChanged).ToList();
-        if (changedDictionaries.Count == 0)
+        var snapshots = CaptureDirtySnapshots(_allDictionaries);
+        if (snapshots.Count == 0)
+        {
+            HasChanges = false;
             return;
+        }
 
-        await _dictionaryService.SaveDictionariesAsync(changedDictionaries);
-        HasChanges = false;
+        await _dictionaryService.SaveDictionariesAsync(snapshots.Select(static s => s.Dto).ToList());
+        if (_currentProjectService.CurrentProject?.Id == projectId && _currentProjectService.CdiscDataType == dataType)
+            HasChanges = CommitSavedSnapshots(snapshots, _allDictionaries);
+
         _messageService.Success("Dictionaries saved successfully.");
-        await LoadDictionariesAsync();
-    }
+    });
 
     [RelayCommand]
     private async Task DiscardAsync()
@@ -334,22 +412,28 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
 
     public async Task LoadDictionariesAsync(CancellationToken cancellationToken)
     {
-        var list = await Task.Run(async () =>
+        var (list, uniqueIdSnapshot, nameSnapshot, dictNameSnapshot) = await Task.Run(async () =>
         {
             var dictionaries = await _dictionaryService.GetAllDictionaryDtosAsync();
             cancellationToken.ThrowIfCancellationRequested();
             await ApplyReferencedFlagsAsync(dictionaries);
-            MarkDuplicates(dictionaries);
+            var idSnap = _uniqueIdDuplicates.BuildSnapshot(dictionaries);
+            var nameSnap = _nameDuplicates.BuildSnapshot(dictionaries);
+            var dictNameSnap = _dictionaryNameDuplicates.BuildSnapshot(dictionaries);
             foreach (var dictionaryDto in dictionaries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await _validator.ValidateDtoAsync(dictionaryDto);
             }
 
-            return dictionaries;
+            return (dictionaries, idSnap, nameSnap, dictNameSnap);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
+        CancelPendingPropertyValidations();
+        _uniqueIdDuplicates.Adopt(uniqueIdSnapshot);
+        _nameDuplicates.Adopt(nameSnapshot);
+        _dictionaryNameDuplicates.Adopt(dictNameSnapshot);
 
         foreach (var dictionaryDto in _allDictionaries)
             UnregisterDictionaryDtoPropertyChanged(dictionaryDto);
@@ -433,64 +517,41 @@ public partial class DictionariesViewModel : ConfirmNavigationViewModelBase, IDa
         // };
     }
 
-    private static (List<DictionaryDto> UniqueIdChanged, List<DictionaryDto> NameChanged, List<DictionaryDto> DictionaryNameChanged)
-        MarkDuplicates(IEnumerable<DictionaryDto> items)
-    {
-        var dictionaries = items as IList<DictionaryDto> ?? items.ToList();
-        var uniqueIdChanged = dictionaries.SyncDuplicates(
-            o => o.UniqueId?.Trim() ?? string.Empty,
-            o => o.IsUniqueIdDuplicate,
-            (dictionary, isDuplicate) => dictionary.IsUniqueIdDuplicate = isDuplicate,
-            key => key.Length > 0,
-            StringComparer.OrdinalIgnoreCase);
-
-        var nameChanged = dictionaries.SyncDuplicates(
-            o => o.Name?.Trim() ?? string.Empty,
-            o => o.IsNameDuplicate,
-            (dictionary, isDuplicate) => dictionary.IsNameDuplicate = isDuplicate,
-            key => key.Length > 0,
-            StringComparer.OrdinalIgnoreCase);
-
-        var dictionaryNameChanged = dictionaries.SyncDuplicates(
-            o => o.DictionaryName?.Trim() ?? string.Empty,
-            o => o.IsDictionaryNameDuplicate,
-            (dictionary, isDuplicate) => dictionary.IsDictionaryNameDuplicate = isDuplicate,
-            key => key.Length > 0,
-            StringComparer.OrdinalIgnoreCase);
-
-        return (uniqueIdChanged, nameChanged, dictionaryNameChanged);
-    }
-
-    private async Task RefreshDuplicatesValidationAsync()
-    {
-        var changed = MarkDuplicates(_allDictionaries);
-        await RevalidateDuplicateChangesAsync(changed);
-    }
-
     private async Task RevalidateDuplicateChangesAsync(
-        (List<DictionaryDto> UniqueIdChanged, List<DictionaryDto> NameChanged, List<DictionaryDto> DictionaryNameChanged) changed,
+        List<DictionaryDto>? uniqueIdChanged,
+        List<DictionaryDto>? nameChanged,
+        List<DictionaryDto>? dictionaryNameChanged,
         DictionaryDto? exclude = null,
-        string? excludeProperty = null)
+        CancellationToken cancellationToken = default)
     {
-        foreach (var affected in changed.UniqueIdChanged)
+        if (uniqueIdChanged != null)
         {
-            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(DictionaryDto.UniqueId)))
-                continue;
-            await _validator.ValidateDtoAsync(affected, nameof(DictionaryDto.UniqueId));
+            foreach (var affected in uniqueIdChanged)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(affected, exclude))
+                    await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(DictionaryDto.UniqueId));
+            }
         }
 
-        foreach (var affected in changed.NameChanged)
+        if (nameChanged != null)
         {
-            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(DictionaryDto.Name)))
-                continue;
-            await _validator.ValidateDtoAsync(affected, nameof(DictionaryDto.Name));
+            foreach (var affected in nameChanged)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(affected, exclude))
+                    await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(DictionaryDto.Name));
+            }
         }
 
-        foreach (var affected in changed.DictionaryNameChanged)
+        if (dictionaryNameChanged != null)
         {
-            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(DictionaryDto.DictionaryName)))
-                continue;
-            await _validator.ValidateDtoAsync(affected, nameof(DictionaryDto.DictionaryName));
+            foreach (var affected in dictionaryNameChanged)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(affected, exclude))
+                    await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(DictionaryDto.DictionaryName));
+            }
         }
     }
 }

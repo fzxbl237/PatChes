@@ -1,0 +1,137 @@
+using System;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.Threading;
+using PatChes.Controls.Arc;
+
+namespace PatChes.Controls.DataGrid;
+
+/// <summary>
+/// Singleton hover tooltip manager for self-drawn cells whose column sets <c>ShowToolTip="True"</c>.
+/// Avoids attaching per-cell tooltip handlers and Popup hosts across hundreds of cells.
+/// </summary>
+internal sealed class DataGridCellTooltipManager
+{
+    private readonly DataGrid _grid;
+    private DispatcherTimer? _openTimer;
+    private ArcPopup? _popup;
+    private TextBlock? _textBlock;
+    private int _pendingRow = -1;
+    private int _pendingCol = -1;
+    private int _shownRow = -1;
+    private int _shownCol = -1;
+
+    public DataGridCellTooltipManager(DataGrid grid)
+    {
+        _grid = grid;
+    }
+
+    public void OnHoverChanged(int rowIndex, int columnIndex)
+    {
+        if (_grid.IsEditing || rowIndex < 0 || columnIndex < 0 || columnIndex >= _grid.Columns.Count)
+        {
+            Dismiss();
+            return;
+        }
+
+        var column = _grid.Columns[columnIndex];
+        if (!column.ShowCellToolTip || column.UsesHostedDisplay)
+        {
+            Dismiss();
+            return;
+        }
+
+        if (_shownRow == rowIndex && _shownCol == columnIndex)
+            return;
+
+        if (_pendingRow == rowIndex && _pendingCol == columnIndex)
+            return;
+
+        Dismiss();
+        _pendingRow = rowIndex;
+        _pendingCol = columnIndex;
+        _openTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(450), DispatcherPriority.Input, OnOpenTick);
+        _openTimer.Stop();
+        _openTimer.Start();
+    }
+
+    public void Dismiss()
+    {
+        _openTimer?.Stop();
+        _pendingRow = -1;
+        _pendingCol = -1;
+        _shownRow = -1;
+        _shownCol = -1;
+
+        if (_popup is { IsOpen: true })
+        {
+            _popup.IsOpen = false;
+            _popup.PlacementTarget = null;
+            ((ISetLogicalParent)_popup).SetParent(null);
+        }
+    }
+
+    private void OnOpenTick(object? sender, EventArgs e)
+    {
+        _openTimer?.Stop();
+        var row = _pendingRow;
+        var col = _pendingCol;
+        _pendingRow = -1;
+        _pendingCol = -1;
+
+        if (_grid.IsEditing || _grid.Viewport is not { } viewport ||
+            viewport.HoverCell != (row, col) ||
+            col < 0 || col >= _grid.Columns.Count)
+            return;
+
+        var items = _grid.GetItemsListInternal();
+        if (row < 0 || row >= items.Count || items[row] is not { } item)
+            return;
+
+        var text = _grid.GetCellDisplayText(_grid.Columns[col], item);
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+
+        _textBlock ??= new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = ThemeBrushes.TooltipForeground,
+            FontSize = 13,
+            MaxWidth = 340,
+        };
+        _textBlock.Text = text;
+
+        if (_popup is null)
+        {
+            var surface = new Border
+            {
+                Background = ThemeBrushes.TooltipBackground,
+                BorderBrush = ThemeBrushes.TooltipBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12, 8),
+                MaxWidth = 366,
+                Child = _textBlock,
+            };
+            _popup = new ArcPopup
+            {
+                Child = surface,
+                RequestedPlacement = PlacementMode.Top,
+                MarginToAnchor = 6,
+                IsLightDismissEnabled = false,
+                TakesFocusFromNativeControl = false,
+                IsMotionEnabled = false,
+            };
+        }
+
+        _popup.PlacementTarget = viewport.PositionAnchorAtCell(row, col);
+        if (_popup.Parent is null)
+            ((ISetLogicalParent)_popup).SetParent(_grid);
+        _popup.IsOpen = true;
+        _shownRow = row;
+        _shownCol = col;
+    }
+}

@@ -90,12 +90,9 @@ public class MethodService(ISqlSugarClient sqlSugar, IIssueService issueService,
     public async Task<List<Method>> GetAllMethodsWithoutErrorAsync()
     {
         var (projectId, dataType) = GetCurrentProjectContext();
-        var list = await sqlSugar.Queryable<Method>()
-            .Includes(o=>o.Document)
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType==dataType && !x.HasErrors)
+        return await sqlSugar.Queryable<Method>()
+            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && !x.HasErrors)
             .ToListAsync();
-
-        return list;
     }
 
     public async Task<bool> MethodExistsAsync(string methodUniqueId)
@@ -141,20 +138,69 @@ public class MethodService(ISqlSugarClient sqlSugar, IIssueService issueService,
 
     public async Task<int> DeleteMethodAsync(MethodDto methodDto, bool clearReferences = true)
     {
-        if (clearReferences)
+        var deleted = await DeleteMethodsCoreAsync([methodDto], new Dictionary<int, bool> { [methodDto.Id] = clearReferences });
+        if (deleted > 0)
+            lookupStore.RemoveMethod(methodDto.Id);
+        return deleted;
+    }
+
+    public async Task<int> DeleteMethodsAsync(IReadOnlyList<MethodDto> methods, IReadOnlyDictionary<int, bool>? clearReferencesById = null)
+    {
+        var deleted = await DeleteMethodsCoreAsync(methods, clearReferencesById);
+        if (deleted > 0)
+            await lookupStore.RefreshAsync(LookupKind.Method);
+        return deleted;
+    }
+
+    private async Task<int> DeleteMethodsCoreAsync(IReadOnlyList<MethodDto> methods, IReadOnlyDictionary<int, bool>? clearReferencesById)
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var ids = ReferenceDeletionBatch.NormalizeIds(methods
+            .Where(method => method.CdiscDataType == dataType && (method.ProjectId == 0 || method.ProjectId == projectId))
+            .Select(method => method.Id));
+        if (projectId <= 0 || ids.Count == 0)
+            return 0;
+
+        var deleted = await ReferenceDeletionBatch.ExecuteInProjectTransactionAsync(sqlSugar, async projectDb =>
         {
-            await sqlSugar.Updateable<Variable>()
-                .SetColumns(x => new Variable { MethodId = 0, MethodUniqueId = string.Empty })
-                .Where(x => x.ProjectId == methodDto.ProjectId && x.CdiscDataType == methodDto.CdiscDataType && x.MethodId == methodDto.Id)
-                .ExecuteCommandAsync();
-            await sqlSugar.Updateable<ValueLevel>()
-                .SetColumns(x => new ValueLevel { MethodId = 0, MethodUniqueId = string.Empty })
-                .Where(x => x.ProjectId == methodDto.ProjectId && x.CdiscDataType == methodDto.CdiscDataType && x.MethodId == methodDto.Id)
-                .ExecuteCommandAsync();
-        }
-        var result = await sqlSugar.Deleteable(methodDto.ToEntity()).ExecuteCommandAsync();
-        lookupStore.RemoveMethod(methodDto.Id);
-        return result;
+            var total = 0;
+            foreach (var batch in ReferenceDeletionBatch.ChunkIds(ids))
+            {
+                var validIds = await projectDb.Queryable<Method>()
+                    .Where(method => method.ProjectId == projectId && method.CdiscDataType == dataType && batch.Contains(method.Id))
+                    .Select(method => method.Id)
+                    .ToListAsync();
+                if (validIds.Count == 0)
+                    continue;
+
+                var clearIds = validIds.Where(id => ReferenceDeletionBatch.ShouldClearReferences(clearReferencesById, id)).ToList();
+                foreach (var referenceBatch in ReferenceDeletionBatch.ChunkIds(clearIds))
+                {
+                    if (referenceBatch.Count == 0)
+                        continue;
+                    await projectDb.Updateable<Variable>()
+                        .SetColumns(variable => new Variable { MethodId = 0, MethodUniqueId = string.Empty })
+                        .Where(variable => variable.ProjectId == projectId && variable.CdiscDataType == dataType &&
+                                           referenceBatch.Contains(variable.MethodId))
+                        .ExecuteCommandAsync();
+                    await projectDb.Updateable<ValueLevel>()
+                        .SetColumns(valueLevel => new ValueLevel { MethodId = 0, MethodUniqueId = string.Empty })
+                        .Where(valueLevel => valueLevel.ProjectId == projectId && valueLevel.CdiscDataType == dataType &&
+                                             referenceBatch.Contains(valueLevel.MethodId))
+                        .ExecuteCommandAsync();
+                }
+                await projectDb.Deleteable<Issue>()
+                    .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                    issue.EntityType == nameof(MethodDto) && validIds.Contains(issue.EntityId))
+                    .ExecuteCommandAsync();
+                total += await projectDb.Deleteable<Method>()
+                    .Where(method => method.ProjectId == projectId && method.CdiscDataType == dataType && validIds.Contains(method.Id))
+                    .ExecuteCommandAsync();
+            }
+            return total;
+        });
+
+        return deleted;
     }
 
     public async Task<int> UpdateMethodAsync(MethodDto methodDto)
@@ -290,12 +336,22 @@ public class MethodService(ISqlSugarClient sqlSugar, IIssueService issueService,
 
     public async Task<int> SaveMethodsAsync(List<MethodDto> methods)
     {
-        var list = methods.Select(static dto => dto.ToEntity()).ToList();
-        var storage = await sqlSugar.Storageable(list).ToStorageAsync();
-        var inserted = await storage.AsInsertable.ExecuteCommandAsync();
-        var updated = await storage.AsUpdateable.ExecuteCommandAsync();
-        await issueService.SyncIssuesAsync(methods, nameof(MethodDto), dto=>dto.Id);
-        await lookupStore.RefreshAsync(LookupKind.Method);
-        return inserted + updated;
+        var columns = new[]
+        {
+            "UniqueId", "Name", "Type", "Description", "ExpressionContext", "ExpressionCode", "Pages",
+            "DocumentId", "DocumentUniqueId", "HasErrors", "HasUniqueIdDuplicate", "HasNameDuplicate"
+        };
+        var saved = await SqliteMetadataBatchSave.SaveAsync(
+            sqlSugar, currentProjectService, "Method", methods, columns,
+            static row =>
+            [
+                row.UniqueId, row.Name, row.Type, row.Description, row.ExpressionContext, row.ExpressionCode,
+                row.Pages, row.DocumentId, row.DocumentUniqueId, row.HasErrors, row.IsUniqueIdDuplicate,
+                row.HasNameDuplicate
+            ],
+            issueService: issueService);
+        if (saved > 0)
+            await lookupStore.RefreshAsync(LookupKind.Method);
+        return saved;
     }
 }

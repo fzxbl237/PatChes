@@ -23,6 +23,15 @@ public interface ITermService
     Task<Dictionary<string, CodeListTerm?>> GetTermDictionaryByCodeListCodeAsync(string? codeListCode);
 
     Task<int> DeleteTermAsync(TermDto termDto);
+    async Task<int> DeleteTermsAsync(IReadOnlyList<TermDto> terms)
+    {
+        var deleted = 0;
+        var seen = new HashSet<int>();
+        foreach (var term in terms)
+            if (term.Id > 0 && seen.Add(term.Id))
+                deleted += await DeleteTermAsync(term);
+        return deleted;
+    }
     
     Task<int> UpdateTermAsync(TermDto termDto);
     

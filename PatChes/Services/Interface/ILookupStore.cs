@@ -33,6 +33,7 @@ public interface ILookupStore
 
     Task RefreshAsync(LookupKind kind);
     Task RefreshAllAsync();
+    void EnsureLoadedForCurrentProject() { }
     void UpsertMethod(Method method);
     void RemoveMethod(int methodId);
 }

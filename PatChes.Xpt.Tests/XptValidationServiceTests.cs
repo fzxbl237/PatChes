@@ -105,6 +105,130 @@ public sealed class XptValidationServiceTests
         Assert.Null(await service.ReadRecordAsync(rowFinding));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5002)]
+    [InlineData(10003)]
+    public void ValidationLookupReadsOnlyTheRequestedObservation(int physicalRecord)
+    {
+        var bytes = LookupXpt();
+        using var reference = new SasTransportDataSource(SourceOptions.FromFile("ae.xpt"), new DataEntryFactory(),
+            () => new MemoryStream(bytes, writable: false));
+        var row = reference.GetRecords(physicalRecord)[^1];
+        var expected = reference.GetVariables().Select(name =>
+        {
+            var value = row.GetValue(name);
+            return new XptValidationCell(name, value.HasValue ? value.ToString() : null, name == "AETERM");
+        }).ToArray();
+
+        var input = new ReadProbe(bytes);
+        using var source = new SasTransportDataSource(SourceOptions.FromFile("ae.xpt"), new DataEntryFactory(), () => input);
+        var actual = XptValidationService.ReadRecord(source, physicalRecord, ["aeterm"], default);
+        Assert.Equal(expected, actual);
+        Assert.Equal(1040 + 64, input.BytesRead); // Two columns; each record starts more than 80 bytes before EOF.
+        Assert.Equal(0, source.RecordCount);
+        Assert.Equal("00000001", Assert.Single(source.GetRecords(1)).GetValue("ID").ToString());
+    }
+
+    [Fact]
+    public void ValidationVariableSuggestionsStopAtTheObservationHeader()
+    {
+        var input = new ReadProbe(LookupXpt());
+        var names = XptValidationService.ReadVariables("ae.xpt", new DataEntryFactory(), () => input);
+        Assert.Equal(["ID", "AETERM"], names);
+        Assert.False(input.CanRead);
+        Assert.Equal(1040, input.BytesRead);
+
+        var broken = new ReadProbe([1, 2]);
+        Assert.Throws<Pinnacle21.Validator.Data.InvalidDataException>(() =>
+            XptValidationService.ReadVariables("bad.xpt", new DataEntryFactory(), () => broken));
+        Assert.False(broken.CanRead);
+    }
+
+    [Fact]
+    public async Task ValidationLookupSeeksAcrossUploadedLiteDbChunks()
+    {
+        using var project = new TestProject();
+        var upload = project.Upload("ae.xpt", LookupXpt());
+        var service = project.CreateService();
+        var variables = await service.GetUploadedDatasetVariablesAsync(project.Project, CdiscDataType.Sdtm);
+        Assert.Equal(["ID", "AETERM"], variables["AE"]);
+
+        // The 64-byte rows at 4064 and 4080 straddle the 255 and 256 KiB boundaries.
+        foreach (var number in new[] { 10003, 4064, 4080, 5002, 1 })
+        {
+            var finding = new XptValidationFinding(false, upload.FileName, "TEST", DiagnosticType.Error,
+                "message", null, ["aeterm"], [], new XptPhysicalRecord(upload.StorageId, number));
+            var cells = await service.ReadRecordAsync(finding);
+            Assert.Equal(new[]
+            {
+                new XptValidationCell("ID", number.ToString("D8", CultureInfo.InvariantCulture), false),
+                new XptValidationCell("AETERM", number == 5002 ? null : new string('x', 56), true)
+            }, cells);
+        }
+    }
+
+    [Fact]
+    public void ValidationLookupDistinguishesBlankRecordsFromPaddingAndPreservesCursor()
+    {
+        var bytes = CharacterXpt("AE", ["ID"], ["first"], [""], ["last"]);
+        using var source = new SasTransportDataSource(SourceOptions.FromFile("ae.xpt"), new DataEntryFactory(),
+            () => new MemoryStream(bytes, writable: false));
+        Assert.Equal("first", Assert.Single(source.GetRecords(1)).GetValue("ID").ToString());
+        Assert.Null(source.ReadRecordAt(3));
+        var last = source.ReadRecordAt(2);
+        Assert.NotNull(last);
+        Assert.Equal(3, last.DataDetails.PhysicalRecord);
+        Assert.Equal(3, last.DataDetails.Record);
+        Assert.Equal("last", last.GetValue("ID").ToString());
+        var blank = source.ReadRecordAt(1);
+        Assert.NotNull(blank);
+        Assert.False(blank.GetValue("ID").HasValue);
+        Assert.Equal(1, source.RecordCount);
+        Assert.Equal(2, Assert.Single(source.GetRecords(1)).DataDetails.PhysicalRecord);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.ReadRecordAt(-1));
+        source.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => source.ReadRecordAt(0));
+    }
+
+    [Fact]
+    public async Task ValidationLookupHandlesPaddingMissingRowsAndTruncatedTails()
+    {
+        using var project = new TestProject();
+        var service = project.CreateService();
+        var bytes = CharacterXpt("AE", ["ID"], ["first"], ["last"]);
+        var header = bytes.AsSpan().IndexOf("HEADER RECORD*******OBS"u8) + 80;
+        var file = project.Upload("Ae.XPT", bytes);
+        var empty = project.Upload("empty.xpt", bytes[..header]);
+        var truncated = project.Upload("short.xpt", bytes[..(header + 7)]);
+        project.Upload("bad.xpt", [1, 2, 3]);
+        project.Upload("other.txt", bytes);
+        project.Upload("adam.xpt", bytes, ProjectFileType.Adam);
+        project.Upload("foreign.xpt", bytes, projectId: project.Project.Id + 1);
+        var missing = project.Upload("missing.xpt", bytes);
+        project.Files.FileStorage.Delete(missing.StorageId.ToString());
+        var variables = await service.GetUploadedDatasetVariablesAsync(project.Project, CdiscDataType.Sdtm);
+        Assert.Equal(["AE", "EMPTY", "SHORT"], variables.Keys.OrderBy(name => name));
+        Assert.Equal(["ID"], variables["ae"]);
+
+        XptValidationFinding Finding(ProjectFile upload, int number) => new(false, upload.FileName, "TEST", DiagnosticType.Error,
+            "message", null, ["id"], [], new XptPhysicalRecord(upload.StorageId, number));
+        Assert.Null(await service.ReadRecordAsync(Finding(file, 0)));
+        Assert.Null(await service.ReadRecordAsync(Finding(file, -1)));
+        Assert.Null(await service.ReadRecordAsync(Finding(file, 3)));
+        Assert.Null(await service.ReadRecordAsync(Finding(file, int.MaxValue)));
+        Assert.Null(await service.ReadRecordAsync(Finding(empty, 1)));
+        Assert.Null(await service.ReadRecordAsync(Finding(missing, 1)));
+        Assert.Equal(new XptValidationCell("ID", "last", true), Assert.Single((await service.ReadRecordAsync(Finding(file, 2)))!));
+        Assert.Equal("first", Assert.Single((await service.ReadRecordAsync(Finding(truncated, 1)))!).Value);
+        await Assert.ThrowsAsync<Pinnacle21.Validator.Data.InvalidDataException>(() => service.ReadRecordAsync(Finding(truncated, 2)));
+        await Assert.ThrowsAsync<Pinnacle21.Validator.Data.InvalidDataException>(() => service.ReadRecordAsync(Finding(truncated, 50)));
+        var canceled = new CancellationToken(canceled: true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ReadRecordAsync(Finding(file, 1), canceled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.GetUploadedDatasetVariablesAsync(project.Project, CdiscDataType.Sdtm, canceled));
+    }
+
     [Fact]
     public async Task SplitAndSupplementedRecordsKeepThePhysicalSourceAndOrdinal()
     {
@@ -944,6 +1068,39 @@ public sealed class XptValidationServiceTests
     {
         var metadata = DefineMetadata.V2_1;
         return DefaultStandardLookup.NewInstance(metadata, config, XPathEvaluator.NewInstance(XDocument.Load(source.Source), metadata));
+    }
+
+    private static byte[] LookupXpt() => CharacterXpt("AE", ["ID", "AETERM"],
+        Enumerable.Range(1, 10003).Select(i => new[]
+        {
+            i.ToString("D8", CultureInfo.InvariantCulture), i == 5002 ? "" : new string('x', 56)
+        }).ToArray());
+
+    private sealed class ReadProbe(byte[] bytes) : Stream
+    {
+        private readonly MemoryStream inner = new(bytes, writable: false);
+        public long BytesRead { get; private set; }
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => inner.CanSeek;
+        public override bool CanWrite => false;
+        public override long Length => inner.Length;
+        public override long Position { get => inner.Position; set => inner.Position = value; }
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+        public override int Read(Span<byte> buffer)
+        {
+            var read = inner.Read(buffer);
+            BytesRead += read;
+            return read;
+        }
+        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
+        public override void Flush() { }
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) inner.Dispose();
+            base.Dispose(disposing);
+        }
     }
 
     private static byte[] CharacterXpt(string name, string[] columns, params string[][] rows)

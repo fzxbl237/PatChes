@@ -1,9 +1,12 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Reactive.Concurrency;
+using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using PatChes.Models.Dto;
 using AtomUI.Desktop.Controls;
 using PatChes.Services;
@@ -12,6 +15,7 @@ using PatChes.Services.Interface;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
+using AsyncNavigation;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Core;
 using DynamicData;
@@ -30,9 +34,12 @@ public static class ProjectGridFields
 
 public partial class ProjectViewModel : ViewModelBase
 {
+    internal const string StartupProjectsParameterKey = "StartupProjects";
+
     private readonly IProjectService _projectService;
     private readonly IDialogHostService _dialogHostService;
     private readonly IMessageService _messageService;
+    private bool _hasLoaded;
 
     private readonly SourceCache<ProjectDto, int> _sourceCache = new(project => project.Id);
     private readonly ReadOnlyObservableCollection<ProjectDto> _projects;
@@ -59,22 +66,86 @@ public partial class ProjectViewModel : ViewModelBase
         _messageService = messageService;
 
         _sourceCache.Connect()
-            .ObserveOn(new SynchronizationContextScheduler(SynchronizationContext.Current!))
+            .ObserveOn(new UiThreadImmediateScheduler(SynchronizationContext.Current))
             .Bind(out _projects)
             .Subscribe();
 
         DataGridSource = DataGridLocalSource.Create(_projects, DataGridSourceDescriptor);
-        LoadProjectsAsync().AwaitWithOpt(onError: exception => _messageService.Error($"Failed to load projects: {exception.Message}"));
     }
 
-    private async Task LoadProjectsAsync()
+    private sealed class UiThreadImmediateScheduler(SynchronizationContext? capturedContext) : LocalScheduler
     {
-        var projects = await _projectService.GetAllProjectDtosAsync();
+        public override IDisposable Schedule<TState>(TState state, TimeSpan dueTime, Func<IScheduler, TState, IDisposable> action)
+        {
+            if (dueTime <= TimeSpan.Zero && IsOnTargetThread())
+                return action(this, state);
+
+            if (capturedContext is not null)
+                return new SynchronizationContextScheduler(capturedContext).Schedule(state, dueTime, action);
+
+            if (dueTime <= TimeSpan.Zero)
+            {
+                Dispatcher.UIThread.Post(() => action(this, state));
+                return Disposable.Empty;
+            }
+
+            return DefaultScheduler.Instance.Schedule(state, dueTime, (_, s) =>
+            {
+                Dispatcher.UIThread.Post(() => action(this, s));
+                return Disposable.Empty;
+            });
+        }
+
+        private bool IsOnTargetThread() =>
+            capturedContext is not null
+                ? ReferenceEquals(SynchronizationContext.Current, capturedContext)
+                : Dispatcher.UIThread.CheckAccess();
+    }
+
+    public override async Task OnNavigatedToAsync(NavigationContext context)
+    {
+        await base.OnNavigatedToAsync(context);
+        await EnsureInitialLoadAsync(context.Parameters);
+    }
+
+    internal async Task EnsureInitialLoadAsync(INavigationParameters? parameters = null)
+    {
+        if (_hasLoaded)
+            return;
+
+        _hasLoaded = true;
+        if (parameters is not null &&
+            parameters.ContainsKey(StartupProjectsParameterKey) &&
+            parameters.TryGetValue<IReadOnlyList<ProjectDto>>(StartupProjectsParameterKey, out var preloaded) &&
+            preloaded is not null)
+        {
+            ApplyProjects(preloaded);
+            return;
+        }
+
+        try
+        {
+            await LoadProjectsAsync();
+        }
+        catch (Exception exception)
+        {
+            _messageService.Error($"Failed to load projects: {exception.Message}");
+        }
+    }
+
+    private void ApplyProjects(IEnumerable<ProjectDto> projects)
+    {
         _sourceCache.Edit(cache =>
         {
             cache.Clear();
             cache.AddOrUpdate(projects);
         });
+    }
+
+    private async Task LoadProjectsAsync()
+    {
+        var projects = await _projectService.GetAllProjectDtosAsync();
+        ApplyProjects(projects);
     }
 
     [RelayCommand]

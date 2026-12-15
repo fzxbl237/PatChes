@@ -54,6 +54,8 @@ internal class DrawnGeometry : Avalonia.Controls.Control
         if (string.IsNullOrEmpty(PathData) || Fill == null)
         {
             _image.Source = null;
+            _image.InvalidateVisual();
+            InvalidateVisual();
             return;
         }
 
@@ -62,5 +64,7 @@ internal class DrawnGeometry : Avalonia.Controls.Control
         drawing.Geometry = geo;
         drawing.Brush = Fill;
         _image.Source = new DrawingImage(drawing);
+        _image.InvalidateVisual();
+        InvalidateVisual();
     }
 }

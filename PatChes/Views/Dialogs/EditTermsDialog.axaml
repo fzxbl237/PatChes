@@ -103,36 +103,32 @@
                         </Border>
                     </DataTemplate>
                 </customGrid:DataGrid.RowDragFeedbackTemplate>
-                <customGrid:DataGrid.Styles>
-                    <Style Selector="customGrid|DataGridRow">
-                        <Setter Property="ContextMenu">
-                            <atom:ContextMenu x:DataType="dto:TermDto">
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:EditTermsViewModel)DataContext).InsertTermAboveCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="{loc:UiText InsertAbove}"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=InsertRowAboveOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:EditTermsViewModel)DataContext).InsertTermBelowCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="{loc:UiText InsertBelow}"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=InsertRowBelowOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:EditTermsViewModel)DataContext).DeleteCommand}"
-                                    CommandParameter="{Binding}"
-                                    Foreground="{atom:SharedTokenResource ColorError}"
-                                    Header="{loc:UiText Delete}"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:EditTermsViewModel)DataContext).DeleteSelectedCommand}"
-                                    CommandParameter="{Binding #DataGrid.SelectedItems}"
-                                    Foreground="{atom:SharedTokenResource ColorError}"
-                                    Header="{loc:UiText BatchDelete}"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                            </atom:ContextMenu>
-                        </Setter>
-                    </Style>
-                </customGrid:DataGrid.Styles>
+                <customGrid:DataGrid.RowContextMenu>
+                    <atom:ContextMenu x:DataType="dto:TermDto">
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:EditTermsViewModel)DataContext).InsertTermAboveCommand}"
+                            CommandParameter="{Binding}"
+                            Header="{loc:UiText InsertAbove}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=InsertRowAboveOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:EditTermsViewModel)DataContext).InsertTermBelowCommand}"
+                            CommandParameter="{Binding}"
+                            Header="{loc:UiText InsertBelow}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=InsertRowBelowOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:EditTermsViewModel)DataContext).DeleteCommand}"
+                            CommandParameter="{Binding}"
+                            Foreground="{atom:SharedTokenResource ColorError}"
+                            Header="{loc:UiText Delete}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:EditTermsViewModel)DataContext).DeleteSelectedCommand}"
+                            CommandParameter="{Binding #DataGrid.SelectedItems}"
+                            Foreground="{atom:SharedTokenResource ColorError}"
+                            Header="{loc:UiText BatchDelete}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                    </atom:ContextMenu>
+                </customGrid:DataGrid.RowContextMenu>
                 <customGrid:DataGrid.Columns>
                     <customGrid:DataGridCheckBoxColumn
                         Binding="{Binding IsSelected}"

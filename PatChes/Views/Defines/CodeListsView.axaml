@@ -293,41 +293,37 @@
                 SelectionMode="Extended"
                 SelectionUnit="Cell"
                 x:Name="CodeListsGrid">
-                <customGrid:DataGrid.Styles>
-                    <Style Selector="customGrid|DataGridRow">
-                        <Setter Property="ContextMenu">
-                            <atom:ContextMenu x:DataType="dto:CodeListDto">
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditCodeListCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Edit CodeList"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditTermsCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Edit Terms"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).MergeSelectedCodeListsCommand}"
-                                    CommandParameter="{Binding #CodeListsGrid.SelectedItems}"
-                                    Header="Merge"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=MergeCellsOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteCommand}"
-                                    CommandParameter="{Binding}"
-                                    Foreground="{atom:SharedTokenResource ColorError}"
-                                    Header="Delete"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteSelectedCommand}"
-                                    CommandParameter="{Binding #CodeListsGrid.SelectedItems}"
-                                    Foreground="{atom:SharedTokenResource ColorError}"
-                                    Header="Delete Selected"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                            </atom:ContextMenu>
-                        </Setter>
-                    </Style>
-                </customGrid:DataGrid.Styles>
+                <customGrid:DataGrid.RowContextMenu>
+                    <atom:ContextMenu x:DataType="dto:CodeListDto">
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditCodeListCommand}"
+                            CommandParameter="{Binding}"
+                            Header="Edit CodeList"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).EditTermsCommand}"
+                            CommandParameter="{Binding}"
+                            Header="Edit Terms"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).MergeSelectedCodeListsCommand}"
+                            CommandParameter="{Binding #CodeListsGrid.SelectedItems}"
+                            Header="Merge"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=MergeCellsOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteCommand}"
+                            CommandParameter="{Binding}"
+                            Foreground="{atom:SharedTokenResource ColorError}"
+                            Header="Delete"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:CodeListsViewModel)DataContext).DeleteSelectedCommand}"
+                            CommandParameter="{Binding #CodeListsGrid.SelectedItems}"
+                            Foreground="{atom:SharedTokenResource ColorError}"
+                            Header="Delete Selected"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                    </atom:ContextMenu>
+                </customGrid:DataGrid.RowContextMenu>
                 <customGrid:DataGrid.SearchBarRightContent>
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <ToggleButton

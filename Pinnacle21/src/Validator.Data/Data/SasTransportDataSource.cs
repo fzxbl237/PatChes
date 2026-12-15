@@ -13,6 +13,8 @@ public sealed class SasTransportDataSource : AbstractDataSource
     private readonly Func<Stream> openStream;
     private readonly List<Variable> variables = [];
     private int recordSize;
+    private long observationStart;
+    private int? observationCount;
     private bool v8;
     private bool disposed;
     public SasTransportDataSource(SourceOptions options, DataEntryFactory factory)
@@ -113,8 +115,11 @@ public sealed class SasTransportDataSource : AbstractDataSource
             var formatLength = BinaryPrimitives.ReadInt16BigEndian(bytes.AsSpan(64));
             var offset = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(84));
             if (length <= 0 || type is not (1 or 2) || type == 1 && length > 8 || offset < 0) throw new InvalidDataException(InvalidDataCode.CannotParseSource, "Invalid NAMESTR definition.");
+            int variableEnd;
+            try { variableEnd = checked(offset + length); }
+            catch (OverflowException ex) { throw new InvalidDataException(InvalidDataCode.CannotParseSource, "Invalid NAMESTR definition.", ex); }
             variables.Add(new Variable(name, type, length, label, format, formatLength, offset));
-            recordSize = Math.Max(recordSize, offset + length);
+            recordSize = Math.Max(recordSize, variableEnd);
         }
         Align();
         header = ReadExact(80);
@@ -143,6 +148,7 @@ public sealed class SasTransportDataSource : AbstractDataSource
             header = ReadExact(80);
         }
         if (HeaderName(header) is not ("OBS" or "OBSV8")) throw new InvalidDataException(InvalidDataCode.CannotParseSource, "Missing observation header.");
+        observationStart = stream.Position;
         foreach (var variable in variables) Metadata.Add(variable.Name, variable.Type == 1 ? "Num" : "Char", variable.Length, variable.Label, variable.Format, variable.Format + (variable.FormatLength == 0 ? "" : variable.FormatLength.ToString(CultureInfo.InvariantCulture)));
     }
     private void Align()
@@ -170,15 +176,99 @@ public sealed class SasTransportDataSource : AbstractDataSource
             if (remaining < recordSize) throw new InvalidDataException(InvalidDataCode.CannotParseSource, "Truncated observation.");
             bytes ??= new byte[recordSize];
             ReadExact(bytes.AsSpan());
-            var values = new Dictionary<string, DataEntry>(variables.Count, StringComparer.OrdinalIgnoreCase);
-            foreach (var variable in variables)
-            {
-                var cell = bytes.AsSpan(variable.Offset, variable.Length);
-                values.Add(variable.Name, variable.Type == 2 ? Factory.Create(Decode(cell)) : Factory.Create(DecodeIbmNumber(cell, Factory.DecimalCount)));
-            }
-            result.Add(NewRecord(values));
+            result.Add(NewRecord(DecodeValues(bytes)));
         }
         return result;
+    }
+    public int GetObservationCount()
+    {
+        if (disposed) throw new ObjectDisposedException(nameof(SasTransportDataSource));
+        if (observationCount is { } cached) return cached;
+        GetVariables();
+        // ParseRecords treats a suffix as padding only when it is all spaces AND at most
+        // 80 bytes long. Even an entirely blank final block can start inside a real row.
+        var length = stream.Length - observationStart;
+        if (length < 0) throw new InvalidDataException(InvalidDataCode.CannotParseSource, "Truncated observation.");
+        Span<byte> tail = stackalloc byte[(int)Math.Min(length, 80L)];
+        var previous = stream.Position;
+        try
+        {
+            stream.Position = stream.Length - tail.Length;
+            ReadExact(tail);
+        }
+        finally { stream.Position = previous; }
+        var required = length - tail.Length + (tail.LastIndexOfAnyExcept((byte)32) + 1);
+        var rows = required / recordSize + (required % recordSize == 0 ? 0 : 1);
+        if (rows > length / recordSize)
+            throw new InvalidDataException(InvalidDataCode.CannotParseSource, "Truncated observation.");
+        observationCount = checked((int)rows);
+        return observationCount.Value;
+    }
+    /// <summary>Reads one zero-based observation without validating a potentially truncated later row.</summary>
+    public IDataRecord? ReadRecordAt(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ObjectDisposedException.ThrowIf(disposed, this);
+        GetVariables();
+        var offset = checked(observationStart + (long)index * recordSize);
+        var remaining = stream.Length - offset;
+        if (remaining < recordSize)
+        {
+            // Distinguish EOF/padding from a truncated observation at or before the requested row.
+            GetObservationCount();
+            return null;
+        }
+
+        var previous = stream.Position;
+        try
+        {
+            stream.Position = offset;
+            // Like ParseRecords, only treat an all-space suffix of at most 80 bytes as padding.
+            var bytes = ReadExact(remaining <= 80 ? (int)remaining : recordSize);
+            if (remaining <= 80 && !bytes.AsSpan().ContainsAnyExcept((byte)32)) return null;
+            return DecodeRecordAt(index, bytes.AsSpan(0, recordSize));
+        }
+        finally { stream.Position = previous; }
+    }
+    /// <summary>Reads a zero-based range without advancing the sequential cursor or RecordCount.</summary>
+    public IReadOnlyList<IDataRecord> ReadRecordsAt(int start, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        var total = GetObservationCount();
+        if (count == 0 || start >= total) return [];
+
+        var readCount = Math.Min(count, total - start);
+        var previous = stream.Position;
+        try
+        {
+            stream.Position = checked(observationStart + (long)start * recordSize);
+            var result = new List<IDataRecord>(readCount);
+            var bytes = new byte[recordSize];
+            for (var index = 0; index < readCount; index++)
+            {
+                ReadExact(bytes.AsSpan());
+                result.Add(DecodeRecordAt(start + index, bytes));
+            }
+            return result;
+        }
+        finally { stream.Position = previous; }
+    }
+    private IDataRecord DecodeRecordAt(int index, ReadOnlySpan<byte> bytes)
+    {
+        var physicalRecord = checked(index + 1);
+        var details = new DataDetails(physicalRecord) { PhysicalRecord = physicalRecord };
+        return new DataRecordImpl(details, Details, DecodeValues(bytes));
+    }
+    private Dictionary<string, DataEntry> DecodeValues(ReadOnlySpan<byte> bytes)
+    {
+        var values = new Dictionary<string, DataEntry>(variables.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (var variable in variables)
+        {
+            var cell = bytes.Slice(variable.Offset, variable.Length);
+            values.Add(variable.Name, variable.Type == 2 ? Factory.Create(Decode(cell)) : Factory.Create(DecodeIbmNumber(cell, Factory.DecimalCount)));
+        }
+        return values;
     }
     public static double? DecodeIbmNumber(ReadOnlySpan<byte> bytes, int roundingDigits = 8)
     {

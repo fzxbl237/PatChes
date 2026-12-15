@@ -42,6 +42,7 @@ using LiteDB;
 using AsyncNavigation;
 using AsyncNavigation.Abstractions;
 using AsyncNavigation.Avalonia;
+using AsyncNavigation.Core;
 using AtomUI.Localization;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
@@ -155,7 +156,12 @@ public partial class App : Application
             _ => PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark
         };
 
-    internal ThemeSelection CreateThemeSelection() => CreateThemeSelection(ResolveIsDark());
+    internal ThemeSelection CreateThemeSelection() => ThemePreference switch
+    {
+        UiTheme.Dark => CreateThemeSelection(isDark: true),
+        UiTheme.Light => CreateThemeSelection(isDark: false),
+        _ => ThemeSelection.Of<AntDesignLanguage>().FollowSystemAppearance()
+    };
 
     private static ThemeSelection CreateThemeSelection(bool isDark) => ThemeSelection.Of<AntDesignLanguage>()
         .WithAppearance(isDark ? ThemeAppearance.Dark : ThemeAppearance.Light);
@@ -385,7 +391,7 @@ public partial class App : Application
     {
         try
         {
-            using var database = new LiteDatabase($"Filename={databasePath};Connection=shared");
+            using var database = new LiteDatabase($"Filename={databasePath};Connection=direct;ReadOnly=true");
             return database.GetCollection<ProjectFile>("project_files").Count() > 0;
         }
         catch
@@ -499,7 +505,17 @@ public partial class App : Application
             throw new InvalidOperationException("Failed to migrate ProjectConfig table.", result.ErrorException);
     }
 
-    internal const int CurrentProjectSchemaVersion = 4;
+    internal const int CurrentProjectSchemaVersion = 5;
+
+    private static void EnsureProjectIndex(ISqlSugarClient sqlSugar, string table, string index, params string[] columns)
+    {
+        var maintenance = sqlSugar.DbMaintenance;
+        if (!maintenance.IsAnyTable(table, false) || columns.Any(column => !maintenance.IsAnyColumn(table, column, false)))
+            return;
+
+        var columnList = string.Join(", ", columns.Select(column => $"\"{column}\""));
+        sqlSugar.Ado.ExecuteCommand($"CREATE INDEX IF NOT EXISTS \"{index}\" ON \"{table}\" ({columnList})");
+    }
 
     internal static void EnsureProjectSchema(ISqlSugarClient sqlSugarProject)
     {
@@ -538,6 +554,16 @@ public partial class App : Application
                 sqlSugarProject.Ado.ExecuteCommand(XptValidationStore.CreateSummarySchemaSql);
             if (currentVersion < 4 && !sqlSugarProject.DbMaintenance.IsAnyColumn("ProjectConfig", nameof(ProjectConfig.ValidateStandardLabels), false))
                 sqlSugarProject.Ado.ExecuteCommand("ALTER TABLE ProjectConfig ADD COLUMN ValidateStandardLabels INTEGER NOT NULL DEFAULT 1");
+            if (currentVersion < 5)
+            {
+                EnsureProjectIndex(sqlSugarProject, "CodeList", "IX_CodeList_ProjectScope", "ProjectId", "CdiscDataType", "Id");
+                EnsureProjectIndex(sqlSugarProject, "Term", "IX_Term_CodeListId", "CodeListId");
+                EnsureProjectIndex(sqlSugarProject, "Term", "IX_Term_ProjectTypeCodeListUniqueId", "ProjectId", "CdiscDataType", "CodeListUniqueId", "Id");
+                EnsureProjectIndex(sqlSugarProject, "WhereClause", "IX_WhereClause_ValueLevelId", "ValueLevelId");
+                EnsureProjectIndex(sqlSugarProject, "Issue", "IX_Issue_ProjectTypeEntity", "ProjectId", "CdiscDataType", "EntityType", "EntityId");
+                EnsureProjectIndex(sqlSugarProject, "Variable", "IX_Variable_ProjectTypeCodeList", "ProjectId", "CdiscDataType", "CodeListId");
+                EnsureProjectIndex(sqlSugarProject, "ValueLevel", "IX_ValueLevel_ProjectTypeCodeList", "ProjectId", "CdiscDataType", "CodeListId");
+            }
             sqlSugarProject.Ado.ExecuteCommand($"PRAGMA user_version = {CurrentProjectSchemaVersion}");
         });
         if (!result.IsSuccess)
@@ -644,45 +670,53 @@ public partial class App : Application
         var cancellationToken = context.CancellationToken;
         cancellationToken.ThrowIfCancellationRequested();
 
-        context.Progress.Report(new StartupProgress(UiText.Get(UiTextKey.SplashPreparingDatabase), 0.15));
-        await Task.Run(() =>
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            MigrateDatabasesToUserDirectory();
-        }, cancellationToken);
+        // Keep SplashProgressBar in indeterminate mode (Fraction == null) so its
+        // CompositionCustomVisual animation stays at 60fps on the render thread even while
+        // the UI thread constructs MainWindow and the initial view.
+        context.Progress.Report(new StartupProgress(UiText.Get(UiTextKey.SplashPreparingDatabase)));
 
-        cancellationToken.ThrowIfCancellationRequested();
-        context.Progress.Report(new StartupProgress(UiText.Get(UiTextKey.SplashLoadingServices), 0.45));
-        var serviceProvider = BuildAppServiceProvider();
-        Interlocked.Exchange(ref _serviceProvider, serviceProvider)?.Dispose();
-
+        ServiceProvider? serviceProvider = null;
         try
         {
-            await Task.Run(() =>
+            var startupData = await Task.Run(async () =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                _ = serviceProvider.GetRequiredService<SqlSugarScope>();
-                _ = serviceProvider.GetRequiredService<ILookupStore>();
+                MigrateDatabasesToUserDirectory();
+
+                cancellationToken.ThrowIfCancellationRequested();
+                context.Progress.Report(new StartupProgress(UiText.Get(UiTextKey.SplashLoadingServices)));
+                var sp = BuildAppServiceProvider();
+                serviceProvider = sp;
+
+                cancellationToken.ThrowIfCancellationRequested();
+                _ = sp.GetRequiredService<SqlSugarScope>();
+
+                var savedProjectId = await _settings.GetAsync<int?>(MainWindowViewModel.CurrentProjectIdKey)
+                    .ConfigureAwait(false);
+                var projectService = sp.GetRequiredService<IProjectService>();
+                var (projects, projectDtos) = projectService is ProjectService concreteProjectService
+                    ? await concreteProjectService.GetStartupProjectsAsync(runOnBackgroundThread: false).ConfigureAwait(false)
+                    : (await projectService.GetAllProjectsAsync().ConfigureAwait(false),
+                       await projectService.GetAllProjectDtosAsync().ConfigureAwait(false));
+
+                return (ServiceProvider: sp, Projects: projects, ProjectDtos: projectDtos, SavedProjectId: savedProjectId);
             }, cancellationToken);
 
+            Interlocked.Exchange(ref _serviceProvider, startupData.ServiceProvider)?.Dispose();
             cancellationToken.ThrowIfCancellationRequested();
-            if (UiText.FromPreference(_settings.GetString(UiText.PreferenceKey)) is { } language)
-            {
-                var languageManager = serviceProvider.GetRequiredService<ILanguageManager>();
-                if (languageManager.Current.CurrentLanguage != language)
-                    languageManager.ChangeLanguage(language);
-            }
 
-            context.Progress.Report(new StartupProgress(UiText.Get(UiTextKey.SplashOpeningMainWindow), 0.85));
+            context.Progress.Report(new StartupProgress(UiText.Get(UiTextKey.SplashOpeningMainWindow)));
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
-            var mainWindowViewModel = serviceProvider.GetRequiredService<MainWindowViewModel>();
+            var mainWindowViewModel = startupData.ServiceProvider.GetRequiredService<MainWindowViewModel>();
+            mainWindowViewModel.InitializeStartupProjects(startupData.Projects, startupData.SavedProjectId);
+
             var window = new MainWindow { DataContext = mainWindowViewModel };
             window.AddHandler(DataGridPagesColumn.PageRequestedEvent, (_, args) =>
             {
                 args.Handled = true;
-                new AcrfPreviewWindow(serviceProvider.GetRequiredService<AcrfPreviewService>(), args.PageNumber)
+                new AcrfPreviewWindow(startupData.ServiceProvider.GetRequiredService<AcrfPreviewService>(), args.PageNumber)
                     .Show(window);
             });
             ArcMotion.SetLevel(window, EffectiveMotionLevel);
@@ -692,22 +726,30 @@ public partial class App : Application
                 desktop.Exit += (_, _) => window.Activated -= OnMainWindowActivated;
             }
 
-            void OnWindowOpened(object? sender, EventArgs e)
+            // ContentRegion is registered synchronously inside new MainWindow().
+            // Pre-navigate with preloaded rows while Splash still covers the screen so
+            // MainWindow's first rendered frame is already complete.
+            var initialParameters = new NavigationParameters
             {
-                window.Opened -= OnWindowOpened;
-                Dispatcher.UIThread.Post(
-                    () => mainWindowViewModel.SelectedNavigationKey = MainWindowViewModel.DefaultNavigationKey,
-                    DispatcherPriority.Loaded);
-            }
-            window.Opened += OnWindowOpened;
+                { ProjectViewModel.StartupProjectsParameterKey, (IReadOnlyList<ProjectDto>)startupData.ProjectDtos }
+            };
+            await mainWindowViewModel.InitializeNavigationAsync(
+                MainWindowViewModel.DefaultNavigationKey,
+                initialParameters,
+                cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
-            context.Progress.Report(new StartupProgress(UiText.Get(UiTextKey.SplashOpeningMainWindow), 1.0));
             return window;
         }
         catch
         {
-            if (ReferenceEquals(Interlocked.CompareExchange(ref _serviceProvider, null, serviceProvider), serviceProvider))
-                serviceProvider.Dispose();
+            if (serviceProvider is not null)
+            {
+                if (ReferenceEquals(Interlocked.CompareExchange(ref _serviceProvider, null, serviceProvider), serviceProvider))
+                    serviceProvider.Dispose();
+                else if (!ReferenceEquals(_serviceProvider, serviceProvider))
+                    serviceProvider.Dispose();
+            }
             throw;
         }
     }

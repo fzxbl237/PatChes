@@ -21,6 +21,14 @@ public interface IDocumentService
     
     Task<int> DeleteDocumentDtoAsync(DocumentDto? document, bool clearReferences = true);
 
+    async Task<int> DeleteDocumentsAsync(IReadOnlyList<DocumentDto> documents, bool clearReferences = true)
+    {
+        var deleted = 0;
+        foreach (var document in documents)
+            deleted += await DeleteDocumentDtoAsync(document, clearReferences);
+        return deleted;
+    }
+
     Task<Document> InsertDocumentAsync(Document document);
     
     Task<DocumentDto> InsertDocumentAsync(DocumentDto documentDto);

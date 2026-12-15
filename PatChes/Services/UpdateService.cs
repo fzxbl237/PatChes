@@ -120,19 +120,19 @@ public sealed partial class UpdateService : ObservableObject, IUpdateService
 
         try
         {
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            if (isManualCheck)
             {
-                IsChecking = true;
-                IsDownloading = false;
-                LatestVersion = null;
-                HasUpdateAvailable = false;
-                DownloadProgressPercentage = 0;
-                StatusText = UiText.Get(UiTextKey.CheckingForUpdates);
-                if (isManualCheck)
+                await Dispatcher.UIThread.InvokeAsync(() =>
                 {
+                    IsChecking = true;
+                    IsDownloading = false;
+                    LatestVersion = null;
+                    HasUpdateAvailable = false;
+                    DownloadProgressPercentage = 0;
+                    StatusText = UiText.Get(UiTextKey.CheckingForUpdates);
                     checkingToast = _messageService.Loading(UiText.Get(UiTextKey.CheckingForUpdates));
-                }
-            });
+                });
+            }
 
             GitHubReleaseDownloadSource.LastFetchedRelease = null;
             var downloadSource = new GitHubReleaseDownloadSource();

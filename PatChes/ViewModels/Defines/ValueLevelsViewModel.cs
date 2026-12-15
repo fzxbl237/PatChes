@@ -92,6 +92,20 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
     private int _nextTransientCacheKey = -1;
     private readonly SourceCache<ValueLevelDto, int> _sourceCache = new(o => o.CacheKey);
+    private readonly DuplicateKeyTracker<ValueLevelDto, (string Dataset, string Variable, string WhereClause)> _whereClauseDuplicates = new(
+        static valueLevel => (
+            valueLevel.Dataset?.Trim() ?? string.Empty,
+            valueLevel.Variable?.Trim() ?? string.Empty,
+            valueLevel.WhereClause?.Trim() ?? string.Empty),
+        static valueLevel => valueLevel.IsWhereClauseDuplicate,
+        static (valueLevel, isDuplicate) =>
+        {
+            valueLevel.IsWhereClauseDuplicate = isDuplicate;
+            foreach (var whereClause in valueLevel.WhereClauses ?? [])
+                whereClause.IsDuplicate = isDuplicate;
+        },
+        static key => key.Dataset.Length > 0 && key.Variable.Length > 0 && key.WhereClause.Length > 0,
+        DuplicateKeyComparers.TripleOrdinalIgnoreCase);
     private readonly ReadOnlyObservableCollection<ValueLevelDto> _valueLevels;
     private IDisposable? _activeProjectRefresh;
     public ReadOnlyObservableCollection<ValueLevelDto> ValueLevels => _valueLevels;
@@ -160,74 +174,83 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (sender is not ValueLevelDto valueLevelDto || string.IsNullOrWhiteSpace(e.PropertyName))
             return;
 
-        if (e.PropertyName is nameof(ValueLevelDto.HasChanged) or
+        if (e.PropertyName is nameof(ValueLevelDto.Id) or
+            nameof(ValueLevelDto.HasChanged) or
             nameof(ValueLevelDto.IsSelected) or
             nameof(ValueLevelDto.IsWhereClauseDuplicate) or
             nameof(ValueLevelDto.IsWhereClauseEffective) or
+            nameof(ValueLevelDto.WhereClauseExist) or
+            nameof(ValueLevelDto.VariableExist) or
             nameof(ValueLevelDto.HasErrors))
             return;
 
-        Observable.StartAsync(async () =>
+        var propertyName = e.PropertyName!;
+        SchedulePropertyValidation(valueLevelDto, propertyName, async ct =>
         {
-            switch (e.PropertyName)
+            switch (propertyName)
             {
                 case nameof(ValueLevelDto.WhereClause):
                 {
                     valueLevelDto = await UpdateWhereClausesAsync(valueLevelDto);
+                    ct.ThrowIfCancellationRequested();
                     valueLevelDto.IsWhereClauseEffective = valueLevelDto.WhereClauses?
                         .All(whereClauseDto => whereClauseDto.VariableEntity != null) ?? true;
-                    var changed = MarkDuplicates(_sourceCache.Items);
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.WhereClause));
-                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto);
+                    var changed = _whereClauseDuplicates.Update(valueLevelDto);
+                    MarkValidationDirtySiblings(changed, valueLevelDto);
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.WhereClause));
+                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto, ct);
                     break;
                 }
                 case nameof(ValueLevelDto.Type):
                     valueLevelDto = await UpdateWhereClausesAsync(valueLevelDto);
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Type));
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Length));
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Digits));
+                    ct.ThrowIfCancellationRequested();
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.Type), nameof(ValueLevelDto.Length), nameof(ValueLevelDto.Digits));
                     break;
                 case nameof(ValueLevelDto.Dataset):
                 {
                     var datasetEntity = await _datasetService.GetDatasetByName(valueLevelDto.Dataset);
+                    ct.ThrowIfCancellationRequested();
                     valueLevelDto.DatasetEntity = datasetEntity;
                     valueLevelDto.DatasetId = datasetEntity?.Id ?? 0;
-                    var changed = MarkDuplicates(_sourceCache.Items);
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Dataset), nameof(ValueLevelDto.WhereClause));
-                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto);
+                    var changed = _whereClauseDuplicates.Update(valueLevelDto);
+                    MarkValidationDirtySiblings(changed, valueLevelDto);
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.Dataset), nameof(ValueLevelDto.WhereClause));
+                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto, ct);
                     break;
                 }
                 case nameof(ValueLevelDto.Variable):
                 {
                     var variableEntity = await _variableService.GetVariableByDatasetIdAndVariableNameWithoutError(
                         valueLevelDto.DatasetId, valueLevelDto.Variable);
+                    ct.ThrowIfCancellationRequested();
                     valueLevelDto.VariableEntity = variableEntity;
                     valueLevelDto.VariableId = variableEntity?.Id ?? 0;
-                    var changed = MarkDuplicates(_sourceCache.Items);
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Variable), nameof(ValueLevelDto.WhereClause));
-                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto);
+                    var changed = _whereClauseDuplicates.Update(valueLevelDto);
+                    MarkValidationDirtySiblings(changed, valueLevelDto);
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.Variable), nameof(ValueLevelDto.WhereClause));
+                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto, ct);
                     break;
                 }
                 case nameof(ValueLevelDto.WhereClauses):
                 {
-                    var changed = MarkDuplicates(_sourceCache.Items);
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.WhereClause));
-                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto);
+                    var changed = _whereClauseDuplicates.Update(valueLevelDto);
+                    MarkValidationDirtySiblings(changed, valueLevelDto);
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.WhereClause));
+                    await RevalidateWhereClauseDuplicatesAsync(changed, valueLevelDto, ct);
                     break;
                 }
                 case nameof(ValueLevelDto.Label):
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Label));
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.Label));
                     break;
                 case nameof(ValueLevelDto.Origin):
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Pages));
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.MethodUniqueId));
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.Pages), nameof(ValueLevelDto.MethodUniqueId));
                     break;
                 case nameof(ValueLevelDto.Pages):
                 case nameof(ValueLevelDto.Source):
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Pages));
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.Pages));
                     break;
                 case nameof(ValueLevelDto.Format):
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Format));
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.Format));
                     break;
                 case nameof(ValueLevelDto.MethodUniqueId):
                 {
@@ -243,7 +266,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                         valueLevelDto.MethodId = method.Id;
                         valueLevelDto.MethodUniqueId = method.UniqueId;
                     }
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.MethodUniqueId));
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.MethodUniqueId));
                     break;
                 }
                 case nameof(ValueLevelDto.CommentUniqueId):
@@ -260,14 +283,14 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
                         valueLevelDto.CommentId = comment.Id;
                         valueLevelDto.CommentUniqueId = comment.UniqueId;
                     }
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.CommentUniqueId));
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.CommentUniqueId));
                     break;
                 }
                 case nameof(ValueLevelDto.Length):
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Length));
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.Length));
                     break;
                 case nameof(ValueLevelDto.Digits):
-                    await _validator.ValidateDtoAsync(valueLevelDto, nameof(ValueLevelDto.Digits));
+                    await _validator.ValidateDtoAsync(valueLevelDto, ct, nameof(ValueLevelDto.Digits));
                     break;
                 default:
                     return;
@@ -343,37 +366,27 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         valueLevelDto.PropertyChanged -= ValueLevelDtoOnPropertyChanged;
     }
 
-    private static List<ValueLevelDto> MarkDuplicates(IEnumerable<ValueLevelDto> items)
-    {
-        return items.SyncDuplicates(
-            valueLevel => (
-                Dataset: valueLevel.Dataset?.Trim().ToUpperInvariant() ?? string.Empty,
-                Variable: valueLevel.Variable?.Trim().ToUpperInvariant() ?? string.Empty,
-                WhereClause: valueLevel.WhereClause?.Trim().ToUpperInvariant() ?? string.Empty),
-            valueLevel => valueLevel.IsWhereClauseDuplicate,
-            (valueLevel, isDuplicate) =>
-            {
-                valueLevel.IsWhereClauseDuplicate = isDuplicate;
-                foreach (var whereClause in valueLevel.WhereClauses ?? [])
-                    whereClause.IsDuplicate = isDuplicate;
-            },
-            key => key.Dataset.Length > 0 && key.Variable.Length > 0 && key.WhereClause.Length > 0);
-    }
-
-    private async Task RefreshDuplicatesValidationAsync()
-    {
-        var changed = MarkDuplicates(_sourceCache.Items);
-        await RevalidateWhereClauseDuplicatesAsync(changed);
-    }
-
-    private async Task RevalidateWhereClauseDuplicatesAsync(List<ValueLevelDto> changed, ValueLevelDto? exclude = null)
+    private async Task RevalidateWhereClauseDuplicatesAsync(
+        List<ValueLevelDto> changed,
+        ValueLevelDto? exclude = null,
+        CancellationToken cancellationToken = default)
     {
         foreach (var valueLevel in changed)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (ReferenceEquals(valueLevel, exclude))
                 continue;
-            await _validator.ValidateDtoAsync(valueLevel, nameof(ValueLevelDto.WhereClause));
+            await _validator.ValidateDtoAsync(valueLevel, cancellationToken, nameof(ValueLevelDto.WhereClause));
         }
+    }
+
+    private async Task RevalidateAndPersistWhereClauseDuplicatesAsync(List<ValueLevelDto> changed)
+    {
+        if (changed.Count == 0)
+            return;
+
+        await RevalidateWhereClauseDuplicatesAsync(changed);
+        await PersistUnaffectedValidationSiblingsAsync(changed, _valueLevelService.SaveValueLevelsAsync);
     }
     
     private async Task<ValueLevelDto> UpdateWhereClausesAsync(ValueLevelDto dto)
@@ -592,8 +605,8 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
             }
 
             _sourceCache.AddOrUpdate(entities);
-            await RefreshDuplicatesValidationAsync();
-            HasChanges = false;
+            await RevalidateAndPersistWhereClauseDuplicatesAsync(_whereClauseDuplicates.AddRange(entities));
+            HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
             ValueLevelImportProgress = 100;
             ValueLevelImportProgressText = "Value level import completed";
             _notificationService.Success($"Built and saved {entities.Count} value level(s).");
@@ -626,7 +639,9 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         };
 
         RegisterValueLevelDtoPropertyChanged(valueLevel);
+        _whereClauseDuplicates.Add(valueLevel);
         await _validator.ValidateDtoAsync(valueLevel);
+        valueLevel.HasChanged = true;
         _sourceCache.AddOrUpdate(valueLevel);
         ScrollTarget = valueLevel;
         //MarkDuplicates();
@@ -876,8 +891,8 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         await _valueLevelService.DeleteValueLevelAsync(valueLevelDto);
         UnregisterValueLevelDtoPropertyChanged(valueLevelDto);
         _sourceCache.Remove(valueLevelDto);
-        await RefreshDuplicatesValidationAsync();
-        HasChanges = true;
+        await RevalidateAndPersistWhereClauseDuplicatesAsync(_whereClauseDuplicates.Remove(valueLevelDto));
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _messageService.Success("Value level deleted successfully.");
     }
 
@@ -899,15 +914,13 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (result.Result != DialogButtonResult.OK)
             return;
 
+        await _valueLevelService.DeleteValueLevelsAsync(selectedValueLevels);
         foreach (var valueLevel in selectedValueLevels)
-        {
-            await _valueLevelService.DeleteValueLevelAsync(valueLevel);
             UnregisterValueLevelDtoPropertyChanged(valueLevel);
-        }
 
         _sourceCache.Remove(selectedValueLevels);
-        await RefreshDuplicatesValidationAsync();
-        HasChanges = true;
+        await RevalidateAndPersistWhereClauseDuplicatesAsync(_whereClauseDuplicates.RemoveRange(selectedValueLevels));
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _notificationService.Success($"{selectedValueLevels.Count} value level(s) deleted successfully.");
     }
 
@@ -984,7 +997,8 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
         valueLevel.WhereClauseExist = !string.IsNullOrWhiteSpace(valueLevel.WhereClause);
         _sourceCache.AddOrUpdate(valueLevel);
-        var editChanged = MarkDuplicates(_sourceCache.Items);
+        var editChanged = _whereClauseDuplicates.Update(valueLevel);
+        MarkValidationDirtySiblings(editChanged, valueLevel);
         await _validator.ValidateDtoAsync(valueLevel, nameof(ValueLevelDto.WhereClause));
         await RevalidateWhereClauseDuplicatesAsync(editChanged, valueLevel);
         HasChanges = true;
@@ -996,7 +1010,8 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         valueLevel.WhereClause = string.Empty;
         valueLevel.WhereClauseExist = false;
         valueLevel.WhereClauses = null;
-        var deleteChanged = MarkDuplicates(_sourceCache.Items);
+        var deleteChanged = _whereClauseDuplicates.Update(valueLevel);
+        MarkValidationDirtySiblings(deleteChanged, valueLevel);
         await _validator.ValidateDtoAsync(valueLevel, nameof(ValueLevelDto.WhereClause));
         await RevalidateWhereClauseDuplicatesAsync(deleteChanged, valueLevel);
         HasChanges = true;
@@ -1043,8 +1058,7 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
         if (valueLevel.CodeList == null)
             return;
 
-        var codeListDto = (await _codeListService.GetAllCodeListDtosAsync())
-            .FirstOrDefault(o => o.Id == valueLevel.CodeList.Id);
+        var codeListDto = await _codeListService.GetCodeListDtoAsync(valueLevel.CodeList.Id);
         if (codeListDto == null)
             return;
 
@@ -1394,27 +1408,39 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => ExecuteSaveAsync(async () =>
     {
-        await RefreshDuplicatesValidationAsync();
-
-        var changedValueLevels = ValueLevels.Where(valueLevel => valueLevel.HasChanged).ToList();
-        if (changedValueLevels.Count == 0)
+        var projectId = _currentProjectService.CurrentProject?.Id;
+        var dataType = _currentProjectService.CdiscDataType;
+        if (projectId is null)
             return;
+
+        var changedValueLevels = _sourceCache.Items
+            .Where(valueLevel => valueLevel.HasChanged || valueLevel.Id == 0 || (valueLevel.HasValidationDirty && valueLevel.Id > 0))
+            .ToList();
+        if (changedValueLevels.Count == 0)
+        {
+            HasChanges = false;
+            return;
+        }
 
         foreach (var valueLevel in changedValueLevels)
         {
-            valueLevel.ProjectId = _currentProjectService.CurrentProject?.Id ?? valueLevel.ProjectId;
-            valueLevel.CdiscDataType = _currentProjectService.CdiscDataType;
+            valueLevel.ProjectId = projectId.Value;
+            valueLevel.CdiscDataType = dataType;
             valueLevel.WhereClauseExist = !string.IsNullOrWhiteSpace(valueLevel.WhereClause);
         }
 
+        var snapshots = changedValueLevels
+            .Select(static dto => new DirtySnapshot<ValueLevelDto>(dto, dto.DirtyVersion, dto.ValidationDirtyVersion, dto.Id))
+            .ToList();
+
         await _valueLevelService.SaveValueLevelsAsync(changedValueLevels);
-        HasChanges = false;
+        if (_currentProjectService.CurrentProject?.Id == projectId && _currentProjectService.CdiscDataType == dataType)
+            HasChanges = CommitSavedSnapshots(snapshots, _sourceCache.Items);
+
         _messageService.Success("Value levels saved successfully.");
-        if (_currentProjectService.CurrentProject != null)
-            await LoadValueLevelsAsync();
-    }
+    });
 
     [RelayCommand]
     private async Task DiscardAsync()
@@ -1481,21 +1507,23 @@ public partial class ValueLevelsViewModel : ConfirmNavigationViewModelBase
 
     public async Task LoadValueLevelsAsync(CancellationToken cancellationToken)
     {
-        var dtoList = await Task.Run(async () =>
+        var (dtoList, duplicateSnapshot) = await Task.Run(async () =>
         {
             var valueLevels = await _valueLevelService.GetAllValueLevelDtosAsync();
             cancellationToken.ThrowIfCancellationRequested();
-            MarkDuplicates(valueLevels);
+            var snapshot = _whereClauseDuplicates.BuildSnapshot(valueLevels);
             foreach (var dto in valueLevels)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await _validator.ValidateDtoAsync(dto);
             }
 
-            return valueLevels;
+            return (valueLevels, snapshot);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
+        CancelPendingPropertyValidations();
+        _whereClauseDuplicates.Adopt(duplicateSnapshot);
 
         foreach (var valueLevelDto in _sourceCache.Items)
             UnregisterValueLevelDtoPropertyChanged(valueLevelDto);

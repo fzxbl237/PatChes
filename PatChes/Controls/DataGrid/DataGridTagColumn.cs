@@ -32,6 +32,18 @@ public class DataGridTagColumn : DataGridBoundColumn
         IsReadOnly = true;
     }
 
+    internal string? ResolveTagColorKey(object? rawValue)
+    {
+        if (ColorConverter == null)
+            return null;
+
+        return ColorConverter.Convert(
+            rawValue,
+            typeof(string),
+            ColorConverterParameter,
+            System.Globalization.CultureInfo.CurrentCulture)?.ToString();
+    }
+
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {
         var tag = new AtomTag

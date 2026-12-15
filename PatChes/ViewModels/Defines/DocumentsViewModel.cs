@@ -50,6 +50,24 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
     private bool _isErrorOnly;
 
     private readonly List<DocumentDto> _allDocuments = [];
+    private readonly DuplicateKeyTracker<DocumentDto, string> _uniqueIdDuplicates = new(
+        static document => document.UniqueId?.Trim() ?? string.Empty,
+        static document => document.IsUniqueIdDuplicate,
+        static (document, isDuplicate) => document.IsUniqueIdDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
+    private readonly DuplicateKeyTracker<DocumentDto, string> _titleDuplicates = new(
+        static document => document.Title?.Trim() ?? string.Empty,
+        static document => document.IsTitleDuplicate,
+        static (document, isDuplicate) => document.IsTitleDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
+    private readonly DuplicateKeyTracker<DocumentDto, string> _hrefDuplicates = new(
+        static document => document.Href?.Trim() ?? string.Empty,
+        static document => document.IsHrefDuplicate,
+        static (document, isDuplicate) => document.IsHrefDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
     private IDisposable? _activeProjectRefresh;
     public AvaloniaList<DocumentDto> Documents { get; } = [];
 
@@ -108,33 +126,42 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        Observable.StartAsync(async () =>
+        var propertyName = e.PropertyName!;
+        List<DocumentDto>? uniqueIdChanged = null;
+        List<DocumentDto>? titleChanged = null;
+        List<DocumentDto>? hrefChanged = null;
+        switch (propertyName)
         {
-            switch (e.PropertyName)
+            case nameof(DocumentDto.UniqueId):
+                uniqueIdChanged = _uniqueIdDuplicates.Update(documentDto);
+                MarkValidationDirtySiblings(uniqueIdChanged, documentDto);
+                break;
+            case nameof(DocumentDto.Title):
+                titleChanged = _titleDuplicates.Update(documentDto);
+                MarkValidationDirtySiblings(titleChanged, documentDto);
+                break;
+            case nameof(DocumentDto.Href):
+                hrefChanged = _hrefDuplicates.Update(documentDto);
+                MarkValidationDirtySiblings(hrefChanged, documentDto);
+                break;
+        }
+
+        SchedulePropertyValidation(documentDto, propertyName, async ct =>
+        {
+            switch (propertyName)
             {
                 case nameof(DocumentDto.UniqueId):
-                {
-                    var changed = MarkDuplicates(_allDocuments);
-                    await _validator.ValidateDtoAsync(documentDto, nameof(DocumentDto.UniqueId));
-                    await RevalidateDuplicateChangesAsync(changed, documentDto, nameof(DocumentDto.UniqueId));
+                    await _validator.ValidateDtoAsync(documentDto, ct, nameof(DocumentDto.UniqueId));
+                    await RevalidateDuplicateChangesAsync(uniqueIdChanged, null, null, documentDto, ct);
                     break;
-                }
                 case nameof(DocumentDto.Title):
-                {
-                    var changed = MarkDuplicates(_allDocuments);
-                    await _validator.ValidateDtoAsync(documentDto, nameof(DocumentDto.Title));
-                    await RevalidateDuplicateChangesAsync(changed, documentDto, nameof(DocumentDto.Title));
+                    await _validator.ValidateDtoAsync(documentDto, ct, nameof(DocumentDto.Title));
+                    await RevalidateDuplicateChangesAsync(null, titleChanged, null, documentDto, ct);
                     break;
-                }
                 case nameof(DocumentDto.Href):
-                {
-                    var changed = MarkDuplicates(_allDocuments);
-                    await _validator.ValidateDtoAsync(documentDto, nameof(DocumentDto.Href));
-                    await RevalidateDuplicateChangesAsync(changed, documentDto, nameof(DocumentDto.Href));
+                    await _validator.ValidateDtoAsync(documentDto, ct, nameof(DocumentDto.Href));
+                    await RevalidateDuplicateChangesAsync(null, null, hrefChanged, documentDto, ct);
                     break;
-                }
-                default:
-                    return;
             }
         });
 
@@ -152,61 +179,41 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
         documentDto.PropertyChanged -= DocumentDtoOnPropertyChanged;
     }
 
-    private static (List<DocumentDto> UniqueIdChanged, List<DocumentDto> TitleChanged, List<DocumentDto> HrefChanged)
-        MarkDuplicates(IEnumerable<DocumentDto> items)
-    {
-        var documents = items as IList<DocumentDto> ?? items.ToList();
-        var uniqueIdChanged = documents.SyncDuplicates(
-            document => document.UniqueId?.Trim() ?? string.Empty,
-            document => document.IsUniqueIdDuplicate,
-            (document, isDuplicate) => document.IsUniqueIdDuplicate = isDuplicate,
-            key => key.Length > 0,
-            StringComparer.OrdinalIgnoreCase);
-        var titleChanged = documents.SyncDuplicates(
-            document => document.Title?.Trim() ?? string.Empty,
-            document => document.IsTitleDuplicate,
-            (document, isDuplicate) => document.IsTitleDuplicate = isDuplicate,
-            key => key.Length > 0,
-            StringComparer.OrdinalIgnoreCase);
-        var hrefChanged = documents.SyncDuplicates(
-            document => document.Href?.Trim() ?? string.Empty,
-            document => document.IsHrefDuplicate,
-            (document, isDuplicate) => document.IsHrefDuplicate = isDuplicate,
-            key => key.Length > 0,
-            StringComparer.OrdinalIgnoreCase);
-        return (uniqueIdChanged, titleChanged, hrefChanged);
-    }
-
-    private async Task RefreshDuplicatesValidationAsync()
-    {
-        var changed = MarkDuplicates(_allDocuments);
-        await RevalidateDuplicateChangesAsync(changed);
-    }
-
     private async Task RevalidateDuplicateChangesAsync(
-        (List<DocumentDto> UniqueIdChanged, List<DocumentDto> TitleChanged, List<DocumentDto> HrefChanged) changed,
+        List<DocumentDto>? uniqueIdChanged,
+        List<DocumentDto>? titleChanged,
+        List<DocumentDto>? hrefChanged,
         DocumentDto? exclude = null,
-        string? excludeProperty = null)
+        CancellationToken cancellationToken = default)
     {
-        foreach (var affected in changed.UniqueIdChanged)
+        if (uniqueIdChanged != null)
         {
-            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(DocumentDto.UniqueId)))
-                continue;
-            await _validator.ValidateDtoAsync(affected, nameof(DocumentDto.UniqueId));
+            foreach (var affected in uniqueIdChanged)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(affected, exclude))
+                    await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(DocumentDto.UniqueId));
+            }
         }
 
-        foreach (var affected in changed.TitleChanged)
+        if (titleChanged != null)
         {
-            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(DocumentDto.Title)))
-                continue;
-            await _validator.ValidateDtoAsync(affected, nameof(DocumentDto.Title));
+            foreach (var affected in titleChanged)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(affected, exclude))
+                    await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(DocumentDto.Title));
+            }
         }
 
-        foreach (var affected in changed.HrefChanged)
+        if (hrefChanged != null)
         {
-            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(DocumentDto.Href)))
-                continue;
-            await _validator.ValidateDtoAsync(affected, nameof(DocumentDto.Href));
+            foreach (var affected in hrefChanged)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(affected, exclude))
+                    await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(DocumentDto.Href));
+            }
         }
     }
 
@@ -249,9 +256,15 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
         await _documentService.InsertDocumentAsync(document);
         RegisterDocumentDtoPropertyChanged(document);
         _allDocuments.Add(document);
-        var addChanged = MarkDuplicates(_allDocuments);
+        var uniqueIdChanged = _uniqueIdDuplicates.Add(document);
+        var titleChanged = _titleDuplicates.Add(document);
+        var hrefChanged = _hrefDuplicates.Add(document);
         await _validator.ValidateDtoAsync(document);
-        await RevalidateDuplicateChangesAsync(addChanged, document);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, titleChanged, hrefChanged, document);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(titleChanged).Concat(hrefChanged),
+            _documentService.SaveDocumentsAsync,
+            document);
         RefreshDocuments();
         ScrollTarget = document;
         //HasChanges = true;
@@ -282,11 +295,17 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
         var index = _allDocuments.IndexOf(documentDto);
         if (index >= 0)
             _allDocuments[index] = updatedDocument;
-        var editChanged = MarkDuplicates(_allDocuments);
+        var uniqueIdChanged = _uniqueIdDuplicates.Replace(documentDto, updatedDocument);
+        var titleChanged = _titleDuplicates.Replace(documentDto, updatedDocument);
+        var hrefChanged = _hrefDuplicates.Replace(documentDto, updatedDocument);
         await _validator.ValidateDtoAsync(updatedDocument);
-        await RevalidateDuplicateChangesAsync(editChanged, updatedDocument);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, titleChanged, hrefChanged, updatedDocument);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(titleChanged).Concat(hrefChanged),
+            _documentService.SaveDocumentsAsync,
+            updatedDocument);
         RefreshDocuments();
-        //HasChanges = true;
+        HasChanges = _allDocuments.Any(item => item.HasChanged);
         _messageService.Success("Document updated successfully.");
     }
 
@@ -303,9 +322,15 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
         await _documentService.DeleteDocumentDtoAsync(documentDto, clearReferences.Value);
         UnregisterDocumentDtoPropertyChanged(documentDto);
         _allDocuments.Remove(documentDto);
-        await RefreshDuplicatesValidationAsync();
+        var uniqueIdChanged = _uniqueIdDuplicates.Remove(documentDto);
+        var titleChanged = _titleDuplicates.Remove(documentDto);
+        var hrefChanged = _hrefDuplicates.Remove(documentDto);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, titleChanged, hrefChanged);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(titleChanged).Concat(hrefChanged),
+            _documentService.SaveDocumentsAsync);
         RefreshDocuments();
-        //HasChanges = true;
+        HasChanges = _allDocuments.Any(item => item.HasChanged);
         _messageService.Success("Document deleted successfully.");
     }
 
@@ -327,33 +352,49 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
         if (result.Result != DialogButtonResult.OK)
             return;
 
+        var deletedCount = await _documentService.DeleteDocumentsAsync(selectedDocuments);
+        if (deletedCount == 0)
+            return;
+
         foreach (var document in selectedDocuments)
         {
-            await _documentService.DeleteDocumentDtoAsync(document);
             UnregisterDocumentDtoPropertyChanged(document);
             _allDocuments.Remove(document);
         }
 
-        await RefreshDuplicatesValidationAsync();
+        var uniqueIdChanged = _uniqueIdDuplicates.RemoveRange(selectedDocuments);
+        var titleChanged = _titleDuplicates.RemoveRange(selectedDocuments);
+        var hrefChanged = _hrefDuplicates.RemoveRange(selectedDocuments);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, titleChanged, hrefChanged);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(titleChanged).Concat(hrefChanged),
+            _documentService.SaveDocumentsAsync);
         RefreshDocuments();
+        HasChanges = _allDocuments.Any(item => item.HasChanged);
         _notificationService.Success($"{selectedDocuments.Count} document(s) deleted successfully.");
     }
 
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => ExecuteSaveAsync(async () =>
     {
-        if (_currentProjectService.CurrentProject == null)
+        var projectId = _currentProjectService.CurrentProject?.Id;
+        var dataType = _currentProjectService.CdiscDataType;
+        if (projectId is null)
             return;
 
-        var changedDocuments = _allDocuments.Where(document => document.HasChanged).ToList();
-        if (changedDocuments.Count == 0)
+        var snapshots = CaptureDirtySnapshots(_allDocuments);
+        if (snapshots.Count == 0)
+        {
+            HasChanges = false;
             return;
+        }
 
-        await _documentService.SaveDocumentsAsync(changedDocuments);
-        HasChanges = false;
+        await _documentService.SaveDocumentsAsync(snapshots.Select(static s => s.Dto).ToList());
+        if (_currentProjectService.CurrentProject?.Id == projectId && _currentProjectService.CdiscDataType == dataType)
+            HasChanges = CommitSavedSnapshots(snapshots, _allDocuments);
+
         _messageService.Success("Documents saved successfully.");
-        await LoadDocumentsAsync();
-    }
+    });
 
     [RelayCommand]
     private async Task DiscardAsync()
@@ -409,21 +450,27 @@ public partial class DocumentsViewModel : ConfirmNavigationViewModelBase
 
     public async Task LoadDocumentsAsync(CancellationToken cancellationToken)
     {
-        var dtoList = await Task.Run(async () =>
+        var (dtoList, uniqueIdSnapshot, titleSnapshot, hrefSnapshot) = await Task.Run(async () =>
         {
             var documents = await _documentService.GetAllDocumentDtosAsync();
             cancellationToken.ThrowIfCancellationRequested();
-            MarkDuplicates(documents);
+            var idSnap = _uniqueIdDuplicates.BuildSnapshot(documents);
+            var titleSnap = _titleDuplicates.BuildSnapshot(documents);
+            var hrefSnap = _hrefDuplicates.BuildSnapshot(documents);
             foreach (var document in documents)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await _validator.ValidateDtoAsync(document);
             }
 
-            return documents;
+            return (documents, idSnap, titleSnap, hrefSnap);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
+        CancelPendingPropertyValidations();
+        _uniqueIdDuplicates.Adopt(uniqueIdSnapshot);
+        _titleDuplicates.Adopt(titleSnapshot);
+        _hrefDuplicates.Adopt(hrefSnapshot);
 
         foreach (var documentDto in _allDocuments)
             UnregisterDocumentDtoPropertyChanged(documentDto);

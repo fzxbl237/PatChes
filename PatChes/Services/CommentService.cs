@@ -116,15 +116,18 @@ public class CommentService(ISqlSugarClient sqlSugar, IIssueService issueService
 
     public async Task<int> SaveCommentsAsync(List<CommentDto> comments)
     {
-        var list = comments.Select(static dto => dto.ToEntity()).ToList();
-        var x = await sqlSugar.Storageable(list).ToStorageAsync();
-        var res1 = await x.AsInsertable.ExecuteCommandAsync();
-        var res2 = await x.AsUpdateable.ExecuteCommandAsync();
-
-        await issueService.SyncIssuesAsync(comments, nameof(CommentDto), dto => dto.Id);
-
-        await lookupStore.RefreshAsync(LookupKind.Comment);
-        return res1 + res2;
+        var columns = new[]
+        {
+            "UniqueId", "Description", "DocumentId", "DocumentUniqueId", "Pages", "HasErrors"
+        };
+        var saved = await SqliteMetadataBatchSave.SaveAsync(
+            sqlSugar, currentProjectService, "Comment", comments, columns,
+            static row =>
+            [row.UniqueId, row.Description, row.DocumentId, row.DocumentUniqueId, row.Pages, row.HasErrors],
+            issueService: issueService);
+        if (saved > 0)
+            await lookupStore.RefreshAsync(LookupKind.Comment);
+        return saved;
     }
 
     // TODO: Value Level
@@ -194,48 +197,81 @@ public class CommentService(ISqlSugarClient sqlSugar, IIssueService issueService
 
     public async Task<int> DeleteCommentAsync(Comment? comment, bool clearReferences = true)
     {
-        var res = 0;
-        if (comment == null) return res;
-        res = await sqlSugar.Deleteable<Comment>(comment).ExecuteCommandAsync();
-        if (clearReferences)
+        if (comment == null)
+            return 0;
+
+        return await DeleteCommentsAsync([comment], new Dictionary<int, bool> { [comment.Id] = clearReferences });
+    }
+
+    public async Task<int> DeleteCommentsAsync(IReadOnlyList<Comment> comments, IReadOnlyDictionary<int, bool>? clearReferencesById = null)
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var ids = ReferenceDeletionBatch.NormalizeIds(comments
+            .Where(comment => comment.CdiscDataType == dataType &&
+                              (comment.ProjectId == 0 || comment.ProjectId == projectId))
+            .Select(comment => comment.Id));
+        if (projectId <= 0 || ids.Count == 0)
+            return 0;
+
+        var deleted = await ReferenceDeletionBatch.ExecuteInProjectTransactionAsync(sqlSugar, async projectDb =>
         {
-            var datasets = await sqlSugar.Queryable<Dataset>()
-                .Where(x => x.ProjectId == comment.ProjectId
-                            && x.CdiscDataType == comment.CdiscDataType
-                            && x.CommentId == comment.Id)
-                .ToListAsync();
-            foreach (var dataset in datasets)
+            var total = 0;
+            foreach (var batch in ReferenceDeletionBatch.ChunkIds(ids))
             {
-                dataset.CommentId = 0;
-                dataset.CommentUniqueId = string.Empty;
+                var validIds = await projectDb.Queryable<Comment>()
+                    .Where(comment => comment.ProjectId == projectId && comment.CdiscDataType == dataType &&
+                                      batch.Contains(comment.Id))
+                    .Select(comment => comment.Id)
+                    .ToListAsync();
+                if (validIds.Count == 0)
+                    continue;
+
+                var clearIds = validIds.Where(id => ReferenceDeletionBatch.ShouldClearReferences(clearReferencesById, id)).ToList();
+                foreach (var referenceBatch in ReferenceDeletionBatch.ChunkIds(clearIds))
+                {
+                    if (referenceBatch.Count == 0)
+                        continue;
+                    await projectDb.Updateable<Dataset>()
+                        .SetColumns(dataset => new Dataset { CommentId = 0, CommentUniqueId = string.Empty })
+                        .Where(dataset => dataset.ProjectId == projectId && dataset.CdiscDataType == dataType &&
+                                          referenceBatch.Contains(dataset.CommentId))
+                        .ExecuteCommandAsync();
+                    await projectDb.Updateable<Variable>()
+                        .SetColumns(variable => new Variable { CommentId = 0, CommentUniqueId = string.Empty })
+                        .Where(variable => variable.ProjectId == projectId && variable.CdiscDataType == dataType &&
+                                           referenceBatch.Contains(variable.CommentId))
+                        .ExecuteCommandAsync();
+                    await projectDb.Updateable<CodeList>()
+                        .SetColumns(codeList => new CodeList { CommentId = 0, CommentUniqueId = string.Empty })
+                        .Where(codeList => codeList.ProjectId == projectId && codeList.CdiscDataType == dataType &&
+                                           referenceBatch.Contains(codeList.CommentId))
+                        .ExecuteCommandAsync();
+                    await projectDb.Updateable<Term>()
+                        .SetColumns(term => new Term { CommentId = 0 })
+                        .Where(term => term.ProjectId == projectId && term.CdiscDataType == dataType &&
+                                       referenceBatch.Contains(term.CommentId))
+                        .ExecuteCommandAsync();
+                    await projectDb.Updateable<ValueLevel>()
+                        .SetColumns(valueLevel => new ValueLevel { CommentId = 0, CommentUniqueId = string.Empty })
+                        .Where(valueLevel => valueLevel.ProjectId == projectId && valueLevel.CdiscDataType == dataType &&
+                                             referenceBatch.Contains(valueLevel.CommentId))
+                        .ExecuteCommandAsync();
+                }
+                await projectDb.Deleteable<Issue>()
+                    .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                    issue.EntityType == nameof(CommentDto) && validIds.Contains(issue.EntityId))
+                    .ExecuteCommandAsync();
+                total += await projectDb.Deleteable<Comment>()
+                    .Where(comment => comment.ProjectId == projectId && comment.CdiscDataType == dataType &&
+                                      validIds.Contains(comment.Id))
+                    .ExecuteCommandAsync();
             }
-            await sqlSugar.Updateable(datasets).ExecuteCommandAsync();
-            var variables = await sqlSugar.Queryable<Variable>()
-                .Where(x => x.ProjectId == comment.ProjectId
-                            && x.CdiscDataType == comment.CdiscDataType
-                            && x.CommentId == comment.Id)
-                .ToListAsync();
-            foreach (var variable in variables)
-            {
-                variable.CommentId = 0;
-                variable.CommentUniqueId = string.Empty;
-            }
-            await sqlSugar.Updateable(variables).ExecuteCommandAsync();
-            await sqlSugar.Updateable<CodeList>()
-                .SetColumns(x => new CodeList { CommentId = 0, CommentUniqueId = string.Empty })
-                .Where(x => x.ProjectId == comment.ProjectId && x.CdiscDataType == comment.CdiscDataType && x.CommentId == comment.Id)
-                .ExecuteCommandAsync();
-            await sqlSugar.Updateable<Term>()
-                .SetColumns(x => new Term { CommentId = 0 })
-                .Where(x => x.ProjectId == comment.ProjectId && x.CdiscDataType == comment.CdiscDataType && x.CommentId == comment.Id)
-                .ExecuteCommandAsync();
-            await sqlSugar.Updateable<ValueLevel>()
-                .SetColumns(x => new ValueLevel { CommentId = 0, CommentUniqueId = string.Empty })
-                .Where(x => x.ProjectId == comment.ProjectId && x.CdiscDataType == comment.CdiscDataType && x.CommentId == comment.Id)
-                .ExecuteCommandAsync();
-        }
-        await lookupStore.RefreshAsync(LookupKind.Comment);
-        return res;
+            return total;
+        });
+
+        if (deleted > 0)
+            await lookupStore.RefreshAsync(LookupKind.Comment);
+        return deleted;
     }
 
     public async Task<Comment> InsertCommentAsync(Comment comment)

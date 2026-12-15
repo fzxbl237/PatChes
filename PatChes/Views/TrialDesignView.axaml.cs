@@ -48,7 +48,7 @@ public partial class TrialDesignView : UserControl, IView
     public TrialDesignView()
     {
         InitializeComponent();
-        TrialDesignGrid.ContextRequested += OnRowContextRequested;
+        TrialDesignGrid.RowContextRequested += OnRowContextRequested;
         TrialDesignGrid.RowReordered += OnRowReordered;
     }
 
@@ -58,16 +58,14 @@ public partial class TrialDesignView : UserControl, IView
             _editor?.HandleRowReordered(row);
     }
 
-    private void OnRowContextRequested(object? sender, ContextRequestedEventArgs e)
+    private void OnRowContextRequested(object? sender, DataGridRowContextRequestedEventArgs e)
     {
-        if (_editor is not { IsReady: true } editor || e.Source is not Visual source ||
-            (source as DataGridRow ?? source.FindAncestorOfType<DataGridRow>()) is not { DataContext: TrialDesignRow row } target ||
-            target.OwningGrid != TrialDesignGrid)
+        if (_editor is not { IsReady: true } editor || e.Item is not TrialDesignRow row)
             return;
 
         var menu = new AtomContextMenu
         {
-            Placement = e.TryGetPosition(null, out _) ? PlacementMode.Pointer : PlacementMode.Bottom
+            Placement = e.OriginalEvent.TryGetPosition(null, out _) ? PlacementMode.Pointer : PlacementMode.Bottom
         };
         menu.Items.Add(new AtomMenuItem
         {
@@ -85,7 +83,7 @@ public partial class TrialDesignView : UserControl, IView
         };
         delete.Bind(AtomMenuItem.ForegroundProperty, new DynamicResourceExtension(SharedTokenKind.ColorError));
         menu.Items.Add(delete);
-        menu.Open(target);
+        menu.Open(e.PlacementTarget);
         e.Handled = true;
     }
 
@@ -122,9 +120,23 @@ public sealed class TrialDesignChoiceColumn : DataGridTextColumn
     internal override bool CanEditItem(object? dataItem) => base.CanEditItem(dataItem) &&
         dataItem is TrialDesignRow row && (IsValue || !row.IsRequired);
 
+    internal override DataGridCellIconKind GetCellTrailingIcon(object? dataItem) =>
+        IsValue && dataItem is TrialDesignRow row
+            ? row.IsDurationValue
+                ? DataGridCellIconKind.Clock
+                : row.IsDateValue
+                    ? DataGridCellIconKind.Calendar
+                    : row.ValueKind == TrialDesignValueKind.Text && row.HasValueOptions
+                        ? DataGridCellIconKind.ChevronDown
+                        : DataGridCellIconKind.None
+            : DataGridCellIconKind.None;
+
+    internal override bool ShouldBeginEditOnSingleClick(object? dataItem, double localX, double cellWidth) =>
+        IsValue && dataItem is TrialDesignRow row && (row.HasValueOptions || row.IsDurationValue || row.IsDateValue) &&
+        localX >= Math.Max(0, cellWidth - 28);
+
     internal override bool ShouldBeginEditOnSingleClick(DataGridCell cell, PointerPressedEventArgs e) =>
-        IsValue && cell.DataItem is TrialDesignRow row && (row.HasValueOptions || row.IsDurationValue || row.IsDateValue) &&
-        e.GetPosition(cell).X >= Math.Max(0, cell.Bounds.Width - 28);
+        ShouldBeginEditOnSingleClick(cell.DataItem, e.GetPosition(cell).X, cell.Bounds.Width);
 
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {
@@ -762,9 +774,17 @@ public sealed class TrialDesignChoiceColumn : DataGridTextColumn
 
 public sealed class TrialDesignValueCodeColumn : DataGridTextColumn
 {
+    internal override DataGridCellIconKind GetCellTrailingIcon(object? dataItem) =>
+        dataItem is TrialDesignRow { HasAsyncValueOptions: true }
+            ? DataGridCellIconKind.ChevronDown
+            : DataGridCellIconKind.None;
+
+    internal override bool ShouldBeginEditOnSingleClick(object? dataItem, double localX, double cellWidth) =>
+        dataItem is TrialDesignRow { HasAsyncValueOptions: true } &&
+        localX >= Math.Max(0, cellWidth - 28);
+
     internal override bool ShouldBeginEditOnSingleClick(DataGridCell cell, PointerPressedEventArgs e) =>
-        cell.DataItem is TrialDesignRow { HasAsyncValueOptions: true } &&
-        e.GetPosition(cell).X >= Math.Max(0, cell.Bounds.Width - 28);
+        ShouldBeginEditOnSingleClick(cell.DataItem, e.GetPosition(cell).X, cell.Bounds.Width);
 
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {
@@ -1022,9 +1042,17 @@ public sealed class TrialDesignValueCodeColumn : DataGridTextColumn
 
 public sealed class TrialDesignVersionColumn : DataGridComboBoxColumn
 {
+    internal override DataGridCellIconKind GetCellTrailingIcon(object? dataItem) =>
+        dataItem is TrialDesignRow { HasVersionOptions: true }
+            ? DataGridCellIconKind.ChevronDown
+            : DataGridCellIconKind.None;
+
+    internal override bool ShouldBeginEditOnSingleClick(object? dataItem, double localX, double cellWidth) =>
+        dataItem is TrialDesignRow { HasVersionOptions: true } &&
+        localX >= Math.Max(0, cellWidth - 28);
+
     internal override bool ShouldBeginEditOnSingleClick(DataGridCell cell, PointerPressedEventArgs e) =>
-        cell.DataItem is TrialDesignRow { HasVersionOptions: true } &&
-        e.GetPosition(cell).X >= Math.Max(0, cell.Bounds.Width - 28);
+        ShouldBeginEditOnSingleClick(cell.DataItem, e.GetPosition(cell).X, cell.Bounds.Width);
 
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {

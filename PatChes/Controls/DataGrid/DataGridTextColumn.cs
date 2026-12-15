@@ -32,6 +32,16 @@ public class DataGridTextColumn : DataGridBoundColumn
 
     public DataGridTextColumn() { BindingTarget = TextBox.TextProperty; }
 
+    internal override double GetCellFontSize() => FontSize;
+
+    internal override FontWeight GetCellFontWeight() => FontWeight;
+
+    internal override IBrush GetCellForeground() => Foreground ?? DefaultCellTextForeground;
+
+    internal override TextTrimming GetCellTextTrimming() => TextTrimming;
+
+    internal override bool ShowCellToolTip => ShowToolTip;
+
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {
         var trimming = this.TextTrimming;

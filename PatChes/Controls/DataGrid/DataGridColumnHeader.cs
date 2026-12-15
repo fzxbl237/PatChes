@@ -47,7 +47,8 @@ public class DataGridColumnHeader : Control
     private const double FilterButtonGap = 6;
     private const double FilterIconSize = 14;
     private const double HeaderTextLeftMargin = 4;
-    private const double HeaderTextRightMargin = 4;
+    private const double HeaderTextRightMargin = 4;
+    internal const double HeaderHorizontalPadding = HeaderTextLeftMargin + HeaderTextRightMargin;
     private const double MinimumHeaderTextWidth = 20;
 
     private const string FunnelGeometry =
@@ -78,7 +79,7 @@ public class DataGridColumnHeader : Control
     /// <summary>
     /// 表头里除文字以外必须占用的宽度：右侧筛选按钮、它左侧的分隔线，以及按钮与文字之间的间距。
     /// </summary>
-    private static double GetHeaderDecorationsWidth(DataGridColumn? column)
+    internal static double GetHeaderDecorationsWidth(DataGridColumn? column)
     {
         bool showsFilterButton = column?.IsFilterable == true && column is not DataGridCheckBoxColumn;
         return showsFilterButton ? FilterButtonWidth + IndicatorLineWidth + FilterButtonGap : 0;
@@ -228,6 +229,59 @@ public class DataGridColumnHeader : Control
         SyncSeparators();
     }
 
+    internal void BindColumn(DataGridColumn column)
+    {
+        OwningColumn = column;
+        _isMouseOverFilterButton = false;
+        _isResizing = false;
+        if (_root == null)
+            return;
+
+        if (column is DataGridCheckBoxColumn checkBoxColumn)
+        {
+            if (_headerCheckBox == null)
+            {
+                _headerCheckBox = new AtomCheckBox
+                {
+                    IsThreeState = true,
+                    IsHitTestVisible = false,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                };
+            }
+            _headerCheckBox.IsChecked = checkBoxColumn.DataGridOwner?.GetCheckBoxColumnState(checkBoxColumn);
+            _root.Child = _headerCheckBox;
+        }
+        else
+        {
+            if (_headerText == null)
+            {
+                _headerText = new TextBlock
+                {
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                    FontWeight = FontWeight.SemiBold,
+                    FontSize = 13,
+                    Foreground = ThemeBrushes.Text,
+                    Margin = new Thickness(HeaderTextLeftMargin, 0, HeaderTextRightMargin, 0),
+                };
+            }
+            _headerText.Text = column.Header ?? "";
+            _root.Child = _headerText;
+        }
+
+        SyncMinimumHeaderWidth();
+        SyncHeaderTextMargin();
+        SyncFilterIcon();
+        SyncSeparators();
+    }
+
+    internal void SyncHeaderText()
+    {
+        if (_headerText != null)
+            _headerText.Text = OwningColumn?.Header ?? "";
+    }
+
     internal void SyncSeparators()
     {
         if (_root == null) return;
@@ -319,6 +373,13 @@ public class DataGridColumnHeader : Control
 
         if (_resizeIndicator != null && pos.X > w - ResizeRegionWidth)
         {
+            if (e.ClickCount >= 2 && pt.Properties.IsLeftButtonPressed)
+            {
+                OwningColumn.DataGridOwner?.AutoFitColumn(OwningColumn);
+                e.Handled = true;
+                return;
+            }
+
             _isResizing = true;
             _resizeStartX = e.GetPosition(OwningColumn.DataGridOwner).X;
             _resizeStartWidth = OwningColumn.GetEffectiveWidth();

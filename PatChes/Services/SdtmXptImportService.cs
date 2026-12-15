@@ -18,8 +18,107 @@ using SqlSugar;
 
 namespace PatChes.Services;
 
+internal interface IXptPreviewReader
+{
+    Task<XptPreview?> OpenPreviewAsync(ProjectFile file, CancellationToken cancellationToken);
+}
+
+// Only metadata survives between requests. Each worker owns its cursor, including on cancellation.
+internal sealed class XptPreview(
+    IReadOnlyList<string> columns, int count, Func<CancellationToken, SasTransportDataSource> open)
+{
+    public IReadOnlyList<string> Columns => columns;
+    public int Count => count;
+
+    public Task<string?[][]> ReadPageAsync(int start, int size, IReadOnlyList<int>? indices, CancellationToken token) =>
+        Task.Run(() =>
+        {
+            using var reader = open(token);
+            var rows = new string?[size][];
+            for (var offset = 0; offset < size;)
+            {
+                token.ThrowIfCancellationRequested();
+                // Adjacent hits in a filtered view still need only one seek.
+                var first = indices?[start + offset] ?? start + offset;
+                var length = 1;
+                while (offset + length < size && (indices == null || indices[start + offset + length] == first + length))
+                    length++;
+                var records = reader.ReadRecordsAt(first, length);
+                if (records.Count != length)
+                    throw new EndOfStreamException("XPT 文件已更改，请重新打开");
+                foreach (var record in records)
+                {
+                    token.ThrowIfCancellationRequested();
+                    rows[offset++] = FormatRow(record, columns);
+                }
+            }
+            return rows;
+        }, token);
+
+    public Task<List<int>> FilterAsync(IReadOnlyDictionary<int, IReadOnlySet<string>> filters, CancellationToken token) =>
+        Task.Run(() =>
+        {
+            var hits = new List<int>();
+            Scan(filters, (index, _) => hits.Add(index), token);
+            return hits;
+        }, token);
+
+    public Task<IReadOnlyList<string>> GetFilterValuesAsync(int column,
+        IReadOnlyDictionary<int, IReadOnlySet<string>> filters, CancellationToken token) =>
+        Task.Run<IReadOnlyList<string>>(() =>
+        {
+            var values = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            Scan(filters, (_, record) => values.Add(FormatValue(record, columns[column]) ?? string.Empty), token);
+            return values.OrderBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray();
+        }, token);
+
+    private void Scan(IReadOnlyDictionary<int, IReadOnlySet<string>> filters, Action<int, IDataRecord> visit,
+        CancellationToken token)
+    {
+        using var reader = open(token);
+        var conditions = filters.Select(pair => (Name: columns[pair.Key], Values: pair.Value)).ToArray();
+        var index = 0;
+        while (reader.HasRecords)
+        {
+            token.ThrowIfCancellationRequested();
+            var records = reader.GetRecords(128);
+            if (records.Count == 0)
+                break;
+            foreach (var record in records)
+            {
+                token.ThrowIfCancellationRequested();
+                var matches = true;
+                foreach (var (name, values) in conditions)
+                {
+                    if (values.Contains(FormatValue(record, name) ?? string.Empty))
+                        continue;
+                    matches = false;
+                    break;
+                }
+                if (matches)
+                    visit(index, record);
+                index++;
+            }
+        }
+    }
+
+    internal static string?[] FormatRow(IDataRecord record, IReadOnlyList<string> names)
+    {
+        var row = new string?[names.Count];
+        for (var index = 0; index < names.Count; index++)
+            row[index] = FormatValue(record, names[index]);
+        return row;
+    }
+
+    private static string? FormatValue(IDataRecord record, string name)
+    {
+        var entry = record.GetValue(name);
+        return entry?.HasValue == true ? entry.ToString() : null;
+    }
+}
+
 public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarClient sqlSugar)
-    : ISdtmXptImportService
+    : ISdtmXptImportService, IXptPreviewReader
 {
     private const int BatchSize = 256;
     private static readonly string[] ValueLevelSuffixes = ["ORRES", "ORRESU", "STRESN", "STRESC", "STRESU"];
@@ -98,6 +197,18 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             cancellationToken);
     }
 
+    Task<XptPreview?> IXptPreviewReader.OpenPreviewAsync(ProjectFile file, CancellationToken cancellationToken) =>
+        Task.Run<XptPreview?>(() =>
+        {
+            using var reader = TryOpenDataSource(file, new DataEntryFactory(), cancellationToken);
+            if (reader is null)
+                return null;
+
+            var columns = reader.GetVariables().Select(name => name.ToUpperInvariant()).ToArray();
+            return new XptPreview(columns, reader.GetObservationCount(),
+                token => OpenDataSource(file, new DataEntryFactory(), token));
+        }, cancellationToken);
+
     public async Task<SdtmXptDataResult?> ReadDataAsync(
         ProjectFile file,
         CancellationToken cancellationToken = default)
@@ -122,30 +233,12 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         IReadOnlyList<SdtmXptValueLevelDimensionRequest> requests,
         CancellationToken cancellationToken)
     {
-        if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
-            return null;
-
         var factory = new DataEntryFactory();
-        using var dataSource = OpenDataSource(file, factory, cancellationToken);
-        var variableNames = dataSource.GetVariables().ToList();
-        var states = new List<ValueLevelDimensionState>();
-        foreach (var request in requests)
-        {
-            var sourceVariableName = variableNames.FirstOrDefault(name =>
-                string.Equals(name, request.VariableName, StringComparison.OrdinalIgnoreCase));
-            if (string.IsNullOrWhiteSpace(sourceVariableName))
-                continue;
-
-            states.Add(new ValueLevelDimensionState(
-                request.Key,
-                sourceVariableName,
-                string.Equals(
-                    (string?)dataSource.GetVariableProperty(sourceVariableName, VariableProperty.Type),
-                    "Char",
-                    StringComparison.OrdinalIgnoreCase),
-                Convert.ToInt32(dataSource.GetVariableProperty(sourceVariableName, VariableProperty.Length) ?? 0),
-                request.OrGroups));
-        }
+        using var dataSource = TryOpenDataSource(file, factory, cancellationToken);
+        if (dataSource is null)
+            return null;
+        dataSource.GetVariables();
+        var matcher = new ValueLevelMatcher(dataSource.Details.Variables, requests, factory, cancellationToken);
 
         while (dataSource.HasRecords)
         {
@@ -157,29 +250,20 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             foreach (var record in records)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                foreach (var state in states)
-                {
-                    if (!state.Matches(record))
-                        continue;
-
-                    state.Add(
-                        record.DefinesVariable(state.VariableName) ? record.GetValue(state.VariableName) : null,
-                        factory);
-                }
+                matcher.Add(record);
             }
         }
 
-        return states.ToDictionary(state => state.Key, state => state.Build(), StringComparer.Ordinal);
+        return matcher.Build();
     }
 
     private SdtmXptDataResult? ReadDataCore(
         ProjectFile file,
         CancellationToken cancellationToken)
     {
-        if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
+        using var dataSource = TryOpenDataSource(file, new DataEntryFactory(), cancellationToken);
+        if (dataSource is null)
             return null;
-
-        using var dataSource = OpenDataSource(file, new DataEntryFactory(), cancellationToken);
         var columns = dataSource.GetVariables().Select(name => name.ToUpperInvariant()).ToArray();
         var rows = new List<IReadOnlyList<string?>>();
         while (dataSource.HasRecords)
@@ -192,13 +276,7 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             foreach (var record in records)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var row = new string?[columns.Length];
-                for (var index = 0; index < columns.Length; index++)
-                {
-                    var entry = record.GetValue(columns[index]);
-                    row[index] = entry?.HasValue == true ? entry.ToString() : null;
-                }
-                rows.Add(row);
+                rows.Add(XptPreview.FormatRow(record, columns));
             }
         }
 
@@ -210,11 +288,10 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         string variableName,
         CancellationToken cancellationToken)
     {
-        if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
-            return [];
-
         var factory = new DataEntryFactory();
-        using var dataSource = OpenDataSource(file, factory, cancellationToken);
+        using var dataSource = TryOpenDataSource(file, factory, cancellationToken);
+        if (dataSource is null)
+            return [];
         var sourceVariableName = dataSource.GetVariables()
             .FirstOrDefault(name => string.Equals(name, variableName, StringComparison.OrdinalIgnoreCase));
         if (string.IsNullOrWhiteSpace(sourceVariableName))
@@ -250,11 +327,10 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         string decodedValueVariableName,
         CancellationToken cancellationToken)
     {
-        if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
-            return new Dictionary<string, string?>(StringComparer.Ordinal);
-
         var factory = new DataEntryFactory();
-        using var dataSource = OpenDataSource(file, factory, cancellationToken);
+        using var dataSource = TryOpenDataSource(file, factory, cancellationToken);
+        if (dataSource is null)
+            return new Dictionary<string, string?>(StringComparer.Ordinal);
         var variables = dataSource.GetVariables().ToList();
         var sourceVariableName = variables.FirstOrDefault(name =>
             string.Equals(name, variableName, StringComparison.OrdinalIgnoreCase));
@@ -313,13 +389,12 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         IProgress<SdtmXptImportProgress>? progress,
         CancellationToken cancellationToken)
     {
-        if (!liteDatabase.FileStorage.Exists(file.StorageId.ToString()))
-            return null;
-
         var factory = new DataEntryFactory();
         long bytesRead = 0;
-        using var dataSource = OpenDataSource(file, factory, cancellationToken,
+        using var dataSource = TryOpenDataSource(file, factory, cancellationToken,
             progress == null ? null : position => bytesRead = Math.Max(bytesRead, position));
+        if (dataSource is null)
+            return null;
         var name = dataSource.Name;
         var variableNames = dataSource.GetVariables().Select(name => name.ToUpperInvariant()).ToList();
         var requestedDistinct = options.DistinctVariableNames?.ToHashSet(StringComparer.OrdinalIgnoreCase)
@@ -396,6 +471,39 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
             valueLevelAccumulator?.Build() ?? []);
     }
 
+    private SasTransportDataSource? TryOpenDataSource(
+        ProjectFile file,
+        DataEntryFactory factory,
+        CancellationToken cancellationToken,
+        Action<long>? reportPosition = null)
+    {
+        var storageId = file.StorageId.ToString();
+        var options = SourceOptions.FromFile(file.FileName, type: SourceType.SasTransport);
+        var initialStream = LiteDbFileStorage.TryOpenRead(liteDatabase, storageId, cancellationToken, reportPosition);
+        if (initialStream is null)
+            return null;
+
+        var consumedInitial = false;
+        try
+        {
+            return new SasTransportDataSource(options, factory, () =>
+            {
+                if (!consumedInitial)
+                {
+                    consumedInitial = true;
+                    return initialStream;
+                }
+                return LiteDbFileStorage.OpenRead(liteDatabase, storageId, cancellationToken, reportPosition);
+            });
+        }
+        catch
+        {
+            if (!consumedInitial)
+                initialStream.Dispose();
+            throw;
+        }
+    }
+
     private SasTransportDataSource OpenDataSource(
         ProjectFile file,
         DataEntryFactory factory,
@@ -404,14 +512,8 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
     {
         var storageId = file.StorageId.ToString();
         var options = SourceOptions.FromFile(file.FileName, type: SourceType.SasTransport);
-        return new SasTransportDataSource(options, factory, () =>
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var stream = liteDatabase.FileStorage.OpenRead(storageId);
-            return cancellationToken.CanBeCanceled || reportPosition != null
-                ? new ImportReadStream(stream, cancellationToken, reportPosition)
-                : stream;
-        });
+        return new SasTransportDataSource(options, factory,
+            () => LiteDbFileStorage.OpenRead(liteDatabase, storageId, cancellationToken, reportPosition));
     }
 
     private static void ReportProgress(
@@ -449,12 +551,221 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         _ => null
     };
 
+    // One plan per XPT scan. Groups are OR alternatives, conditions in each group are ANDed.
+    internal sealed class ValueLevelMatcher
+    {
+        private readonly DataEntryFactory _factory;
+        private readonly List<ValueLevelDimensionState> _states = [];
+        private readonly Dictionary<Column, Dictionary<string, List<Group>>> _indexes = [];
+        private readonly List<Group> _fallback = [];
+        private long _row;
+
+        public ValueLevelMatcher(IReadOnlyList<VariableDetails> variables,
+            IReadOnlyList<SdtmXptValueLevelDimensionRequest> requests, DataEntryFactory factory,
+            CancellationToken cancellationToken = default)
+        {
+            _factory = factory;
+            var metadata = variables.ToDictionary(v => v.Name, StringComparer.OrdinalIgnoreCase);
+            var columns = new Dictionary<string, Column>(StringComparer.OrdinalIgnoreCase);
+            var groups = new List<Group>();
+            var frequencies = new Dictionary<Column, Dictionary<string, int>>();
+            foreach (var request in requests)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (string.IsNullOrWhiteSpace(request.VariableName) ||
+                    !metadata.TryGetValue(request.VariableName, out var variable))
+                    continue;
+
+                var state = new ValueLevelDimensionState(request.Key, variable.Name,
+                    string.Equals(variable.Type, "Char", StringComparison.OrdinalIgnoreCase), variable.Length ?? 0);
+                _states.Add(state);
+                var target = Bind(variable.Name);
+                foreach (var group in request.OrGroups)
+                {
+                    var conditions = new List<Condition>(group.Count);
+                    foreach (var comparison in group)
+                    {
+                        var column = Bind(comparison.VariableName);
+                        var condition = new Condition(column, comparison);
+                        conditions.Add(condition);
+                        if (!condition.CanIndex)
+                            continue;
+
+                        if (!frequencies.TryGetValue(column, out var counts))
+                            frequencies[column] = counts = new(StringComparer.OrdinalIgnoreCase);
+                        foreach (var value in condition.Values!)
+                            counts[value] = counts.GetValueOrDefault(value) + 1;
+                    }
+                    groups.Add(new Group(state, target, conditions));
+                }
+            }
+
+            // CAT often precedes TESTCD but is shared by most requests. Pick the least
+            // shared EQ/IN per group, without expanding products of multiple IN lists.
+            foreach (var group in groups)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var anchor = group.Conditions.Where(c => c.CanIndex)
+                    .MinBy(c => c.Values!.Sum(value => (long)frequencies[c.Column][value]));
+                if (anchor == null)
+                {
+                    _fallback.Add(group);
+                    continue;
+                }
+
+                group.Conditions.Remove(anchor);
+                if (!_indexes.TryGetValue(anchor.Column, out var index))
+                    _indexes[anchor.Column] = index = new(StringComparer.OrdinalIgnoreCase);
+                foreach (var value in anchor.Values!)
+                {
+                    if (!index.TryGetValue(value, out var candidates))
+                        index[value] = candidates = [];
+                    candidates.Add(group);
+                }
+            }
+
+            Column Bind(string name)
+            {
+                if (!columns.TryGetValue(name, out var column))
+                    columns[name] = column = new Column(name);
+                return column;
+            }
+        }
+
+        public void Add(IDataRecord record)
+        {
+            _row++;
+            foreach (var (column, index) in _indexes)
+            {
+                column.Read(record, _row);
+                if (column.Text != null && index.TryGetValue(column.Text, out var candidates))
+                    Match(record, candidates);
+            }
+            Match(record, _fallback);
+        }
+
+        private void Match(IDataRecord record, List<Group> candidates)
+        {
+            foreach (var group in candidates)
+            {
+                var state = group.State;
+                if (state.LastMatchedRow == _row || !group.Matches(record, _row))
+                    continue;
+
+                state.LastMatchedRow = _row;
+                state.Add(group.Target.Read(record, _row), _factory);
+            }
+        }
+
+        public IReadOnlyDictionary<string, SdtmXptValueLevelDimension> Build() =>
+            _states.ToDictionary(state => state.Key, state => state.Build(), StringComparer.Ordinal);
+
+        private sealed record Group(ValueLevelDimensionState State, Column Target, List<Condition> Conditions)
+        {
+            public bool Matches(IDataRecord record, long row)
+            {
+                foreach (var condition in Conditions)
+                    if (!condition.Matches(record, row))
+                        return false;
+                return true;
+            }
+        }
+
+        // Use the scan ordinal, not record.Id. No per-row dictionary or full cache clear.
+        private sealed class Column(string name)
+        {
+            private long _row;
+            private DataEntry? _entry;
+            public string? Text { get; private set; }
+            public bool NeedsNumber { get; set; }
+            public decimal? Number { get; private set; }
+
+            public DataEntry? Read(IDataRecord record, long row)
+            {
+                if (_row != row)
+                {
+                    _row = row;
+                    _entry = record.DefinesVariable(name) ? record.GetValue(name) : null;
+                    var text = _entry?.HasValue == true ? _entry.ToString().Trim() : null;
+                    Text = string.IsNullOrEmpty(text) ? null : text;
+                    if (NeedsNumber)
+                        Number = ParseNumber(Text);
+                }
+                return _entry;
+            }
+        }
+
+        private static decimal? ParseNumber(string? text) =>
+            decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : null;
+
+        private sealed class Condition
+        {
+            private readonly string _op;
+            private readonly string? _bound;
+            private readonly decimal? _number;
+            public Column Column { get; }
+            public HashSet<string>? Values { get; }
+            public bool CanIndex => _op is "EQ" or "IN";
+
+            public Condition(Column column, SdtmXptWhereClauseComparison comparison)
+            {
+                Column = column;
+                _op = comparison.Comparator.Replace(" ", string.Empty).ToUpperInvariant();
+                if (_op is "EQ" or "IN" or "NE" or "NOTIN")
+                {
+                    Values = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var value in comparison.Values)
+                        if (value != null)
+                            Values.Add(value);
+                }
+                else if (_op is "LT" or "LE" or "GT" or "GE")
+                {
+                    _bound = comparison.Values.FirstOrDefault();
+                    _number = ParseNumber(_bound);
+                    column.NeedsNumber |= _number.HasValue;
+                }
+            }
+
+            public bool Matches(IDataRecord record, long row)
+            {
+                Column.Read(record, row);
+                var actual = Column.Text;
+                return _op switch
+                {
+                    "EQ" or "IN" => actual != null && Values!.Contains(actual),
+                    "NE" or "NOTIN" => actual == null || !Values!.Contains(actual),
+                    "ISNULL" => actual == null,
+                    "ISNOTNULL" => actual != null,
+                    "LT" or "LE" or "GT" or "GE" => CompareOrdered(actual),
+                    _ => false
+                };
+            }
+
+            private bool CompareOrdered(string? actual)
+            {
+                if (actual == null || _bound == null)
+                    return false;
+
+                var comparison = _number is decimal expected && Column.Number is decimal number
+                    ? number.CompareTo(expected)
+                    : string.Compare(actual, _bound, StringComparison.OrdinalIgnoreCase);
+                return _op switch
+                {
+                    "LT" => comparison < 0,
+                    "LE" => comparison <= 0,
+                    "GT" => comparison > 0,
+                    "GE" => comparison >= 0,
+                    _ => false
+                };
+            }
+        }
+    }
+
     private sealed class ValueLevelDimensionState(
         string key,
         string variableName,
         bool isCharacter,
-        int physicalLength,
-        IReadOnlyList<IReadOnlyList<SdtmXptWhereClauseComparison>> orGroups)
+        int physicalLength)
     {
         private readonly bool _isDtc = variableName.EndsWith("DTC", StringComparison.OrdinalIgnoreCase);
         private DataType? _minimumType;
@@ -467,21 +778,7 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
         private bool _hasNonNumeric;
 
         public string Key { get; } = key;
-        public string VariableName { get; } = variableName;
-
-        public bool Matches(IDataRecord record)
-        {
-            if (orGroups.Count == 0)
-                return false;
-
-            foreach (var group in orGroups)
-            {
-                if (group.All(comparison => Matches(record, comparison)))
-                    return true;
-            }
-
-            return false;
-        }
+        public long LastMatchedRow { get; set; }
 
         public void Add(DataEntry? entry, DataEntryFactory factory)
         {
@@ -566,63 +863,6 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
                 dataType,
                 length,
                 dataType == "float" ? _maximumDecimalDigits : null);
-        }
-
-        private static bool Matches(IDataRecord record, SdtmXptWhereClauseComparison comparison)
-        {
-            var actual = GetTrimmedValue(record, comparison.VariableName);
-            var comparator = comparison.Comparator.Replace(" ", string.Empty).ToUpperInvariant();
-            var expected = comparison.Values;
-            return comparator switch
-            {
-                "EQ" or "IN" => actual != null &&
-                                expected.Any(value => string.Equals(actual, value, StringComparison.OrdinalIgnoreCase)),
-                "NE" or "NOTIN" => actual == null ||
-                                   expected.All(value => !string.Equals(actual, value, StringComparison.OrdinalIgnoreCase)),
-                "ISNULL" => actual == null,
-                "ISNOTNULL" => actual != null,
-                "LT" or "LE" or "GT" or "GE" => CompareOrdered(actual, expected.FirstOrDefault(), comparator),
-                _ => false
-            };
-        }
-
-        private static bool CompareOrdered(string? actual, string? expected, string comparator)
-        {
-            if (actual == null || expected == null)
-                return false;
-
-            int comparison;
-            if (decimal.TryParse(actual, NumberStyles.Float, CultureInfo.InvariantCulture, out var actualNumber) &&
-                decimal.TryParse(expected, NumberStyles.Float, CultureInfo.InvariantCulture, out var expectedNumber))
-            {
-                comparison = actualNumber.CompareTo(expectedNumber);
-            }
-            else
-            {
-                comparison = string.Compare(actual, expected, StringComparison.OrdinalIgnoreCase);
-            }
-
-            return comparator switch
-            {
-                "LT" => comparison < 0,
-                "LE" => comparison <= 0,
-                "GT" => comparison > 0,
-                "GE" => comparison >= 0,
-                _ => false
-            };
-        }
-
-        private static string? GetTrimmedValue(IDataRecord record, string variableName)
-        {
-            if (!record.DefinesVariable(variableName))
-                return null;
-
-            var entry = record.GetValue(variableName);
-            if (entry?.HasValue != true)
-                return null;
-
-            var value = entry.ToString().Trim();
-            return value.Length == 0 ? null : value;
         }
 
         private static bool TryNormalizeNumeric(string value, out string normalized)
@@ -1049,42 +1289,4 @@ public sealed class SdtmXptImportService(ILiteDatabase liteDatabase, ISqlSugarCl
     }
 
     private sealed record ValueMetadata(string DataType, int? Length, int? SignificantDigits, string? Format);
-
-    private sealed class ImportReadStream(
-        Stream inner,
-        CancellationToken cancellationToken,
-        Action<long>? reportPosition) : Stream
-    {
-        public override bool CanRead => inner.CanRead;
-        public override bool CanSeek => inner.CanSeek;
-        public override bool CanWrite => false;
-        public override long Length => inner.Length;
-        public override long Position { get => inner.Position; set => inner.Position = value; }
-        public override void Flush() => inner.Flush();
-        public override int Read(byte[] buffer, int offset, int count)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var read = inner.Read(buffer, offset, count);
-            reportPosition?.Invoke(inner.Position);
-            return read;
-        }
-
-        public override int Read(Span<byte> buffer)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var read = inner.Read(buffer);
-            reportPosition?.Invoke(inner.Position);
-            return read;
-        }
-
-        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-                inner.Dispose();
-            base.Dispose(disposing);
-        }
-    }
 }

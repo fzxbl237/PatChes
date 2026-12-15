@@ -32,4 +32,13 @@ public interface IVariableService
     Task<int> UpdateVariableAsync(VariableDto variableDto);
     Task<int> SaveVariablesAsync(IReadOnlyList<VariableDto> variableDtos);
     Task<int> DeleteVariableAsync(VariableDto variable);
+    async Task<int> DeleteVariablesAsync(IReadOnlyList<VariableDto> variables)
+    {
+        var deleted = 0;
+        var seen = new HashSet<int>();
+        foreach (var variable in variables)
+            if (variable.Id > 0 && seen.Add(variable.Id))
+                deleted += await DeleteVariableAsync(variable);
+        return deleted;
+    }
 }

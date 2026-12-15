@@ -322,32 +322,23 @@ public sealed class TrialDesignValidationTests(TrialDesignHeadlessFixture headle
                 // Optional preset row displays Warning severity on TSVAL cell, upgrades to Error on bad value, and clears when valid
                 grid.ScrollIntoView(optionalRow);
                 RefreshLayout();
-                var optionalCell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                    cell => cell.IsVisible && cell.OwningRow?.IsVisible == true &&
-                        ReferenceEquals(cell.Column, valColumn) && ReferenceEquals(cell.DataItem, optionalRow));
-                Assert.Equal(DataGridValidationSeverity.Warning, optionalCell.ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Warning, grid.GetCellValidationSeverity(optionalRow, valColumn));
 
                 optionalRow.Val = "5";
                 RefreshLayout();
-                Assert.Equal(DataGridValidationSeverity.Error, optionalCell.ValidationSeverity);
-                Assert.False(optionalCell.IsValid);
+                Assert.Equal(DataGridValidationSeverity.Error, grid.GetCellValidationSeverity(optionalRow, valColumn));
 
                 optionalRow.Val = "0.5";
                 RefreshLayout();
-                Assert.Equal(DataGridValidationSeverity.None, optionalCell.ValidationSeverity);
-                Assert.True(optionalCell.IsValid);
+                Assert.Equal(DataGridValidationSeverity.None, grid.GetCellValidationSeverity(optionalRow, valColumn));
 
                 grid.ScrollIntoView(sstdtc);
                 RefreshLayout();
-                var sstdtcCell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                    cell => cell.IsVisible && cell.OwningRow?.IsVisible == true &&
-                        ReferenceEquals(cell.Column, valColumn) && ReferenceEquals(cell.DataItem, sstdtc));
 
-                Assert.Equal(DataGridValidationSeverity.Error, sstdtcCell.ValidationSeverity);
-                Assert.False(sstdtcCell.IsValid);
+                Assert.Equal(DataGridValidationSeverity.Error, grid.GetCellValidationSeverity(sstdtc, valColumn));
                 // Validation cards are not created during grid render.
                 Assert.Null(grid.ValidationCardPopup);
-                grid.ShowValidationCard(sstdtcCell, immediate: true);
+                grid.ShowValidationCard(sstdtc, valColumn, immediate: true);
                 RefreshLayout();
                 var card = grid.ValidationCardPopup;
                 Assert.NotNull(card);
@@ -356,38 +347,34 @@ public sealed class TrialDesignValidationTests(TrialDesignHeadlessFixture headle
                     text => text.Text == "SD2247A");
 
                 // Entering and canceling (or committing unchanged) edit mode must keep validation visuals available.
-                void AssertErrorVisualsPreserved(DataGridCell targetCell)
+                void AssertErrorVisualsPreserved(TrialDesignRow targetRow)
                 {
-                    Assert.Equal(DataGridValidationSeverity.Error, targetCell.ValidationSeverity);
-                    Assert.False(targetCell.IsValid);
-                    Assert.True(targetCell.CanShowValidationCard);
-                    var cellBorder = Assert.IsType<Border>(targetCell.GetVisualChildren().First());
-                    Assert.Equal(ThemeBrushes.ErrorFill, cellBorder.Background);
-                    Assert.Contains(targetCell.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(), p => p.IsVisible);
+                    Assert.Equal(DataGridValidationSeverity.Error, grid.GetCellValidationSeverity(targetRow, valColumn));
+                    Assert.True(grid.CanShowValidationCardAt(targetRow, valColumn));
                 }
 
-                grid.BeginEdit(sstdtcCell);
+                Assert.True(grid.BeginEdit(sstdtc, valColumn));
                 RefreshLayout();
                 Assert.False(card.IsOpen);
                 grid.CancelEdit();
                 RefreshLayout();
-                AssertErrorVisualsPreserved(sstdtcCell);
+                AssertErrorVisualsPreserved(sstdtc);
 
-                grid.BeginEdit(sstdtcCell);
+                Assert.True(grid.BeginEdit(sstdtc, valColumn));
                 RefreshLayout();
                 grid.CommitEdit();
                 RefreshLayout();
-                AssertErrorVisualsPreserved(sstdtcCell);
+                AssertErrorVisualsPreserved(sstdtc);
 
                 // Fix SSTDTC to full ISO 8601 date -> cell becomes valid live!
                 sstdtc.Val = "2026-04-15";
                 RefreshLayout();
-                Assert.Equal(DataGridValidationSeverity.None, sstdtcCell.ValidationSeverity);
-                Assert.True(sstdtcCell.IsValid);
-                Assert.False(sstdtcCell.CanShowValidationCard);
+                Assert.Equal(DataGridValidationSeverity.None, grid.GetCellValidationSeverity(sstdtc, valColumn));
+                Assert.False(grid.CanShowValidationCardAt(sstdtc, valColumn));
 
                 // Toggling IsErrorOnly changes CanUserReorderRows dynamically; header and all visible rows must stay aligned.
                 var studyIdColumn = Assert.Single(grid.Columns, col => col.Header as string == "STUDYID");
+                var studyIdColIndex = grid.Columns.IndexOf(studyIdColumn);
 
                 void AssertHeaderAndRowsAligned(bool expectDragHandle)
                 {
@@ -397,13 +384,13 @@ public sealed class TrialDesignValidationTests(TrialDesignHeadlessFixture headle
                         h => ReferenceEquals(h.OwningColumn, studyIdColumn));
                     Assert.Equal(expectedX, header.Bounds.X, precision: 1);
 
-                    var visibleStudyCells = grid.GetVisualDescendants().OfType<DataGridCell>()
-                        .Where(cell => cell.IsVisible && cell.OwningRow?.IsVisible == true &&
-                            ReferenceEquals(cell.Column, studyIdColumn))
-                        .ToArray();
-                    Assert.NotEmpty(visibleStudyCells);
-                    foreach (var cell in visibleStudyCells)
-                        Assert.Equal(expectedX, cell.Bounds.X, precision: 1);
+                    var (firstRow, lastRow) = grid.VisibleRowWindow;
+                    Assert.True(firstRow <= lastRow);
+                    for (var rowIndex = firstRow; rowIndex <= lastRow; rowIndex++)
+                    {
+                        var cellRect = grid.GetCellViewportRect(rowIndex, studyIdColIndex);
+                        Assert.Equal(expectedX, cellRect.X, precision: 1);
+                    }
                 }
 
                 AssertHeaderAndRowsAligned(expectDragHandle: true);

@@ -11,6 +11,15 @@ public interface IValueLevelService
     Task<List<ValueLevelDto>> GetAllValueLevelDtosWithoutErrorAsync();
     Task<List<ValueLevel>> GetAllValueLevelsWithoutErrorAsync();
     Task<int> DeleteValueLevelAsync(ValueLevelDto valueLevelDto);
+    async Task<int> DeleteValueLevelsAsync(IReadOnlyList<ValueLevelDto> valueLevels)
+    {
+        var deleted = 0;
+        var seen = new HashSet<int>();
+        foreach (var valueLevel in valueLevels)
+            if (valueLevel.Id > 0 && seen.Add(valueLevel.Id))
+                deleted += await DeleteValueLevelAsync(valueLevel);
+        return deleted;
+    }
     Task<int> UpdateValueLevelAsync(ValueLevelDto valueLevelDto);
     Task<ValueLevelDto> InsertValueLevelAsync(ValueLevel valueLevel);
     Task<ValueLevelDto> InsertValueLevelAsync(ValueLevelDto valueLevelDto);

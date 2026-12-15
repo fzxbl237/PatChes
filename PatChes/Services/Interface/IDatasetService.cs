@@ -25,6 +25,15 @@ public interface IDatasetService
     Task<int> UpdateDatasetAsync(DatasetDto datasetDto);
     Task<int> SaveDatasetsAsync(IReadOnlyList<DatasetDto> datasetDtos);
     Task<bool> DeleteDatasetAsync(DatasetDto datasetDto);
+    async Task<int> DeleteDatasetsAsync(IReadOnlyList<DatasetDto> datasets)
+    {
+        var deleted = 0;
+        var seen = new HashSet<int>();
+        foreach (var dataset in datasets)
+            if (dataset.Id > 0 && seen.Add(dataset.Id) && await DeleteDatasetAsync(dataset))
+                deleted++;
+        return deleted;
+    }
     
     Task<bool> DeleteDatasetsByProjectIdAsync(int projectId, ISqlSugarClient? projectDb = null);
     

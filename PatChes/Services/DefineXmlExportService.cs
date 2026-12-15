@@ -165,7 +165,7 @@ public sealed class DefineXmlExportService(
         return terms;
     }
 
-    private static void WriteXml(Stream output, Project project, ProjectConfig projectConfig, CdiscDataType type,
+    internal static void WriteXml(Stream output, Project project, ProjectConfig projectConfig, CdiscDataType type,
         IReadOnlyList<Dataset> datasets, IReadOnlyList<Variable> variables,
         IReadOnlyList<ValueLevel> valueLevels, IReadOnlyDictionary<int, List<WhereClause>> whereByValueLevel,
         IReadOnlyList<CodeList> codeLists, IReadOnlyList<Term> terms,
@@ -207,10 +207,12 @@ public sealed class DefineXmlExportService(
         w.WriteAttributeString("def", "DefineVersion", Def, "2.1.0");
         WriteStandards(w, type, standard, version, codeLists);
         WriteDocuments(w, documents);
-        WriteValueLists(w, valueLevels, variables, whereByValueLevel);
-        WriteWhereClauses(w, valueLevels, variables, whereByValueLevel);
-        WriteItemGroups(w, datasets, variables, standard, version, lang);
-        WriteItems(w, datasets, variables, valueLevels, whereByValueLevel, dictionaries,
+        var variablesByDataset = variables.ToLookup(x => x.DatasetName, StringComparer.OrdinalIgnoreCase);
+        var levels = PrepareValueLevels(valueLevels, whereByValueLevel, variablesByDataset);
+        WriteValueLists(w, levels);
+        WriteWhereClauses(w, levels);
+        WriteItemGroups(w, datasets, variablesByDataset, standard, version, lang);
+        WriteItems(w, datasets, variables, levels, dictionaries,
             FindAnnotatedCrf(documents)?.UniqueId, lang);
         WriteCodeLists(w, type, codeLists, terms, dictionaries, lang);
         WriteMethods(w, methods, documents, lang);
@@ -268,27 +270,33 @@ public sealed class DefineXmlExportService(
         w.WriteEndElement();
     }
 
-    private static void WriteValueLists(XmlWriter w, IReadOnlyList<ValueLevel> levels, IReadOnlyList<Variable> variables, IReadOnlyDictionary<int, List<WhereClause>> whereById)
+    private static void WriteValueLists(XmlWriter w, IReadOnlyList<ExportValueLevel> levels)
     {
-        foreach (var group in levels.Where(x => HasConditions(x, whereById) && !string.IsNullOrWhiteSpace(x.Dataset) && !string.IsNullOrWhiteSpace(x.Variable)).GroupBy(x => (x.Dataset!, x.Variable!)))
+        foreach (var group in levels
+                     .Where(x => !string.IsNullOrWhiteSpace(x.Level.Dataset) && !string.IsNullOrWhiteSpace(x.Level.Variable))
+                     .GroupBy(x => (x.Level.Dataset, x.Level.Variable)))
         {
-            w.WriteStartElement("def", "ValueListDef", Def); Attr(w, "OID", $"VL.{Part(group.Key.Item1, "DATASET")}.{Part(group.Key.Item2, "VARIABLE")}");
-            foreach (var level in group.OrderBy(x => x.Order))
+            w.WriteStartElement("def", "ValueListDef", Def); Attr(w, "OID", $"VL.{Part(group.Key.Dataset, "DATASET")}.{Part(group.Key.Variable, "VARIABLE")}");
+            foreach (var entry in group.OrderBy(x => x.Level.Order))
             {
-                w.WriteStartElement("ItemRef", Odm); Attr(w, "ItemOID", ValueItem(level, variables, whereById)); Attr(w, "OrderNumber", level.Order.ToString(CultureInfo.InvariantCulture)); Attr(w, "Mandatory", YesNo(level.Mandatory)); Optional(w, null, "MethodOID", null, MethodOid(level.MethodUniqueId));
-                w.WriteStartElement("def", "WhereClauseRef", Def); Attr(w, "WhereClauseOID", WhereOid(level, variables, whereById)); w.WriteEndElement(); w.WriteEndElement();
+                var level = entry.Level;
+                w.WriteStartElement("ItemRef", Odm); Attr(w, "ItemOID", entry.ItemOid); Attr(w, "OrderNumber", level.Order.ToString(CultureInfo.InvariantCulture)); Attr(w, "Mandatory", YesNo(level.Mandatory)); Optional(w, null, "MethodOID", null, MethodOid(level.MethodUniqueId));
+                w.WriteStartElement("def", "WhereClauseRef", Def); Attr(w, "WhereClauseOID", entry.WhereOid); w.WriteEndElement(); w.WriteEndElement();
             }
             w.WriteEndElement();
         }
     }
 
-    private static void WriteWhereClauses(XmlWriter w, IReadOnlyList<ValueLevel> levels, IReadOnlyList<Variable> variables, IReadOnlyDictionary<int, List<WhereClause>> whereById)
+    private static void WriteWhereClauses(XmlWriter w, IReadOnlyList<ExportValueLevel> levels)
     {
-        foreach (var level in levels.Where(x => HasConditions(x, whereById)).GroupBy(x => WhereOid(x, variables, whereById)).Select(x => x.First()))
+        var written = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in levels)
         {
-            var clauses = GetConditions(level, whereById);
-            w.WriteStartElement("def", "WhereClauseDef", Def); Attr(w, "OID", WhereOid(level, variables, whereById));
-            foreach (var clause in clauses)
+            if (!written.Add(entry.WhereOid))
+                continue;
+            var level = entry.Level;
+            w.WriteStartElement("def", "WhereClauseDef", Def); Attr(w, "OID", entry.WhereOid);
+            foreach (var clause in entry.Clauses)
             {
                 w.WriteStartElement("RangeCheck", Odm); Attr(w, "SoftHard", "Soft"); Attr(w, "def", "ItemOID", Def, $"IT.{Part(level.Dataset, "DATASET")}.{Part(clause.Variable, "VARIABLE")}"); Attr(w, "Comparator", Comparator(clause.Comparator));
                 foreach (var value in Values(clause.Values)) Element(w, "CheckValue", value);
@@ -298,7 +306,7 @@ public sealed class DefineXmlExportService(
         }
     }
 
-    private static void WriteItemGroups(XmlWriter w, IReadOnlyList<Dataset> datasets, IReadOnlyList<Variable> variables, string standard, string version, string lang)
+    private static void WriteItemGroups(XmlWriter w, IReadOnlyList<Dataset> datasets, ILookup<string?, Variable> variablesByDataset, string standard, string version, string lang)
     {
         foreach (var dataset in datasets
                      .OrderBy(x => DatasetClassOrder(x.Class))
@@ -312,12 +320,14 @@ public sealed class DefineXmlExportService(
             else if (HasArchiveLocation(name, dataset.HasNoData))
                 Attr(w, "def", "ArchiveLocationID", Def, $"LF.{name}");
             Attr(w, "def", "StandardOID", Def, ImplementationGuideStandardOid(standard, version)); Optional(w, "def", "CommentOID", Def, Comment(dataset.CommentUniqueId)); Description(w, dataset.Label, lang);
-            foreach (var variable in variables.Where(x => string.Equals(x.DatasetName, dataset.Name, StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.Order))
+            var variables = variablesByDataset[dataset.Name];
+            var keySequences = BuildKeySequences(dataset.KeyVariables, variables);
+            foreach (var variable in variables.OrderBy(x => x.Order))
             {
                 var variableName = Part(variable.VariableName, "VARIABLE");
                 w.WriteStartElement("ItemRef", Odm); Attr(w, "ItemOID", $"IT.{name}.{variableName}"); Attr(w, "Mandatory", variable.Mandatory ?? string.Empty); Attr(w, "OrderNumber", variable.Order.ToString(CultureInfo.InvariantCulture));
-                var keySequence = KeySequence(dataset.KeyVariables, variables, dataset.Name, variableName);
-                Optional(w, null, "KeySequence", null, keySequence);
+                if (keySequences != null && keySequences.TryGetValue(variableName, out var sequence))
+                    Attr(w, "KeySequence", sequence.ToString(CultureInfo.InvariantCulture));
                 Optional(w, null, "Role", null, variable.Role);
                 Optional(w, null, "MethodOID", null, MethodOid(variable.MethodUniqueId));
                 if (IsNoData(variable.HasNoData)) Attr(w, "def", "HasNoData", Def, "Yes");
@@ -341,8 +351,9 @@ public sealed class DefineXmlExportService(
         }
     }
 
-    private static void WriteItems(XmlWriter w, IReadOnlyList<Dataset> datasets, IReadOnlyList<Variable> variables, IReadOnlyList<ValueLevel> levels, IReadOnlyDictionary<int, List<WhereClause>> whereByValueLevel, IReadOnlyList<Models.Dictionary> dictionaries, string? annotatedCrfId, string lang)
+    private static void WriteItems(XmlWriter w, IReadOnlyList<Dataset> datasets, IReadOnlyList<Variable> variables, IReadOnlyList<ExportValueLevel> levels, IReadOnlyList<Models.Dictionary> dictionaries, string? annotatedCrfId, string lang)
     {
+        var valueLists = levels.Select(x => (new MetadataName(x.Level.Dataset), new MetadataName(x.Level.Variable))).ToHashSet();
         var datasetOrder = datasets
             .OrderBy(x => DatasetClassOrder(x.Class))
             .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
@@ -353,13 +364,14 @@ public sealed class DefineXmlExportService(
                      .ThenBy(x => x.Order))
         {
             var dataset = Part(v.DatasetName, "DATASET"); var name = Part(v.VariableName, "VARIABLE");
-            var hasValueList = levels.Any(x => HasConditions(x, whereByValueLevel) && string.Equals(x.Dataset, v.DatasetName, StringComparison.OrdinalIgnoreCase) && string.Equals(x.Variable, v.VariableName, StringComparison.OrdinalIgnoreCase));
+            var hasValueList = valueLists.Contains((new MetadataName(v.DatasetName), new MetadataName(v.VariableName)));
             Item(w, $"IT.{dataset}.{name}", name, name, v.DataType, v.Length, v.SignificantDigits, v.Format, v.Label, v.CodeListUniqueId, v.DictionaryUniqueId, v.Origin, v.Source, v.Pages, v.Predecessor, v.CommentUniqueId, hasValueList ? $"VL.{dataset}.{name}" : null, dictionaries, annotatedCrfId, lang);
         }
-        foreach (var v in levels.Where(x => HasConditions(x, whereByValueLevel)))
+        foreach (var entry in levels)
         {
+            var v = entry.Level;
             var dataset = Part(v.Dataset, "DATASET");
-            var itemOid = ValueItem(v, variables, whereByValueLevel);
+            var itemOid = entry.ItemOid;
             var name = itemOid[("IT." + dataset + ".").Length..];
             var sasFieldName = Part(v.Variable, "VARIABLE");
             Item(w, itemOid, name, sasFieldName, v.Type, v.Length, v.Digits, v.Format, v.Label, v.CodeListUniqueId, v.DictionaryUniqueId, v.Origin, v.Source, v.Pages, v.Predecessor, v.CommentUniqueId, null, dictionaries, annotatedCrfId, lang);
@@ -417,6 +429,7 @@ public sealed class DefineXmlExportService(
             w.WriteEndElement();
         }
 
+        var termsByList = terms.ToLookup(x => x.CodeListId);
         foreach (var list in lists)
         {
             w.WriteStartElement("CodeList", Odm); Attr(w, "OID", $"CL.{Part(list.UniqueId, "CODELIST")}"); Attr(w, "Name", list.Name ?? Part(list.UniqueId, "CODELIST")); Attr(w, "DataType", DataType(list.Type)); Optional(w, "def", "CommentOID", Def, Comment(list.CommentUniqueId));
@@ -429,7 +442,7 @@ public sealed class DefineXmlExportService(
                 Attr(w, "def", "StandardOID", Def, ControlledTerminologyStandardOid(type, terminologyVersion));
             else
                 Attr(w, "def", "IsNonStandard", Def, "Yes");
-            var listTerms = terms.Where(x => x.CodeListId == list.Id).OrderBy(x => x.Order).ToList();
+            var listTerms = termsByList[list.Id].OrderBy(x => x.Order).ToList();
             var isEnumeratedList = listTerms.All(x => string.IsNullOrWhiteSpace(x.DecodedValue));
             if (listTerms.Count == 0)
             {
@@ -506,20 +519,22 @@ public sealed class DefineXmlExportService(
     private static void Attr(XmlWriter w, string name, string value) => w.WriteAttributeString(name, value);
     private static void Attr(XmlWriter w, string prefix, string name, string ns, string value) => w.WriteAttributeString(prefix, name, ns, value);
     private static void Optional(XmlWriter w, string? prefix, string name, string? ns, string? value) { if (!string.IsNullOrWhiteSpace(value)) w.WriteAttributeString(prefix, name, ns, value.Trim()); }
-    private static string KeySequence(string? keyVariables, IReadOnlyList<Variable> variables, string? datasetName, string variableName)
+
+    private static Dictionary<string, int>? BuildKeySequences(string? keyVariables, IEnumerable<Variable> variables)
     {
         if (string.IsNullOrWhiteSpace(keyVariables))
-            return string.Empty;
+            return null;
 
-        var existing = variables
-            .Where(x => string.Equals(x.DatasetName, datasetName, StringComparison.OrdinalIgnoreCase))
-            .Select(x => x.VariableName)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var keys = keyVariables.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(existing.Contains)
-            .ToList();
-        var index = keys.FindIndex(x => string.Equals(x, variableName, StringComparison.OrdinalIgnoreCase));
-        return index >= 0 ? (index + 1).ToString(CultureInfo.InvariantCulture) : string.Empty;
+        var existing = variables.Select(x => x.VariableName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var sequences = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var position = 0;
+        foreach (var key in keyVariables.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            // A valid duplicate consumes a position, but only its first occurrence is emitted.
+            if (existing.Contains(key))
+                sequences.TryAdd(key, ++position);
+        }
+        return sequences;
     }
 
     private static bool DocumentExists(IEnumerable<Document> documents, string? uniqueId) =>
@@ -558,23 +573,45 @@ public sealed class DefineXmlExportService(
     private static string DataType(string? value) => value?.Trim().ToLowerInvariant() switch { "char" or "character" or "string" => "text", "num" or "numeric" or "decimal" => "float", "integer" => "integer", "date" => "date", "datetime" => "datetime", "durationdatetime" => "durationDatetime", "time" => "time", var x when !string.IsNullOrWhiteSpace(x) => x, _ => "text" };
     private static string Comparator(string? value) => value?.Trim().ToUpperInvariant() switch { "=" or "==" => "EQ", "!=" or "<>" => "NE", ">" => "GT", ">=" => "GE", "<" => "LT", "<=" => "LE", var x when !string.IsNullOrWhiteSpace(x) => x, _ => "EQ" };
     private static IEnumerable<string> Values(string? value) => string.IsNullOrWhiteSpace(value) ? [string.Empty] : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    private static string WhereOid(ValueLevel level, IReadOnlyList<Variable> variables, IReadOnlyDictionary<int, List<WhereClause>> map) =>
-        $"WC.{Part(level.Dataset, "DATASET")}.{string.Join('.', Conditions(level, variables, map, includeDataset: false))}";
 
-    private static string ValueItem(ValueLevel level, IReadOnlyList<Variable> variables, IReadOnlyDictionary<int, List<WhereClause>> map) =>
-        $"IT.{Part(level.Dataset, "DATASET")}.{Part(level.Variable, "VARIABLE")}.{string.Join('.', Conditions(level, variables, map, includeDataset: true))}";
-
-    private static IEnumerable<string> Conditions(ValueLevel level, IReadOnlyList<Variable> variables, IReadOnlyDictionary<int, List<WhereClause>> map, bool includeDataset)
+    // Match raw nullable names case-insensitively without merging null, empty and fallback names.
+    private readonly record struct MetadataName(string? Value)
     {
-        var clauses = GetOidConditions(level, variables, map);
-        var dataset = Part(level.Dataset, "DATASET");
-        var descriptors = clauses.Select((x, index) =>
+        public bool Equals(MetadataName other) => StringComparer.OrdinalIgnoreCase.Equals(Value, other.Value);
+        public override int GetHashCode() => Value?.GetHashCode(StringComparison.OrdinalIgnoreCase) ?? 0;
+    }
+
+    private sealed record ExportValueLevel(ValueLevel Level, IReadOnlyList<WhereClause> Clauses, string ItemOid, string WhereOid);
+
+    private static List<ExportValueLevel> PrepareValueLevels(IReadOnlyList<ValueLevel> levels,
+        IReadOnlyDictionary<int, List<WhereClause>> whereById, ILookup<string?, Variable> variablesByDataset)
+    {
+        var result = new List<ExportValueLevel>(levels.Count);
+        var orders = new Dictionary<MetadataName, Dictionary<string, int>>();
+        foreach (var level in levels)
         {
-            var prefix = includeDataset || index > 0 ? $"{dataset}." : string.Empty;
-            return $"{prefix}{Part(x.Variable, "VARIABLE")}.{Comparator(x.Comparator)}";
-        });
-        var values = string.Concat(clauses.Select(OidValues));
-        return descriptors.Append(values);
+            var clauses = whereById.TryGetValue(level.Id, out var stored) && stored.Count > 0
+                ? stored : ParseWhereClause(level.WhereClause);
+            if (clauses.Count == 0)
+                continue;
+
+            var key = new MetadataName(level.Dataset);
+            if (!orders.TryGetValue(key, out var orderByVariable))
+            {
+                orderByVariable = variablesByDataset[level.Dataset]
+                    .ToDictionary(x => x.VariableName ?? string.Empty, x => x.Order, StringComparer.OrdinalIgnoreCase);
+                orders.Add(key, orderByVariable);
+            }
+
+            // Only OIDs follow variable order; RangeCheck uses the original clauses of the first matching level.
+            var dataset = Part(level.Dataset, "DATASET");
+            var ordered = clauses.OrderBy(x => orderByVariable.GetValueOrDefault(x.Variable ?? string.Empty, int.MaxValue)).ToArray();
+            var descriptors = ordered.Select(x => $"{dataset}.{Part(x.Variable, "VARIABLE")}.{Comparator(x.Comparator)}");
+            var suffix = string.Join('.', descriptors.Append(string.Concat(ordered.Select(OidValues))));
+            result.Add(new ExportValueLevel(level, clauses,
+                $"IT.{dataset}.{Part(level.Variable, "VARIABLE")}.{suffix}", $"WC.{suffix}"));
+        }
+        return result;
     }
 
     private static string OidValues(WhereClause clause) =>
@@ -582,22 +619,6 @@ public sealed class DefineXmlExportService(
 
     private static bool IsInOperator(string? comparator) =>
         Regex.IsMatch(comparator?.Trim() ?? string.Empty, @"^(?:NOT\s+)?IN$", RegexOptions.IgnoreCase);
-
-    private static bool HasConditions(ValueLevel level, IReadOnlyDictionary<int, List<WhereClause>> map) =>
-        ParseWhereClause(level.WhereClause).Count > 0 || (map.TryGetValue(level.Id, out var stored) && stored.Count > 0);
-
-    private static List<WhereClause> GetConditions(ValueLevel level, IReadOnlyDictionary<int, List<WhereClause>> map) =>
-        map.TryGetValue(level.Id, out var stored) && stored.Count > 0 ? stored : ParseWhereClause(level.WhereClause);
-
-    private static List<WhereClause> GetOidConditions(ValueLevel level, IReadOnlyList<Variable> variables, IReadOnlyDictionary<int, List<WhereClause>> map)
-    {
-        var orderByVariable = variables
-            .Where(x => string.Equals(x.DatasetName, level.Dataset, StringComparison.OrdinalIgnoreCase))
-            .ToDictionary(x => x.VariableName ?? string.Empty, x => x.Order, StringComparer.OrdinalIgnoreCase);
-        return GetConditions(level, map)
-            .OrderBy(x => orderByVariable.TryGetValue(x.Variable ?? string.Empty, out var order) ? order : int.MaxValue)
-            .ToList();
-    }
 
     private static List<WhereClause> ParseWhereClause(string? expression)
     {

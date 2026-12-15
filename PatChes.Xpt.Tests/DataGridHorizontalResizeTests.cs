@@ -61,8 +61,9 @@ public sealed class DataGridHorizontalResizeTests(TrialDesignHeadlessFixture hea
                 Refresh();
                 Assert.True(grid.HorizontalOffset > 100);
 
-                var initialRowCount = grid.GetVisualDescendants().OfType<DataGridRow>().Count(r => r.IsVisible);
+                var initialRowCount = grid.VisibleTrackedRowCount;
                 Assert.True(initialRowCount > 0 && initialRowCount < items.Length);
+                Assert.Empty(grid.GetVisualDescendants().OfType<DataGridRow>());
 
                 // 2. Partial widen (still needs horizontal scrollbar, but clamps offset smaller)
                 window.Width = 1050;
@@ -76,8 +77,8 @@ public sealed class DataGridHorizontalResizeTests(TrialDesignHeadlessFixture hea
                 Refresh();
                 Assert.Equal(0, grid.HorizontalOffset, precision: 2);
 
-                var expandedRowCount = grid.GetVisualDescendants().OfType<DataGridRow>().Count(r => r.IsVisible);
-                Assert.True(expandedRowCount > initialRowCount, "Expected newly realized rows after maximizing taller.");
+                var expandedRowCount = grid.VisibleTrackedRowCount;
+                Assert.True(expandedRowCount > initialRowCount, "Expected newly tracked visible rows after maximizing taller.");
 
                 AssertAllHeadersAndRowsAligned(grid, "STUDYID");
                 AssertAllHeadersAndRowsAligned(grid, "TSPARM");
@@ -103,26 +104,22 @@ public sealed class DataGridHorizontalResizeTests(TrialDesignHeadlessFixture hea
     private static void AssertAllHeadersAndRowsAligned(DataGrid grid, string columnHeader)
     {
         var column = Assert.Single(grid.Columns, c => c.Header as string == columnHeader);
+        var colIndex = grid.Columns.IndexOf(column);
         var header = Assert.Single(
             grid.GetVisualDescendants().OfType<DataGridColumnHeader>(),
             h => ReferenceEquals(h.OwningColumn, column) && h.IsVisible);
         var headerX = header.TranslatePoint(default, grid)!.Value.X;
 
-        var visibleRows = grid.GetVisualDescendants()
-            .OfType<DataGridRow>()
-            .Where(r => r.IsVisible)
-            .OrderBy(r => r.Index)
-            .ToArray();
-        Assert.NotEmpty(visibleRows);
+        var (firstRow, lastRow) = grid.VisibleRowWindow;
+        Assert.True(firstRow <= lastRow);
 
-        foreach (var row in visibleRows)
+        for (var rowIndex = firstRow; rowIndex <= lastRow; rowIndex++)
         {
-            var cell = row.Cells.FirstOrDefault(c => ReferenceEquals(c.Column, column));
-            Assert.NotNull(cell);
-            var cellX = cell!.TranslatePoint(default, grid)!.Value.X;
+            var cellRect = grid.GetCellScreenRect(rowIndex, colIndex, grid);
+            Assert.True(cellRect.Width > 0);
             Assert.True(
-                Math.Abs(cellX - headerX) < 1.5,
-                $"Row {row.Index} column '{columnHeader}' X ({cellX:F1}) misaligned with header X ({headerX:F1}) at HorizontalOffset={grid.HorizontalOffset:F1}.");
+                Math.Abs(cellRect.X - headerX) < 1.5,
+                $"Row {rowIndex} column '{columnHeader}' X ({cellRect.X:F1}) misaligned with header X ({headerX:F1}) at HorizontalOffset={grid.HorizontalOffset:F1}.");
         }
     }
 }

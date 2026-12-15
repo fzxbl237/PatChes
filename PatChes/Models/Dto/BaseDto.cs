@@ -120,9 +120,34 @@ public partial class BaseDto:ObservableObject,INotifyDataErrorInfo
     
     [ObservableProperty]
     private bool _hasErrors ;
-    
-    [ObservableProperty]
-    private bool _hasChanged ;
+
+    private bool _hasChanged;
+    private bool _hasValidationDirty;
+
+    internal int DirtyVersion { get; private set; }
+    internal int ValidationDirtyVersion { get; private set; }
+
+    public bool HasChanged
+    {
+        get => _hasChanged;
+        set
+        {
+            if (value)
+                DirtyVersion++;
+            SetProperty(ref _hasChanged, value);
+        }
+    }
+
+    internal bool HasValidationDirty
+    {
+        get => _hasValidationDirty;
+        set
+        {
+            if (value)
+                ValidationDirtyVersion++;
+            _hasValidationDirty = value;
+        }
+    }
     
     //public bool HasErrors => _errors.Count > 0;
     

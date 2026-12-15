@@ -8,19 +8,24 @@ using CommunityToolkit.Mvvm.Messaging;
 using PatChes.Extensions;
 using PatChes.Messages;
 using PatChes.Models;
+using PatChes.Models.Enums;
 using PatChes.Services.Interface;
 using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
+using SqlSugar;
 
 namespace PatChes.Services;
 
 public sealed class LookupStore : ILookupStore
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly ICurrentProjectService _currentProjectService;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly object _refreshScheduleGate = new();
     private CancellationTokenSource? _scheduledRefreshCancellation;
+    private TimeSpan _scheduledRefreshDelay = RefreshDebounceDelay;
     private bool _refreshPosted;
+    private (int? ProjectId, CdiscDataType DataType)? _loadedContext;
     private static readonly TimeSpan RefreshDebounceDelay = TimeSpan.FromMilliseconds(400);
 
     private readonly SourceCache<Comment, int> _comments = new(o => o.Id);
@@ -71,17 +76,39 @@ public sealed class LookupStore : ILookupStore
         ICurrentProjectService currentProjectService)
     {
         _serviceProvider = serviceProvider;
+        _currentProjectService = currentProjectService;
 
-        currentProjectService.Changed += ScheduleRefreshAll;
+        currentProjectService.Changed += HandleCurrentProjectChanged;
     }
 
-    private void ScheduleRefreshAll()
+    private void HandleCurrentProjectChanged() => ScheduleRefreshAll(RefreshDebounceDelay);
+
+    public void EnsureLoadedForCurrentProject()
+    {
+        var currentContext = GetCurrentContext();
+        if (currentContext.ProjectId is null)
+            return;
+
+        lock (_refreshScheduleGate)
+        {
+            if (_loadedContext == currentContext || _refreshPosted)
+                return;
+        }
+
+        ScheduleRefreshAll(TimeSpan.Zero);
+    }
+
+    private (int? ProjectId, CdiscDataType DataType) GetCurrentContext() =>
+        (_currentProjectService.CurrentProject?.Id, _currentProjectService.CdiscDataType);
+
+    private void ScheduleRefreshAll(TimeSpan delay)
     {
         lock (_refreshScheduleGate)
         {
             var previousCancellation = _scheduledRefreshCancellation;
             previousCancellation?.Cancel();
             _scheduledRefreshCancellation = new CancellationTokenSource();
+            _scheduledRefreshDelay = delay;
 
             if (_refreshPosted)
             {
@@ -112,10 +139,12 @@ public sealed class LookupStore : ILookupStore
         while (true)
         {
             CancellationTokenSource refreshCancellation;
+            TimeSpan delay;
             lock (_refreshScheduleGate)
             {
                 refreshCancellation = _scheduledRefreshCancellation
                     ?? throw new InvalidOperationException("A scheduled refresh token is missing.");
+                delay = _scheduledRefreshDelay;
             }
 
             var refreshCompleted = false;
@@ -123,7 +152,8 @@ public sealed class LookupStore : ILookupStore
             try
             {
                 // 连续快速切换 Project 时，只在最后一次切换停止后执行刷新。
-                await Task.Delay(RefreshDebounceDelay, refreshCancellation.Token);
+                if (delay > TimeSpan.Zero)
+                    await Task.Delay(delay, refreshCancellation.Token);
                 await RefreshAllAsync(refreshCancellation.Token);
                 refreshSucceeded = true;
             }
@@ -179,18 +209,57 @@ public sealed class LookupStore : ILookupStore
         gateAcquired = true;
         try
         {
-            await RefreshCoreAsync(LookupKind.Comment, cancellationToken);
-            await RefreshCoreAsync(LookupKind.Method, cancellationToken);
-            await RefreshCoreAsync(LookupKind.CodeList, cancellationToken);
-            await RefreshCoreAsync(LookupKind.Dictionary, cancellationToken);
-            await RefreshCoreAsync(LookupKind.Dataset, cancellationToken);
-            await RefreshCoreAsync(LookupKind.Document, cancellationToken);
+            var context = GetCurrentContext();
+            if (CanRunParallelQueries())
+            {
+                await Task.WhenAll(
+                    RunIsolatedRefreshAsync(LookupKind.Comment, cancellationToken),
+                    RunIsolatedRefreshAsync(LookupKind.Method, cancellationToken),
+                    RunIsolatedRefreshAsync(LookupKind.CodeList, cancellationToken),
+                    RunIsolatedRefreshAsync(LookupKind.Dictionary, cancellationToken),
+                    RunIsolatedRefreshAsync(LookupKind.Dataset, cancellationToken),
+                    RunIsolatedRefreshAsync(LookupKind.Document, cancellationToken));
+            }
+            else
+            {
+                await RefreshCoreAsync(LookupKind.Comment, cancellationToken);
+                await RefreshCoreAsync(LookupKind.Method, cancellationToken);
+                await RefreshCoreAsync(LookupKind.CodeList, cancellationToken);
+                await RefreshCoreAsync(LookupKind.Dictionary, cancellationToken);
+                await RefreshCoreAsync(LookupKind.Dataset, cancellationToken);
+                await RefreshCoreAsync(LookupKind.Document, cancellationToken);
+            }
+            lock (_refreshScheduleGate)
+            {
+                _loadedContext = context;
+            }
         }
         finally
         {
             if (gateAcquired)
                 _refreshGate.Release();
         }
+    }
+
+    private bool CanRunParallelQueries()
+    {
+        if (_serviceProvider.GetService<ISqlSugarClient>() is not AotSqlSugarScope aotScope)
+            return false;
+
+        var connectionString = aotScope.AsTenant().GetConnection("project")?.CurrentConnectionConfig?.ConnectionString;
+        return !string.IsNullOrWhiteSpace(connectionString) &&
+               !connectionString.Contains(":memory:", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private Task RunIsolatedRefreshAsync(LookupKind kind, CancellationToken cancellationToken)
+    {
+        // Each concurrent lookup task needs its own AsyncLocal SqlSugarClient so pooled
+        // SQLite WAL readers do not share or close each other's active reader.
+        if (ExecutionContext.IsFlowSuppressed())
+            return Task.Run(() => RefreshCoreAsync(kind, cancellationToken), cancellationToken);
+
+        using (ExecutionContext.SuppressFlow())
+            return Task.Run(() => RefreshCoreAsync(kind, cancellationToken), cancellationToken);
     }
 
     private async Task RefreshCoreAsync(LookupKind kind, CancellationToken cancellationToken)

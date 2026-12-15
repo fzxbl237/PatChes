@@ -506,14 +506,11 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
             try
             {
                 RefreshLayout();
-                DataGridCell Cell(TrialDesignRow row) => Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                    cell => ReferenceEquals(cell.Column, column) && ReferenceEquals(cell.DataItem, row));
                 TextBox ReplaceNumericText(TrialDesignRow row, string text)
                 {
-                    var cell = Cell(row);
-                    grid.BeginEdit(cell);
+                    Assert.True(grid.BeginEdit(row, column));
                     RefreshLayout();
-                    var numeric = Assert.Single(cell.GetVisualDescendants().OfType<AtomNumericUpDown>());
+                    var numeric = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<AtomNumericUpDown>());
                     var input = Assert.Single(numeric.GetVisualDescendants().OfType<TextBox>(), child => child.Name == "PART_TextBox");
                     Assert.True(input.IsFocused);
                     Assert.Equal(row.Val, input.Text);
@@ -529,39 +526,38 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 ReplaceNumericText(ratio, "1e-29");
                 Press(Key.Enter);
                 Assert.Equal("1e-29", ratio.Val);
-                Assert.False(Cell(ratio).IsEditing);
+                Assert.False(grid.IsEditing);
 
                 ReplaceNumericText(ratio, "1e100");
                 Press(Key.Tab);
                 Assert.Equal("1e100", ratio.Val);
-                Assert.False(Cell(ratio).IsEditing);
+                Assert.False(grid.IsEditing);
 
                 var input = ReplaceNumericText(ratio, "1.25");
                 Assert.True(outside.Focus());
                 Assert.Equal("1.25", input.Text);
-                PressOtherCell(Cell(count));
-                Assert.False(Cell(ratio).IsEditing);
+                PressOtherCell(1, 0);
+                Assert.False(grid.IsEditing);
                 Assert.Equal("1.25", ratio.Val);
 
                 const string largeInteger = "+000100000000000000000000000000000";
                 ReplaceNumericText(count, largeInteger);
                 Press(Key.Enter);
                 Assert.Equal(largeInteger, count.Val);
-                Assert.False(Cell(count).IsEditing);
+                Assert.False(grid.IsEditing);
 
                 ReplaceNumericText(count, "1.5"); // Also checks the large integer is displayed unchanged on reopen.
                 Press(Key.Enter);
                 Assert.Equal(largeInteger, count.Val);
-                Assert.False(Cell(count).IsEditing);
+                Assert.False(grid.IsEditing);
 
                 ReplaceNumericText(count, "");
                 Press(Key.Tab);
                 Assert.Empty(count.Val);
 
-                var choiceCell = Cell(choice);
-                grid.BeginEdit(choiceCell);
+                Assert.True(grid.BeginEdit(choice, column));
                 RefreshLayout();
-                var editor = Assert.IsAssignableFrom<Grid>(choiceCell.ContentControl);
+                var editor = Assert.IsAssignableFrom<Grid>(grid.ActiveEditor);
                 var combo = Assert.Single(editor.Children.OfType<AtomComboBox>());
                 Assert.Empty(editor.Children.OfType<AtomIconButton>());
                 Assert.True(combo.IsDropDownOpen);
@@ -569,8 +565,8 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 {
                     column.Width = new GridLength(width);
                     RefreshLayout();
-                    Assert.True(choiceCell.IsEditing);
-                    Assert.Equal(width, choiceCell.Bounds.Width);
+                    Assert.True(grid.IsEditing);
+                    Assert.Equal(width, grid.CurrentCell!.Bounds.Width);
                     Assert.Equal(width, combo.Bounds.Width);
                 }
             }
@@ -586,14 +582,16 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 window.UpdateLayout();
             }
             void Press(Key key) => window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
-            void PressOtherCell(DataGridCell cell)
+            void PressOtherCell(int rowIndex, int colIndex)
             {
-                // Dispatch at the cell because headless hit testing skips custom grid rows.
-                var position = cell.TranslatePoint(new Point(10, 10), window)!.Value;
-                var pointer = new Pointer(1, PointerType.Mouse, true);
-                var properties = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
-                cell.RaiseEvent(new PointerPressedEventArgs(cell, pointer, window, position, 0, properties, KeyModifiers.None));
-                pointer.Capture(null);
+                grid.CornerRadius = new CornerRadius(0);
+                RefreshLayout();
+                var rect = grid.GetCellScreenRect(rowIndex, colIndex, window);
+                var position = new Point(rect.X + 10, rect.Y + rect.Height / 2);
+                window.MouseMove(position);
+                window.MouseDown(position, MouseButton.Left);
+                window.MouseUp(position, MouseButton.Left);
+                RefreshLayout();
             }
         }, CancellationToken.None);
     }
@@ -640,21 +638,13 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 var planSub = Assert.Single(editor.Rows, row => row.ParmCode == "PLANSUB");
                 var randQt = Assert.Single(editor.Rows, row => row.ParmCode == "RANDQT");
 
-                DataGridCell Cell(TrialDesignRow row)
+                (AtomNumericUpDown Numeric, Avalonia.Controls.Button Increase, Avalonia.Controls.Button Decrease) OpenNumeric(TrialDesignRow row)
                 {
                     grid.ScrollIntoView(row);
                     RefreshLayout();
-                    return Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                        cell => cell.IsVisible && cell.OwningRow?.IsVisible == true &&
-                            ReferenceEquals(cell.Column, valColumn) && ReferenceEquals(cell.DataItem, row));
-                }
-
-                (AtomNumericUpDown Numeric, Avalonia.Controls.Button Increase, Avalonia.Controls.Button Decrease) OpenNumeric(TrialDesignRow row)
-                {
-                    var cell = Cell(row);
-                    grid.BeginEdit(cell);
+                    Assert.True(grid.BeginEdit(row, valColumn));
                     RefreshLayout();
-                    var numeric = Assert.Single(cell.GetVisualDescendants().OfType<AtomNumericUpDown>());
+                    var numeric = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<AtomNumericUpDown>());
                     var buttons = numeric.GetVisualDescendants().OfType<Avalonia.Controls.Button>().ToArray();
                     var increase = Assert.Single(buttons, button => button.Name == "PART_IncreaseButton");
                     var decrease = Assert.Single(buttons, button => button.Name == "PART_DecreaseButton");
@@ -669,7 +659,7 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
 
                 // Increment integer ACTSUB via spinner button and save directly while still editing.
                 var (actNumeric, actInc, _) = OpenNumeric(actSub);
-                var actBorder = Assert.IsType<Border>(Cell(actSub).GetVisualChildren().First());
+                var actBorder = Assert.IsType<Border>(grid.CurrentCell!.GetVisualChildren().First());
                 var actHairline = DataGridHairline.GetThickness(actBorder);
                 Assert.Equal(new Thickness(0, 0, actHairline, actHairline), actBorder.BorderThickness);
                 Click(actInc);
@@ -802,20 +792,12 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.True(ageMin.IsDurationValue);
                 Assert.True(ageMax.IsDurationValue);
 
-                DataGridCell Cell(TrialDesignRow row)
-                {
-                    grid.ScrollIntoView(row);
-                    RefreshLayout();
-                    return Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                        cell => cell.IsVisible && cell.OwningRow?.IsVisible == true &&
-                            ReferenceEquals(cell.Column, valColumn) && ReferenceEquals(cell.DataItem, row));
-                }
-
                 // Edit AGEMIN: flyout opens pre-populated with Years = 18; change to 18Y6M and confirm.
-                var minCell = Cell(ageMin);
-                grid.BeginEdit(minCell);
+                grid.ScrollIntoView(ageMin);
                 RefreshLayout();
-                var minEditor = Assert.Single(minCell.GetVisualDescendants().OfType<Iso8601DurationEditor>());
+                Assert.True(grid.BeginEdit(ageMin, valColumn));
+                RefreshLayout();
+                var minEditor = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<Iso8601DurationEditor>());
                 Assert.True(minEditor.IsPickerOpen);
                 var minFlyoutRoot = Assert.IsAssignableFrom<Control>(minEditor.ActiveFlyout!.Content);
                 var minYears = Assert.Single(minFlyoutRoot.GetVisualDescendants().OfType<AtomNumericUpDown>(), n => n.Name == "PART_Years");
@@ -827,14 +809,15 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.Equal("P18Y6M", minEditor.Text);
                 minConfirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
                 RefreshLayout();
-                Assert.False(minCell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal("P18Y6M", ageMin.Val);
 
                 // Edit AGEMAX: set Weeks = 24 (clears non-week fields), then set Years = 65 (clears weeks), save directly while open.
-                var maxCell = Cell(ageMax);
-                grid.BeginEdit(maxCell);
+                grid.ScrollIntoView(ageMax);
                 RefreshLayout();
-                var maxEditor = Assert.Single(maxCell.GetVisualDescendants().OfType<Iso8601DurationEditor>());
+                Assert.True(grid.BeginEdit(ageMax, valColumn));
+                RefreshLayout();
+                var maxEditor = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<Iso8601DurationEditor>());
                 var maxFlyoutRoot = Assert.IsAssignableFrom<Control>(maxEditor.ActiveFlyout!.Content);
                 var maxYears = Assert.Single(maxFlyoutRoot.GetVisualDescendants().OfType<AtomNumericUpDown>(), n => n.Name == "PART_Years");
                 var maxWeeks = Assert.Single(maxFlyoutRoot.GetVisualDescendants().OfType<AtomNumericUpDown>(), n => n.Name == "PART_Weeks");
@@ -847,7 +830,7 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.Equal("P65Y", maxEditor.Text);
                 editor.SaveCommand.Execute(null);
                 RefreshLayout();
-                Assert.False(maxCell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.False(maxEditor.IsPickerOpen);
                 Assert.Equal("P65Y", ageMax.Val);
 
@@ -861,11 +844,9 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 standaloneGrid.Columns.Add(standaloneColumn);
                 window.Content = standaloneGrid;
                 RefreshLayout();
-                var standaloneCell = Assert.Single(standaloneGrid.GetVisualDescendants().OfType<DataGridCell>(),
-                    cell => ReferenceEquals(cell.Column, standaloneColumn) && ReferenceEquals(cell.DataItem, ageMax));
-                standaloneGrid.BeginEdit(standaloneCell);
+                Assert.True(standaloneGrid.BeginEdit(ageMax, standaloneColumn));
                 RefreshLayout();
-                var standaloneEditor = Assert.Single(standaloneCell.GetVisualDescendants().OfType<Iso8601DurationEditor>());
+                var standaloneEditor = Assert.IsType<Iso8601DurationEditor>(standaloneGrid.ActiveEditor);
                 Assert.True(standaloneEditor.IsPickerOpen);
                 var standaloneRoot = Assert.IsAssignableFrom<Control>(standaloneEditor.ActiveFlyout!.Content);
                 var clearBtn = Assert.Single(standaloneRoot.GetVisualDescendants().OfType<Avalonia.Controls.Button>(), b => b.Name == "PART_ClearDurationButton");
@@ -878,13 +859,13 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.Equal("", ageMax.Val);
 
                 // Dismissing the duration flyout externally (e.g. clicking outside) must exit cell edit mode.
-                standaloneGrid.BeginEdit(standaloneCell);
+                Assert.True(standaloneGrid.BeginEdit(ageMax, standaloneColumn));
                 RefreshLayout();
-                var dismissDurationEditor = Assert.Single(standaloneCell.GetVisualDescendants().OfType<Iso8601DurationEditor>());
+                var dismissDurationEditor = Assert.IsType<Iso8601DurationEditor>(standaloneGrid.ActiveEditor);
                 Assert.True(dismissDurationEditor.IsPickerOpen);
                 dismissDurationEditor.ActiveFlyout!.Hide();
                 RefreshLayout();
-                Assert.False(standaloneCell.IsEditing);
+                Assert.False(standaloneGrid.IsEditing);
                 Assert.False(dismissDurationEditor.IsPickerOpen);
             }
             finally
@@ -995,20 +976,12 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.True(endRow.IsDateValue);
                 Assert.True(cutoffRow.IsDateValue);
 
-                DataGridCell Cell(TrialDesignRow row)
-                {
-                    grid.ScrollIntoView(row);
-                    RefreshLayout();
-                    return Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                        cell => cell.IsVisible && cell.OwningRow?.IsVisible == true &&
-                            ReferenceEquals(cell.Column, valColumn) && ReferenceEquals(cell.DataItem, row));
-                }
-
                 // SSTDTC: clear month from 2026-01-01 -> produces 2026---01 and commits.
-                var startCell = Cell(startRow);
-                grid.BeginEdit(startCell);
+                grid.ScrollIntoView(startRow);
                 RefreshLayout();
-                var startEditor = Assert.Single(startCell.GetVisualDescendants().OfType<Iso8601DateEditor>());
+                Assert.True(grid.BeginEdit(startRow, valColumn));
+                RefreshLayout();
+                var startEditor = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<Iso8601DateEditor>());
                 Assert.True(startEditor.IsPickerOpen);
                 var startRoot = Assert.IsAssignableFrom<Control>(startEditor.ActiveFlyout!.Content);
                 var startYear = Assert.Single(startRoot.GetVisualDescendants().OfType<AtomNumericUpDown>(), n => n.Name == "PART_Year");
@@ -1021,14 +994,15 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.Equal("2026---01", startEditor.Text);
                 startConfirm.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
                 RefreshLayout();
-                Assert.False(startCell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal("2026---01", startRow.Val);
 
                 // SENDTC: set year & month only -> produces 2026-01 and persists on Save while open.
-                var endCell = Cell(endRow);
-                grid.BeginEdit(endCell);
+                grid.ScrollIntoView(endRow);
                 RefreshLayout();
-                var endEditor = Assert.Single(endCell.GetVisualDescendants().OfType<Iso8601DateEditor>());
+                Assert.True(grid.BeginEdit(endRow, valColumn));
+                RefreshLayout();
+                var endEditor = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<Iso8601DateEditor>());
                 var endRoot = Assert.IsAssignableFrom<Control>(endEditor.ActiveFlyout!.Content);
                 var endYear = Assert.Single(endRoot.GetVisualDescendants().OfType<AtomNumericUpDown>(), n => n.Name == "PART_Year");
                 var endMonth = Assert.Single(endRoot.GetVisualDescendants().OfType<AtomNumericUpDown>(), n => n.Name == "PART_Month");
@@ -1038,15 +1012,16 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.Equal("2026-01", endEditor.Text);
                 editor.SaveCommand.Execute(null);
                 RefreshLayout();
-                Assert.False(endCell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.False(endEditor.IsPickerOpen);
                 Assert.Equal("2026-01", endRow.Val);
 
                 // DCUTDTC: switching 2026-01-31 to February clamps Day to 28 -> 2026-02-28.
-                var cutoffCell = Cell(cutoffRow);
-                grid.BeginEdit(cutoffCell);
+                grid.ScrollIntoView(cutoffRow);
                 RefreshLayout();
-                var cutoffEditor = Assert.Single(cutoffCell.GetVisualDescendants().OfType<Iso8601DateEditor>());
+                Assert.True(grid.BeginEdit(cutoffRow, valColumn));
+                RefreshLayout();
+                var cutoffEditor = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<Iso8601DateEditor>());
                 var cutoffRoot = Assert.IsAssignableFrom<Control>(cutoffEditor.ActiveFlyout!.Content);
                 var cutoffMonth = Assert.Single(cutoffRoot.GetVisualDescendants().OfType<AtomNumericUpDown>(), n => n.Name == "PART_Month");
                 cutoffMonth.Value = 2m;
@@ -1067,11 +1042,9 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 standaloneGrid.Columns.Add(standaloneColumn);
                 window.Content = standaloneGrid;
                 RefreshLayout();
-                var standaloneCell = Assert.Single(standaloneGrid.GetVisualDescendants().OfType<DataGridCell>(),
-                    cell => ReferenceEquals(cell.Column, standaloneColumn) && ReferenceEquals(cell.DataItem, endRow));
-                standaloneGrid.BeginEdit(standaloneCell);
+                Assert.True(standaloneGrid.BeginEdit(endRow, standaloneColumn));
                 RefreshLayout();
-                var standaloneEditor = Assert.Single(standaloneCell.GetVisualDescendants().OfType<Iso8601DateEditor>());
+                var standaloneEditor = Assert.IsType<Iso8601DateEditor>(standaloneGrid.ActiveEditor);
                 Assert.True(standaloneEditor.IsPickerOpen);
                 var standaloneRoot = Assert.IsAssignableFrom<Control>(standaloneEditor.ActiveFlyout!.Content);
                 var day15 = Assert.Single(standaloneRoot.GetVisualDescendants().OfType<Avalonia.Controls.Button>(), b => b.Name == "PART_Day_15");
@@ -1084,13 +1057,13 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.Equal("2026-01-15", endRow.Val);
 
                 // Dismissing the date flyout externally (e.g. clicking outside) must exit cell edit mode.
-                standaloneGrid.BeginEdit(standaloneCell);
+                Assert.True(standaloneGrid.BeginEdit(endRow, standaloneColumn));
                 RefreshLayout();
-                var dismissDateEditor = Assert.Single(standaloneCell.GetVisualDescendants().OfType<Iso8601DateEditor>());
+                var dismissDateEditor = Assert.IsType<Iso8601DateEditor>(standaloneGrid.ActiveEditor);
                 Assert.True(dismissDateEditor.IsPickerOpen);
                 dismissDateEditor.ActiveFlyout!.Hide();
                 RefreshLayout();
-                Assert.False(standaloneCell.IsEditing);
+                Assert.False(standaloneGrid.IsEditing);
                 Assert.False(dismissDateEditor.IsPickerOpen);
             }
             finally
@@ -1175,20 +1148,12 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.True(route.HasValueOptions);
                 Assert.True(route.IsValueExtensible);
 
-                DataGridCell Cell(TrialDesignRow row)
-                {
-                    grid.ScrollIntoView(row);
-                    RefreshLayout();
-                    return Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                        cell => cell.IsVisible && cell.OwningRow?.IsVisible == true &&
-                            ReferenceEquals(cell.Column, valColumn) && ReferenceEquals(cell.DataItem, row));
-                }
-
                 // Non-extensible CMSPSTAT uses ComboBox only (no AutoComplete, no manual toggle button).
-                var statusCell = Cell(cmspstat);
-                grid.BeginEdit(statusCell);
+                grid.ScrollIntoView(cmspstat);
                 RefreshLayout();
-                var statusEditor = Assert.IsAssignableFrom<Grid>(statusCell.ContentControl);
+                Assert.True(grid.BeginEdit(cmspstat, valColumn));
+                RefreshLayout();
+                var statusEditor = Assert.IsAssignableFrom<Grid>(grid.ActiveEditor);
                 var statusCombo = Assert.Single(statusEditor.Children.OfType<AtomComboBox>());
                 Assert.Empty(statusEditor.Children.OfType<AtomUI.Desktop.Controls.AutoComplete>());
                 Assert.Empty(statusEditor.Children.OfType<AtomIconButton>());
@@ -1208,10 +1173,11 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                     (cmspstat.Val, cmspstat.ValCode, cmspstat.Ref, cmspstat.Version));
 
                 // Extensible ROUTE uses AutoComplete (no ComboBox, no toggle button) and accepts custom values.
-                var routeCell = Cell(route);
-                grid.BeginEdit(routeCell);
+                grid.ScrollIntoView(route);
                 RefreshLayout();
-                var routeEditor = Assert.IsAssignableFrom<Grid>(routeCell.ContentControl);
+                Assert.True(grid.BeginEdit(route, valColumn));
+                RefreshLayout();
+                var routeEditor = Assert.IsAssignableFrom<Grid>(grid.ActiveEditor);
                 var routeAutoComplete = Assert.Single(routeEditor.Children.OfType<AtomUI.Desktop.Controls.AutoComplete>());
                 Assert.Empty(routeEditor.Children.OfType<AtomComboBox>());
                 Assert.Empty(routeEditor.Children.OfType<AtomIconButton>());
@@ -1223,9 +1189,11 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.Equal("", route.ValCode);
 
                 // Picking a preset term from AutoComplete populates TSVALCD/TSVCDREF/TSVCDVER.
-                grid.BeginEdit(Cell(route));
+                grid.ScrollIntoView(route);
                 RefreshLayout();
-                var routeEditor2 = Assert.IsAssignableFrom<Grid>(Cell(route).ContentControl);
+                Assert.True(grid.BeginEdit(route, valColumn));
+                RefreshLayout();
+                var routeEditor2 = Assert.IsAssignableFrom<Grid>(grid.ActiveEditor);
                 var routeAutoComplete2 = Assert.Single(routeEditor2.Children.OfType<AtomUI.Desktop.Controls.AutoComplete>());
                 var loaded = routeAutoComplete2.OptionsAsyncLoader!.LoadAsync("ora", CancellationToken.None).GetAwaiter().GetResult();
                 var oralOption = Assert.Single(loaded.Data!);
@@ -1786,12 +1754,10 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 }
 
                 Pump();
-                var cell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                    c => ReferenceEquals(c.Column, column) && ReferenceEquals(c.DataItem, row));
-                grid.BeginEdit(cell);
+                Assert.True(grid.BeginEdit(row, column));
                 Pump();
 
-                var autoComplete = Assert.Single(cell.GetVisualDescendants().OfType<AtomUI.Desktop.Controls.AutoComplete>());
+                var autoComplete = Assert.IsAssignableFrom<AtomUI.Desktop.Controls.AutoComplete>(grid.ActiveEditor);
                 Assert.Equal("CDISC CT", autoComplete.Value);
                 Assert.True(autoComplete.IsDropDownOpen);
 
@@ -2023,11 +1989,11 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                     window.UpdateLayout();
                 }
 
-                void ClickOption(DataGridCell targetCell, string expectedContent)
+                void ClickOption(PatChes.Controls.DataGrid.DataGridColumn targetColumn, string expectedContent)
                 {
-                    grid.BeginEdit(targetCell);
+                    Assert.True(grid.BeginEdit(row, targetColumn));
                     Pump();
-                    var autoComplete = Assert.Single(targetCell.GetVisualDescendants().OfType<AtomUI.Desktop.Controls.AutoComplete>());
+                    var autoComplete = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<AtomUI.Desktop.Controls.AutoComplete>());
                     Assert.True(autoComplete.IsDropDownOpen);
 
                     var popup = Assert.Single(autoComplete.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>());
@@ -2047,18 +2013,14 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 }
 
                 Pump();
-                var valCell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                    c => ReferenceEquals(c.Column, valColumn) && ReferenceEquals(c.DataItem, row));
-                ClickOption(valCell, "ASPIRIN");
+                ClickOption(valColumn, "ASPIRIN");
                 Assert.Equal(("ASPIRIN", "R16CO5Y76E", "UNII", "2026-08-04"), (row.Val, row.ValCode, row.Ref, row.Version));
 
                 // Now clear TSVALCD/TSVAL and pick 639R3FM6GZ from TSVALCD -> populates both TSVALCD and TSVAL.
                 row.Val = "";
                 row.ValCode = "";
                 Pump();
-                var codeCell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                    c => ReferenceEquals(c.Column, codeColumn) && ReferenceEquals(c.DataItem, row));
-                ClickOption(codeCell, "639R3FM6GZ");
+                ClickOption(codeColumn, "639R3FM6GZ");
                 Assert.Equal(("VUSTANACICLIB", "639R3FM6GZ", "UNII", "2026-08-04"), (row.Val, row.ValCode, row.Ref, row.Version));
 
                 // Re-selecting an existing TSVAL when TSVALCD is missing still commits and syncs TSVALCD/TSVCDVER.
@@ -2066,7 +2028,7 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 row.ValCode = "";
                 row.Version = "";
                 Pump();
-                ClickOption(valCell, "VUSTANACICLIB");
+                ClickOption(valColumn, "VUSTANACICLIB");
                 Assert.Equal(("VUSTANACICLIB", "639R3FM6GZ", "UNII", "2026-08-04"), (row.Val, row.ValCode, row.Ref, row.Version));
             }
             finally
@@ -2277,19 +2239,17 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Pump();
 
                 // 1. Reopening a UNII TSVAL cell with an existing value shows current + browseable options.
-                var valCell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                    c => ReferenceEquals(c.Column, valColumn) && ReferenceEquals(c.DataItem, row));
-                grid.BeginEdit(valCell);
+                Assert.True(grid.BeginEdit(row, valColumn));
                 Pump();
 
-                var autoComplete = Assert.Single(valCell.GetVisualDescendants().OfType<AtomUI.Desktop.Controls.AutoComplete>());
+                var autoComplete = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<AtomUI.Desktop.Controls.AutoComplete>());
                 Assert.True(autoComplete.IsDropDownOpen);
                 Assert.Equal(["VUSTANACICLIB", "ASPIRIN", "IBUPROFEN"], ReadPopupOptions(autoComplete));
 
                 // Clicking the clear icon clears both textbox and Value, keeps edit mode open, and refreshes browseable options.
                 var textBox = Assert.Single(autoComplete.GetVisualDescendants().OfType<TextBox>(), tb => tb.Name == "PART_TextBox");
                 ClickClearButton(autoComplete);
-                Assert.True(valCell.IsEditing);
+                Assert.True(grid.IsEditing);
                 Assert.Equal(string.Empty, textBox.Text ?? string.Empty);
                 Assert.Equal(string.Empty, autoComplete.Value ?? string.Empty);
                 Assert.True(autoComplete.IsDropDownOpen);
@@ -2297,22 +2257,20 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
 
                 // Picking another option from the refreshed list commits and syncs all UNII fields.
                 ClickPopupOption(autoComplete, "ASPIRIN");
-                Assert.False(valCell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal(("ASPIRIN", "R16CO5Y76E", "UNII", "2026-08-04"), (row.Val, row.ValCode, row.Ref, row.Version));
 
                 // 2. Reopening UNII TSVALCD also shows current + browseable codes and clear button clears + commits empty.
-                var codeCell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                    c => ReferenceEquals(c.Column, codeColumn) && ReferenceEquals(c.DataItem, row));
-                grid.BeginEdit(codeCell);
+                Assert.True(grid.BeginEdit(row, codeColumn));
                 Pump();
 
-                var codeAutoComplete = Assert.Single(codeCell.GetVisualDescendants().OfType<AtomUI.Desktop.Controls.AutoComplete>());
+                var codeAutoComplete = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<AtomUI.Desktop.Controls.AutoComplete>());
                 Assert.True(codeAutoComplete.IsDropDownOpen);
                 Assert.Equal(["R16CO5Y76E", "639R3FM6GZ", "WK2XYI10QM"], ReadPopupOptions(codeAutoComplete));
 
                 var codeTextBox = Assert.Single(codeAutoComplete.GetVisualDescendants().OfType<TextBox>(), tb => tb.Name == "PART_TextBox");
                 ClickClearButton(codeAutoComplete);
-                Assert.True(codeCell.IsEditing);
+                Assert.True(grid.IsEditing);
                 Assert.Equal(string.Empty, codeTextBox.Text ?? string.Empty);
                 Assert.Equal(string.Empty, codeAutoComplete.Value ?? string.Empty);
                 grid.CommitEdit();
@@ -2320,18 +2278,16 @@ public sealed class TrialDesignStoreTests(TrialDesignHeadlessFixture headless)
                 Assert.Equal(string.Empty, row.ValCode);
 
                 // 3. CDISC CT TSVAL behaves identically: reopening shows all options and clear icon clears while staying in edit mode.
-                var ctValCell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                    c => ReferenceEquals(c.Column, valColumn) && ReferenceEquals(c.DataItem, ctRow));
-                grid.BeginEdit(ctValCell);
+                Assert.True(grid.BeginEdit(ctRow, valColumn));
                 Pump();
 
-                var ctAutoComplete = Assert.Single(ctValCell.GetVisualDescendants().OfType<AtomUI.Desktop.Controls.AutoComplete>());
+                var ctAutoComplete = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<AtomUI.Desktop.Controls.AutoComplete>());
                 Assert.True(ctAutoComplete.IsDropDownOpen);
                 Assert.Equal(["INTRAVENOUS", "ORAL"], ReadPopupOptions(ctAutoComplete));
 
                 var ctTextBox = Assert.Single(ctAutoComplete.GetVisualDescendants().OfType<TextBox>(), tb => tb.Name == "PART_TextBox");
                 ClickClearButton(ctAutoComplete);
-                Assert.True(ctValCell.IsEditing);
+                Assert.True(grid.IsEditing);
                 Assert.Equal(string.Empty, ctTextBox.Text ?? string.Empty);
                 Assert.Equal(string.Empty, ctAutoComplete.Value ?? string.Empty);
                 Assert.True(ctAutoComplete.IsDropDownOpen);

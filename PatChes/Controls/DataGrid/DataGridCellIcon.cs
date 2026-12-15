@@ -80,7 +80,12 @@ internal sealed class DataGridCellIcon : Control
 
     public override void Render(DrawingContext context)
     {
-        var geometry = _kind switch
+        DrawGlyph(context, _kind, new Rect(Bounds.Size), ThemeBrushes.MutedText);
+    }
+
+    internal static void DrawGlyph(DrawingContext context, DataGridCellIconKind kind, Rect bounds, IBrush brush)
+    {
+        var geometry = kind switch
         {
             DataGridCellIconKind.ChevronDown => ChevronDownGeometry,
             DataGridCellIconKind.Clock => ClockGeometry,
@@ -90,18 +95,17 @@ internal sealed class DataGridCellIcon : Control
         if (geometry == null)
             return;
 
-        var bounds = Bounds;
         if (bounds.Width <= 0 || bounds.Height <= 0)
             return;
 
         var size = Math.Min(GlyphSize, Math.Min(bounds.Width, bounds.Height));
         var scale = size / ViewBoxSize;
-        var offsetX = (bounds.Width - size) * 0.5;
-        var offsetY = (bounds.Height - size) * 0.5;
+        var offsetX = bounds.X + (bounds.Width - size) * 0.5;
+        var offsetY = bounds.Y + (bounds.Height - size) * 0.5;
 
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offsetX, offsetY)))
         {
-            context.DrawGeometry(ThemeBrushes.MutedText, null, geometry);
+            context.DrawGeometry(brush, null, geometry);
         }
     }
 }

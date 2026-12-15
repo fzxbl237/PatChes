@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CancellationToken = System.Threading.CancellationToken;
@@ -212,50 +213,116 @@ public partial class FileViewModel : ViewModelBase
         if (!storageFiles.Any())
             return;
 
-        var existingFiles = _files.Query()
-            .Where(x => x.ProjectId == CurrentProject.Id && x.FileType == SelectedFileType)
-            .ToList();
-
-        if (SelectedFileType is ProjectFileType.Protocol or ProjectFileType.Acrf && existingFiles.Any())
+        var projectId = CurrentProject.Id;
+        var fileType = SelectedFileType;
+        var uploadItems = new List<(string FileName, string? LocalPath, Stream? FallbackStream)>(storageFiles.Count);
+        try
         {
-            var replaceResult = await _dialogHostService.ShowDialogAsync(
-                "ConfirmDialog",
-                new DialogParameters
-                {
-                    { "Title", "Replace existing files" },
-                    { "Message", $"{SelectedFileType} already exists in current project. Do you want to replace the existing file(s)?" }
-                });
+            var existingFiles = await Task.Run(() => _files.Query()
+                .Where(x => x.ProjectId == projectId && x.FileType == fileType)
+                .ToList());
 
-            if (replaceResult.Result != DialogButtonResult.OK)
-                return;
-
-            foreach (var existingFile in existingFiles)
+            var shouldReplaceExisting = false;
+            if (fileType is ProjectFileType.Protocol or ProjectFileType.Acrf && existingFiles.Count > 0)
             {
-                _liteDatabase.FileStorage.Delete(existingFile.StorageId.ToString());
-                _files.Delete(existingFile.Id);
+                var replaceResult = await _dialogHostService.ShowDialogAsync(
+                    "ConfirmDialog",
+                    new DialogParameters
+                    {
+                        { "Title", "Replace existing files" },
+                        { "Message", $"{fileType} already exists in current project. Do you want to replace the existing file(s)?" }
+                    });
+
+                if (replaceResult.Result != DialogButtonResult.OK)
+                    return;
+
+                shouldReplaceExisting = true;
             }
-        }
 
-        foreach (var storageFile in storageFiles)
-        {
-            await using var stream = await storageFile.OpenReadAsync();
-            var storageId = ObjectId.NewObjectId();
-            _liteDatabase.FileStorage.Upload(storageId.ToString(), storageFile.Name, stream);
-            var projectFile = new ProjectFile
+            foreach (var storageFile in storageFiles)
             {
-                ProjectId = CurrentProject.Id,
-                FileType = SelectedFileType,
-                FileName = storageFile.Name,
-                Size = stream.Length,
-                UploadedAt = DateTime.Now,
-                StorageId = storageId
-            };
+                var localPath = storageFile.TryGetLocalPath();
+                if (!string.IsNullOrWhiteSpace(localPath) && File.Exists(localPath))
+                {
+                    uploadItems.Add((storageFile.Name, localPath, null));
+                }
+                else
+                {
+                    uploadItems.Add((storageFile.Name, null, await storageFile.OpenReadAsync()));
+                }
+            }
 
-            _files.Insert(projectFile);
+            await Task.Run(() =>
+            {
+                var startedTransaction = _liteDatabase.BeginTrans();
+                try
+                {
+                    if (shouldReplaceExisting)
+                    {
+                        foreach (var existingFile in existingFiles)
+                        {
+                            _liteDatabase.FileStorage.Delete(existingFile.StorageId.ToString());
+                            _files.Delete(existingFile.Id);
+                        }
+                    }
+
+                    foreach (var item in uploadItems)
+                    {
+                        Stream? ownedStream = null;
+                        try
+                        {
+                            var stream = item.LocalPath is not null
+                                ? ownedStream = new FileStream(
+                                    item.LocalPath,
+                                    FileMode.Open,
+                                    FileAccess.Read,
+                                    FileShare.Read,
+                                    bufferSize: LiteDbFileStorage.MaxChunkSize,
+                                    FileOptions.SequentialScan)
+                                : item.FallbackStream!;
+
+                            var storageId = ObjectId.NewObjectId();
+                            _liteDatabase.FileStorage.Upload(storageId.ToString(), item.FileName, stream);
+                            var projectFile = new ProjectFile
+                            {
+                                ProjectId = projectId,
+                                FileType = fileType,
+                                FileName = item.FileName,
+                                Size = stream.Length,
+                                UploadedAt = DateTime.Now,
+                                StorageId = storageId
+                            };
+
+                            _files.Insert(projectFile);
+                        }
+                        finally
+                        {
+                            ownedStream?.Dispose();
+                        }
+                    }
+
+                    if (startedTransaction)
+                        _liteDatabase.Commit();
+                }
+                catch
+                {
+                    if (startedTransaction)
+                        _liteDatabase.Rollback();
+                    throw;
+                }
+            });
+
+            LoadFiles();
+            _notificationService.Success($"{uploadItems.Count} file(s) uploaded successfully");
         }
+        finally
+        {
+            foreach (var item in uploadItems)
+                item.FallbackStream?.Dispose();
 
-        LoadFiles();
-        _notificationService.Success($"{storageFiles.Count} file(s) uploaded successfully");
+            foreach (var storageFile in storageFiles)
+                storageFile.Dispose();
+        }
     }
 
     private bool CanModifySdtmData() => !IsSdtmImporting;
@@ -277,8 +344,23 @@ public partial class FileViewModel : ViewModelBase
             if (result.Result != DialogButtonResult.OK)
                 return;
 
-            _liteDatabase.FileStorage.Delete(file.StorageId.ToString());
-            _files.Delete(file.Id);
+            await Task.Run(() =>
+            {
+                var startedTransaction = _liteDatabase.BeginTrans();
+                try
+                {
+                    _liteDatabase.FileStorage.Delete(file.StorageId.ToString());
+                    _files.Delete(file.Id);
+                    if (startedTransaction)
+                        _liteDatabase.Commit();
+                }
+                catch
+                {
+                    if (startedTransaction)
+                        _liteDatabase.Rollback();
+                    throw;
+                }
+            });
             Files.Remove(file);
         }
         finally

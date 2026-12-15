@@ -65,6 +65,12 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     [ObservableProperty] private bool _showLoading = true;
 
     private readonly SourceCache<DatasetDto, int> _sourceCache = new(o => o.Id);
+    private readonly DuplicateKeyTracker<DatasetDto, string> _nameDuplicates = new(
+        static dataset => dataset.Name?.Trim() ?? string.Empty,
+        static dataset => dataset.IsDuplicate,
+        static (dataset, isDuplicate) => dataset.IsDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
     private readonly ReadOnlyObservableCollection<DatasetDto> _datasets;
     private IDisposable? _activeProjectRefresh;
     private int? _projectWithStandardLabelsDisabled;
@@ -288,7 +294,18 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         if (!isEditable)
             return;
 
-        HandleDatasetDtoPropertyChangedAsync(datasetDto, e.PropertyName).AwaitWithOpt();
+        var propertyName = e.PropertyName!;
+        List<DatasetDto>? changedDuplicateRows = null;
+        if (propertyName == nameof(DatasetDto.Name))
+        {
+            changedDuplicateRows = _nameDuplicates.Update(datasetDto);
+            MarkValidationDirtySiblings(changedDuplicateRows, datasetDto);
+        }
+
+        SchedulePropertyValidation(
+            datasetDto,
+            propertyName,
+            ct => HandleDatasetDtoPropertyChangedAsync(datasetDto, propertyName, changedDuplicateRows, ct));
         datasetDto.HasChanged = true;
         HasChanges = true;
     }
@@ -309,51 +326,62 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
             or nameof(DatasetDto.DeveloperNotes);
     }
 
-    private async Task HandleDatasetDtoPropertyChangedAsync(DatasetDto datasetDto, string? propertyName)
+    private async Task HandleDatasetDtoPropertyChangedAsync(
+        DatasetDto datasetDto,
+        string? propertyName,
+        List<DatasetDto>? changedDuplicateRows,
+        CancellationToken cancellationToken)
     {
         switch (propertyName)
         {
             case nameof(DatasetDto.Name):
             {
-                var changedDuplicateRows = MarkDuplicates(_sourceCache.Items);
-                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.Name), nameof(DatasetDto.Standard), nameof(DatasetDto.Label));
-                foreach (var affected in changedDuplicateRows)
+                await ValidateDatasetAsync(datasetDto, cancellationToken, nameof(DatasetDto.Name), nameof(DatasetDto.Standard), nameof(DatasetDto.Label));
+                if (changedDuplicateRows != null)
                 {
-                    if (!ReferenceEquals(affected, datasetDto))
-                        await ValidateDatasetAsync(affected, nameof(DatasetDto.Name));
+                    foreach (var affected in changedDuplicateRows)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (!ReferenceEquals(affected, datasetDto))
+                            await ValidateDatasetAsync(affected, cancellationToken, nameof(DatasetDto.Name));
+                    }
                 }
                 break;
             }
             case nameof(DatasetDto.Standard):
-                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.Name));
+                await ValidateDatasetAsync(datasetDto, cancellationToken, nameof(DatasetDto.Name));
                 break;
             case nameof(DatasetDto.Label):
-                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.Label));
+                await ValidateDatasetAsync(datasetDto, cancellationToken, nameof(DatasetDto.Label));
                 break;
             case nameof(DatasetDto.Class):
-                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.Class));
+                await ValidateDatasetAsync(datasetDto, cancellationToken, nameof(DatasetDto.Class));
                 break;
             case nameof(DatasetDto.SubClass):
-                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.SubClass));
+                await ValidateDatasetAsync(datasetDto, cancellationToken, nameof(DatasetDto.SubClass));
                 break;
             case nameof(DatasetDto.Repeating):
-                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.Repeating));
+                await ValidateDatasetAsync(datasetDto, cancellationToken, nameof(DatasetDto.Repeating));
                 break;
             case nameof(DatasetDto.HasNoData):
                 await ValidateDatasetAsync(
                     datasetDto,
+                    cancellationToken,
                     nameof(DatasetDto.HasNoData),
                     nameof(DatasetDto.CommentUniqueId));
                 break;
             case nameof(DatasetDto.CommentUniqueId):
                 HandleCommentUniqueIdChanged(datasetDto);
-                await ValidateDatasetAsync(datasetDto, nameof(DatasetDto.CommentUniqueId));
+                await ValidateDatasetAsync(datasetDto, cancellationToken, nameof(DatasetDto.CommentUniqueId));
                 break;
         }
     }
 
     private Task ValidateDatasetAsync(DatasetDto dataset, params string[] propertyNames) =>
-        _validator.ValidateMetadataDtoAsync(dataset, dataset.ProjectId != _projectWithStandardLabelsDisabled, null, propertyNames);
+        ValidateDatasetAsync(dataset, CancellationToken.None, propertyNames);
+
+    private Task ValidateDatasetAsync(DatasetDto dataset, CancellationToken cancellationToken, params string[] propertyNames) =>
+        _validator.ValidateMetadataDtoAsync(dataset, dataset.ProjectId != _projectWithStandardLabelsDisabled, null, cancellationToken, propertyNames);
 
     private void HandleCommentUniqueIdChanged(DatasetDto datasetDto)
     {
@@ -380,38 +408,15 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         datasetDto.PropertyChanged -= DatasetDtoOnPropertyChanged;
     }
 
-    private static List<DatasetDto> MarkDuplicates(IEnumerable<DatasetDto> datasets)
+    private async Task RevalidateAndPersistDeletedDuplicatesAsync(List<DatasetDto> changedDuplicateRows)
     {
-        var list = datasets as IList<DatasetDto> ?? datasets.ToList();
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var dataset in list)
-        {
-            var key = dataset.Name?.Trim();
-            if (string.IsNullOrEmpty(key))
-                continue;
-            counts[key] = counts.TryGetValue(key, out var count) ? count + 1 : 1;
-        }
+        if (changedDuplicateRows.Count == 0)
+            return;
 
-        var changed = new List<DatasetDto>();
-        foreach (var dataset in list)
-        {
-            var key = dataset.Name?.Trim();
-            var isDuplicate = !string.IsNullOrEmpty(key) && counts.TryGetValue(key, out var count) && count > 1;
-            if (dataset.IsDuplicate != isDuplicate)
-            {
-                dataset.IsDuplicate = isDuplicate;
-                changed.Add(dataset);
-            }
-        }
-
-        return changed;
-    }
-
-    private async Task RefreshDuplicatesValidationAsync()
-    {
-        var changedDuplicateRows = MarkDuplicates(_sourceCache.Items);
         foreach (var affected in changedDuplicateRows)
             await ValidateDatasetAsync(affected, nameof(DatasetDto.Name));
+
+        await PersistUnaffectedValidationSiblingsAsync(changedDuplicateRows, _datasetService.SaveDatasetsAsync);
     }
 
     public Task LoadDatasetsAsync() => LoadDatasetsAsync(CancellationToken.None);
@@ -420,13 +425,13 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
     {
         // SQLite 的 async API 实际同步执行，查询与逐行校验必须离开 UI 线程，否则切换 Project 时界面会冻结。
         // 此处的 DTO 尚未进入 _sourceCache，也未订阅 PropertyChanged，因此后台线程上校验不会触碰任何 UI 绑定。
-        var (list, projectWithStandardLabelsDisabled) = await Task.Run(async () =>
+        var (list, duplicateSnapshot, projectWithStandardLabelsDisabled) = await Task.Run(async () =>
         {
             var datasets = await _datasetService.GetAllDatasetsAsync();
             cancellationToken.ThrowIfCancellationRequested();
             var config = datasets.Count == 0 ? null : await _projectConfigService.GetByProjectIdAsync(datasets[0].ProjectId);
             var validateStandardLabels = config?.ValidateStandardLabels ?? true;
-            MarkDuplicates(datasets);
+            var snapshot = _nameDuplicates.BuildSnapshot(datasets);
             if (_validator is DatasetValidator datasetValidator)
             {
                 await datasetValidator.ValidateNavigationRowsAsync(datasets, cancellationToken, validateStandardLabels);
@@ -440,13 +445,15 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
                 }
             }
 
-            return (datasets, validateStandardLabels ? null : config?.ProjectId);
+            return (datasets, snapshot, validateStandardLabels ? null : config?.ProjectId);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
+        CancelPendingPropertyValidations();
         _projectWithStandardLabelsDisabled = projectWithStandardLabelsDisabled;
+        _nameDuplicates.Adopt(duplicateSnapshot);
 
-        foreach (var datasetDto in Datasets)
+        foreach (var datasetDto in _sourceCache.Items)
             UnregisterDatasetDtoPropertyChanged(datasetDto);
 
         foreach (var datasetDto in list)
@@ -523,8 +530,8 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         UnregisterDatasetDtoPropertyChanged(dataset);
         await _datasetService.DeleteDatasetAsync(dataset);
         _sourceCache.Remove(dataset);
-        await RefreshDuplicatesValidationAsync();
-        HasChanges = true;
+        await RevalidateAndPersistDeletedDuplicatesAsync(_nameDuplicates.Remove(dataset));
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _messageService.Success("Dataset deleted successfully.");
     }
 
@@ -546,27 +553,37 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         if (result.Result != DialogButtonResult.OK)
             return;
 
+        await _datasetService.DeleteDatasetsAsync(selectedDatasets);
         foreach (var dataset in selectedDatasets)
-        {
             UnregisterDatasetDtoPropertyChanged(dataset);
-            await _datasetService.DeleteDatasetAsync(dataset);
-        }
 
         _sourceCache.Remove(selectedDatasets);
-        await RefreshDuplicatesValidationAsync();
-        HasChanges = true;
+        await RevalidateAndPersistDeletedDuplicatesAsync(_nameDuplicates.RemoveRange(selectedDatasets));
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _notificationService.Success($"{selectedDatasets.Count} dataset(s) deleted successfully.");
     }
 
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => ExecuteSaveAsync(async () =>
     {
-        if (!HasChanges) return;
-        await _datasetService.SaveDatasetsAsync(_sourceCache.Items.Where(dataset => dataset.HasChanged).ToList());
-        HasChanges = false;
+        var projectId = _currentProjectService.CurrentProject?.Id;
+        var dataType = _currentProjectService.CdiscDataType;
+        if (projectId is null)
+            return;
+
+        var snapshots = CaptureDirtySnapshots(_sourceCache.Items);
+        if (snapshots.Count == 0)
+        {
+            HasChanges = false;
+            return;
+        }
+
+        await _datasetService.SaveDatasetsAsync(snapshots.Select(static s => s.Dto).ToList());
+        if (_currentProjectService.CurrentProject?.Id == projectId && _currentProjectService.CdiscDataType == dataType)
+            HasChanges = CommitSavedSnapshots(snapshots, _sourceCache.Items, _sourceCache);
+
         _messageService.Success("Datasets saved successfully.");
-        await LoadDatasetsAsync();
-    }
+    });
 
     [RelayCommand]
     private async Task DiscardAsync()
@@ -850,7 +867,7 @@ public partial class DatasetsViewModel : ConfirmNavigationViewModelBase
         _checkEmptyStateAfterLoad = false;
         await base.OnNavigatedFromAsync(navigationContext);
 
-        foreach (var datasetDto in Datasets)
+        foreach (var datasetDto in _sourceCache.Items)
             UnregisterDatasetDtoPropertyChanged(datasetDto);
     }
 

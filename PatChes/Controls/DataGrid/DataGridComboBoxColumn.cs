@@ -76,8 +76,21 @@ public class DataGridComboBoxColumn : DataGridBoundColumn
 
     public DataGridComboBoxColumn() { BindingTarget = ComboBox.SelectedItemProperty; }
 
+    internal override DataGridCellIconKind GetCellTrailingIcon(object? dataItem) => DataGridCellIconKind.ChevronDown;
+
+    internal override double GetCellLeftPadding() => 8d;
+
+    internal override double GetCellFontSize() => FontSize;
+
+    internal override IBrush GetCellForeground() => Foreground ?? DataGridColumn.DefaultCellTextForeground;
+
+    internal override TextTrimming GetCellTextTrimming() => TextTrimming.CharacterEllipsis;
+
     internal override bool ShouldBeginEditOnSingleClick(DataGridCell cell, PointerPressedEventArgs e) =>
-        e.GetPosition(cell).X >= Math.Max(0, cell.Bounds.Width - 28);
+        ShouldBeginEditOnSingleClick(cell.DataItem, e.GetPosition(cell).X, cell.Bounds.Width);
+
+    internal override bool ShouldBeginEditOnSingleClick(object? dataItem, double localX, double cellWidth) =>
+        localX >= Math.Max(0, cellWidth - 28);
 
     public override Control GenerateElement(DataGridCell cell, object? dataItem)
     {

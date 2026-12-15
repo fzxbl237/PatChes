@@ -108,12 +108,14 @@ public class IssueService(ISqlSugarClient sqlSugar) : IIssueService
         }
     }
 
-    public async Task SyncErrorDictionariesAsync(
+    public Task SyncErrorDictionariesAsync(
         IReadOnlyList<(BaseDto Dto, int EntityId)> items,
-        string entityType)
+        string entityType) => items.Count == 0 ? Task.CompletedTask :
+        SyncErrorDictionariesAsync(sqlSugar.AsTenant().GetConnection("project"), items, entityType);
+
+    internal static async Task SyncErrorDictionariesAsync(ISqlSugarClient projectDb,
+        IReadOnlyList<(BaseDto Dto, int EntityId)> items, string entityType)
     {
-        if (items.Count == 0)
-            return;
 
         var validItems = items
             .Where(item => item.EntityId > 0)
@@ -138,9 +140,10 @@ public class IssueService(ISqlSugarClient sqlSugar) : IIssueService
                 })))
                 .ToList();
 
-            var projectDb = sqlSugar.AsTenant().GetConnectionScope("project");
             var ado = projectDb.Ado;
-            await ado.BeginTranAsync();
+            var ownsTransaction = ado.Transaction == null;
+            if (ownsTransaction)
+                await ado.BeginTranAsync();
             try
             {
                 // SqlSugar dynamically evaluates captured tuple members in expression predicates under Native AOT.
@@ -166,11 +169,13 @@ public class IssueService(ISqlSugarClient sqlSugar) : IIssueService
                 }
                 if (issues.Count > 0)
                     await projectDb.Insertable(issues).ExecuteCommandAsync();
-                await ado.CommitTranAsync();
+                if (ownsTransaction)
+                    await ado.CommitTranAsync();
             }
             catch
             {
-                await ado.RollbackTranAsync();
+                if (ownsTransaction)
+                    await ado.RollbackTranAsync();
                 throw;
             }
         }

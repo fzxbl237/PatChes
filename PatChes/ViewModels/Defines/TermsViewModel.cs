@@ -66,6 +66,12 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
     private int _codeListId;
     
     private readonly SourceCache<TermDto,int> _sourceCache = new(o=>o.Id);
+    private readonly DuplicateKeyTracker<TermDto, (string CodeListId, string Name)> _termDuplicates = new(
+        static term => (term.CodeListUniqueId?.Trim() ?? string.Empty, term.Name?.Trim() ?? string.Empty),
+        static term => term.IsNameDuplicate,
+        static (term, isDuplicate) => term.IsNameDuplicate = isDuplicate,
+        static key => key.CodeListId.Length > 0 && key.Name.Length > 0,
+        DuplicateKeyComparers.PairOrdinalIgnoreCase);
     private readonly Dictionary<TermDto, Task> _pendingTermUpdates = [];
     private bool _updatingCodeListId;
     
@@ -189,10 +195,8 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
 
     private void HandleDecodedValueConsistentChanged(TermDto termDto)
     {
-        Observable.StartAsync(async () =>
-        {
-            await _validator.ValidateDtoAsync(termDto, "DecodedValue");
-        });
+        SchedulePropertyValidation(termDto, nameof(TermDto.DecodedValueConsistent), ct =>
+            _validator.ValidateDtoAsync(termDto, ct, nameof(TermDto.DecodedValue)));
     }
 
     private void HandleCodeListUniqueIdChanged(TermDto termDto)
@@ -204,13 +208,15 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         termDto.CodeList = codeList;
         termDto.CodeListId = codeList?.Id ?? 0;
 
-        if(!string.IsNullOrWhiteSpace(termDto.Name))
+        if (!string.IsNullOrWhiteSpace(termDto.Name))
             termDto.Name = string.Empty;
-        Observable.StartAsync(async () =>
+
+        var changed = _termDuplicates.Update(termDto);
+        MarkValidationDirtySiblings(changed, termDto);
+        SchedulePropertyValidation(termDto, nameof(TermDto.CodeListUniqueId), async ct =>
         {
-            var changed = MarkDuplicates(_sourceCache.Items);
-            await _validator.ValidateDtoAsync(termDto, nameof(TermDto.CodeListUniqueId), nameof(TermDto.Name));
-            await RevalidateDuplicateChangesAsync(changed, termDto);
+            await _validator.ValidateDtoAsync(termDto, ct, nameof(TermDto.CodeListUniqueId), nameof(TermDto.Name));
+            await RevalidateDuplicateChangesAsync(changed, termDto, ct);
             _sourceCache.AddOrUpdate(termDto);
         });
     }
@@ -231,7 +237,8 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         termDto.Code = termDefault == null ? string.Empty : termDefault.Code;
         if (termDto.DecodedValue == previousDecode)
             termDto.DecodedValue = termDefault == null ? string.Empty : termDefault.DecodedValue;
-        var changed = MarkDuplicates(_sourceCache.Items);
+        var changed = _termDuplicates.Update(termDto);
+        MarkValidationDirtySiblings(changed, termDto);
         await _validator.ValidateDtoAsync(termDto, nameof(TermDto.Name));
         await RevalidateDuplicateChangesAsync(changed, termDto);
         _sourceCache.AddOrUpdate(termDto);
@@ -289,22 +296,24 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
 
     public async Task LoadTermsAsync(CancellationToken cancellationToken)
     {
-        var list = await Task.Run(async () =>
+        var (list, duplicateSnapshot) = await Task.Run(async () =>
         {
             var terms = await _termService.GetAllTermDtosAsync();
             cancellationToken.ThrowIfCancellationRequested();
             UpdateDecodedValueConsistent(terms);
-            MarkDuplicates(terms);
+            var snapshot = _termDuplicates.BuildSnapshot(terms);
             foreach (var termDto in terms)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await _validator.ValidateDtoAsync(termDto);
             }
 
-            return terms;
+            return (terms, snapshot);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
+        CancelPendingPropertyValidations();
+        _termDuplicates.Adopt(duplicateSnapshot);
 
         _sourceCache.Edit(o =>
         {
@@ -342,8 +351,9 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         {
             o.Remove(termDto);
         });
-        await RefreshDuplicatesValidationAsync();
+        await RevalidateAndPersistDuplicateChangesAsync(_termDuplicates.Remove(termDto));
         UpdateDecodedValueConsistent(_sourceCache.Items);
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _messageService.Success("Term deleted successfully.");
     }
 
@@ -365,15 +375,14 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         if (result.Result != DialogButtonResult.OK)
             return;
 
+        await _termService.DeleteTermsAsync(selectedTerms);
         foreach (var term in selectedTerms)
-        {
-            await _termService.DeleteTermAsync(term);
             UnregisterTermDtoPropertyChanged(term);
-        }
 
         _sourceCache.Remove(selectedTerms);
-        await RefreshDuplicatesValidationAsync();
+        await RevalidateAndPersistDuplicateChangesAsync(_termDuplicates.RemoveRange(selectedTerms));
         UpdateDecodedValueConsistent(_sourceCache.Items);
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _notificationService.Success($"{selectedTerms.Count} term(s) deleted successfully.");
     }
     
@@ -389,24 +398,44 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
             ProjectId = _currentProjectService.CurrentProject.Id,
             CdiscDataType = _currentProjectService.CdiscDataType
         });
+        _termDuplicates.Add(termDto);
         await _validator.ValidateDtoAsync(termDto);
         _sourceCache.AddOrUpdate(termDto);
         ScrollTarget = termDto;
     }
     
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => ExecuteSaveAsync(async () =>
     {
-        var changedTerms = Terms.Where(term => term.HasChanged).ToList();
-        if (changedTerms.Count == 0)
+        var projectId = _currentProjectService.CurrentProject?.Id;
+        var dataType = _currentProjectService.CdiscDataType;
+        if (projectId is null)
             return;
 
-        await Task.WhenAll(changedTerms.Select(term => _pendingTermUpdates.GetValueOrDefault(term, Task.CompletedTask)));
-        await _termService.SaveTermsAsync(changedTerms);
+        var pendingTargets = _sourceCache.Items.Where(term => term.HasChanged).ToList();
+        if (pendingTargets.Count == 0)
+        {
+            HasChanges = false;
+            return;
+        }
+
+        await Task.WhenAll(pendingTargets.Select(term => _pendingTermUpdates.GetValueOrDefault(term, Task.CompletedTask)));
+        if (_currentProjectService.CurrentProject?.Id != projectId || _currentProjectService.CdiscDataType != dataType)
+            return;
+
+        var snapshots = CaptureDirtySnapshots(_sourceCache.Items);
+        if (snapshots.Count == 0)
+        {
+            HasChanges = false;
+            return;
+        }
+
+        await _termService.SaveTermsAsync(snapshots.Select(static s => s.Dto).ToList());
+        if (_currentProjectService.CurrentProject?.Id == projectId && _currentProjectService.CdiscDataType == dataType)
+            HasChanges = CommitSavedSnapshots(snapshots, _sourceCache.Items, _sourceCache);
+
         _messageService.Success("Terms saved successfully.");
-        await LoadTermsAsync();
-        HasChanges = false;
-    }
+    });
     
     [RelayCommand]
     private async Task DiscardAsync()
@@ -470,7 +499,7 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         if (renamed)
         {
             _sourceCache.AddOrUpdate(affected);
-            await RefreshDuplicatesValidationAsync();
+            await RevalidateAndPersistDuplicateChangesAsync(_termDuplicates.UpdateRange(affected));
         }
         _messageService.Success("Code list updated successfully.");
 
@@ -498,30 +527,26 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
         _messageService.Success("Terms updated successfully.");
     }
 
-    private static List<TermDto> MarkDuplicates(IEnumerable<TermDto> items)
+    private async Task RevalidateAndPersistDuplicateChangesAsync(List<TermDto> changed)
     {
-        return items.SyncDuplicates(
-            o => (
-                CodeListId: o.CodeListUniqueId?.Trim().ToUpperInvariant() ?? string.Empty,
-                Name: o.Name?.Trim().ToUpperInvariant() ?? string.Empty),
-            term => term.IsNameDuplicate,
-            (term, isDuplicate) => term.IsNameDuplicate = isDuplicate,
-            key => key.CodeListId.Length > 0 && key.Name.Length > 0);
-    }
+        if (changed.Count == 0)
+            return;
 
-    private async Task RefreshDuplicatesValidationAsync()
-    {
-        var changed = MarkDuplicates(_sourceCache.Items);
         await RevalidateDuplicateChangesAsync(changed);
+        await PersistUnaffectedValidationSiblingsAsync(changed, _termService.SaveTermsAsync);
     }
 
-    private async Task RevalidateDuplicateChangesAsync(List<TermDto> changed, TermDto? exclude = null)
+    private async Task RevalidateDuplicateChangesAsync(
+        List<TermDto> changed,
+        TermDto? exclude = null,
+        CancellationToken cancellationToken = default)
     {
         foreach (var affected in changed)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (ReferenceEquals(affected, exclude))
                 continue;
-            await _validator.ValidateDtoAsync(affected, nameof(TermDto.Name));
+            await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(TermDto.Name));
         }
     }
     
@@ -553,15 +578,6 @@ public partial class TermsViewModel:ConfirmNavigationViewModelBase
     public override async Task OnNavigatedFromAsync(NavigationContext navigationContext)
     {
         await base.OnNavigatedFromAsync(navigationContext);
-        if(HasChanges)
-        {
-            var changedTerms = Terms.Where(term => term.HasChanged).ToList();
-            if (changedTerms.Count > 0)
-            {
-                await _termService.SaveTermsAsync(changedTerms);
-                _messageService.Success("Terms saved successfully.");
-            }
-        }
         UnregisterAllTermDtoPropertyChanged();
     }
 }

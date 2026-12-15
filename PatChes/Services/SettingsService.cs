@@ -15,6 +15,7 @@ public class SettingsService : ISettingsService
     private readonly string _settingsFilePath;
     private readonly SemaphoreSlim _saveLock = new(1);
     private Dictionary<string, JsonElement> _settings = new();
+    private bool _isDirty;
 
     public SettingsService()
         : this(ResolveDefaultSettingsPath())
@@ -23,9 +24,6 @@ public class SettingsService : ISettingsService
 
     internal SettingsService(string settingsFilePath)
     {
-        var directory = Path.GetDirectoryName(settingsFilePath);
-        if (!string.IsNullOrEmpty(directory))
-            Directory.CreateDirectory(directory);
         _settingsFilePath = settingsFilePath;
         LoadSettings();
     }
@@ -68,7 +66,15 @@ public class SettingsService : ISettingsService
 
     public Task SetAsync<T>(string key, T value)
     {
-        _settings[key] = JsonSerializer.SerializeToElement(value, GetTypeInfo<T>());
+        var serialized = JsonSerializer.SerializeToElement(value, GetTypeInfo<T>());
+        if (_settings.TryGetValue(key, out var existing) &&
+            string.Equals(existing.GetRawText(), serialized.GetRawText(), StringComparison.Ordinal))
+        {
+            return Task.CompletedTask;
+        }
+
+        _settings[key] = serialized;
+        _isDirty = true;
         return Task.CompletedTask;
     }
 
@@ -77,8 +83,16 @@ public class SettingsService : ISettingsService
         await _saveLock.WaitAsync();
         try
         {
+            if (!_isDirty && File.Exists(_settingsFilePath))
+                return;
+
+            var directory = Path.GetDirectoryName(_settingsFilePath);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
             var json = JsonSerializer.Serialize(_settings, SettingsJsonContext.Default.DictionaryStringJsonElement);
             await File.WriteAllTextAsync(_settingsFilePath, json);
+            _isDirty = false;
         }
         finally
         {

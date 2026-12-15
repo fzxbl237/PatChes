@@ -63,6 +63,18 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
     
     [ObservableProperty] private bool _hasChanges;
     private readonly SourceCache<CodeListDto,int> _sourceCache = new(o=>o.Id);
+    private readonly DuplicateKeyTracker<CodeListDto, string> _uniqueIdDuplicates = new(
+        static codeList => codeList.UniqueId?.Trim() ?? string.Empty,
+        static codeList => codeList.IsUniqueIdDuplicate,
+        static (codeList, isDuplicate) => codeList.IsUniqueIdDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
+    private readonly DuplicateKeyTracker<CodeListDto, string> _nameDuplicates = new(
+        static codeList => codeList.Name?.Trim() ?? string.Empty,
+        static codeList => codeList.IsNameDuplicate,
+        static (codeList, isDuplicate) => codeList.IsNameDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
     
     private readonly ReadOnlyObservableCollection<CodeListDto> _codeLists;
     private IDisposable? _activeProjectRefresh;
@@ -107,41 +119,30 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
             .Subscribe();
     }
 
-    private static (List<CodeListDto> UniqueIdChanged, List<CodeListDto> NameChanged) MarkDuplicates(IEnumerable<CodeListDto> items)
+    private async Task RevalidateDuplicateChangesAsync(
+        List<CodeListDto>? uniqueIdChanged,
+        List<CodeListDto>? nameChanged,
+        CodeListDto? exclude = null,
+        CancellationToken cancellationToken = default)
     {
-        var codeLists = items as IList<CodeListDto> ?? items.ToList();
-        var uniqueIdChanged = codeLists.SyncDuplicates(
-            o => o.UniqueId?.Trim() ?? string.Empty,
-            o => o.IsUniqueIdDuplicate,
-            (codeList, isDuplicate) => codeList.IsUniqueIdDuplicate = isDuplicate,
-            key => key.Length > 0,
-            StringComparer.OrdinalIgnoreCase);
-
-        var nameChanged = codeLists.SyncDuplicates(
-            o => o.Name?.Trim() ?? string.Empty,
-            o => o.IsNameDuplicate,
-            (codeList, isDuplicate) => codeList.IsNameDuplicate = isDuplicate,
-            key => key.Length > 0,
-            StringComparer.OrdinalIgnoreCase);
-
-        return (uniqueIdChanged, nameChanged);
-    }
-
-    private async Task RefreshDuplicatesValidationAsync(CodeListDto? exclude = null, string? excludeProperty = null)
-    {
-        var (uniqueIdChanged, nameChanged) = MarkDuplicates(_sourceCache.Items);
-        foreach (var affected in uniqueIdChanged)
+        if (uniqueIdChanged != null)
         {
-            if (ReferenceEquals(affected, exclude) && excludeProperty == nameof(CodeListDto.UniqueId))
-                continue;
-            await _validator.ValidateDtoAsync(affected, nameof(CodeListDto.UniqueId));
+            foreach (var affected in uniqueIdChanged)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(affected, exclude))
+                    await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(CodeListDto.UniqueId));
+            }
         }
 
-        foreach (var affected in nameChanged)
+        if (nameChanged != null)
         {
-            if (ReferenceEquals(affected, exclude) && excludeProperty == nameof(CodeListDto.Name))
-                continue;
-            await _validator.ValidateDtoAsync(affected, nameof(CodeListDto.Name));
+            foreach (var affected in nameChanged)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(affected, exclude))
+                    await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(CodeListDto.Name));
+            }
         }
     }
 
@@ -168,14 +169,15 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
 
     public async Task LoadCodeListsAsync(CancellationToken cancellationToken)
     {
-        var (list, terminologyOptions) = await Task.Run(async () =>
+        var (list, uniqueIdSnapshot, nameSnapshot, terminologyOptions) = await Task.Run(async () =>
         {
             var versions = await _codeListService.GetSdtmCtVersionsAsync();
             cancellationToken.ThrowIfCancellationRequested();
             var codeLists = await _codeListService.GetAllCodeListDtosAsync();
             cancellationToken.ThrowIfCancellationRequested();
             await ApplyReferencedFlagsAsync(codeLists);
-            MarkDuplicates(codeLists);
+            var idSnap = _uniqueIdDuplicates.BuildSnapshot(codeLists);
+            var nameSnap = _nameDuplicates.BuildSnapshot(codeLists);
             foreach (var codeListDto in codeLists)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -190,11 +192,14 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
                     .Where(value => !string.IsNullOrWhiteSpace(value)))
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
-            return (codeLists, terminologyOptions);
+            return (codeLists, idSnap, nameSnap, terminologyOptions);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
+        CancelPendingPropertyValidations();
         Terminologies = terminologyOptions;
+        _uniqueIdDuplicates.Adopt(uniqueIdSnapshot);
+        _nameDuplicates.Adopt(nameSnapshot);
 
         foreach (var codeListDto in _sourceCache.Items)
             UnregisterCodeListDtoPropertyChanged(codeListDto);
@@ -215,9 +220,9 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
 
         if (e.PropertyName == nameof(CodeListDto.IsReferenced))
         {
-            Observable.StartAsync(async () =>
+            SchedulePropertyValidation(codeListDto, nameof(CodeListDto.IsReferenced), async ct =>
             {
-                await _validator.ValidateDtoAsync(codeListDto, nameof(CodeListDto.UniqueId));
+                await _validator.ValidateDtoAsync(codeListDto, ct, nameof(CodeListDto.UniqueId));
                 _sourceCache.AddOrUpdate(codeListDto);
             });
             return;
@@ -237,26 +242,35 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
         {
             return;
         }
-        Observable.StartAsync(async () =>
+
+        var propertyName = e.PropertyName!;
+        List<CodeListDto>? uniqueIdChanged = null;
+        List<CodeListDto>? nameChanged = null;
+        if (propertyName == nameof(CodeListDto.UniqueId))
         {
-            if (e.PropertyName is nameof(CodeListDto.UniqueId) or nameof(CodeListDto.Name))
+            uniqueIdChanged = _uniqueIdDuplicates.Update(codeListDto);
+            MarkValidationDirtySiblings(uniqueIdChanged, codeListDto);
+        }
+        else if (propertyName == nameof(CodeListDto.Name))
+        {
+            nameChanged = _nameDuplicates.Update(codeListDto);
+            MarkValidationDirtySiblings(nameChanged, codeListDto);
+        }
+
+        SchedulePropertyValidation(codeListDto, propertyName, async ct =>
+        {
+            if (propertyName is nameof(CodeListDto.UniqueId) or nameof(CodeListDto.Name))
             {
-                var (uniqueIdChanged, nameChanged) = MarkDuplicates(_sourceCache.Items);
-                await _validator.ValidateDtoAsync(codeListDto, e.PropertyName);
-                foreach (var affected in uniqueIdChanged)
-                {
-                    if (!ReferenceEquals(affected, codeListDto) || e.PropertyName != nameof(CodeListDto.UniqueId))
-                        await _validator.ValidateDtoAsync(affected, nameof(CodeListDto.UniqueId));
-                }
-                foreach (var affected in nameChanged)
-                {
-                    if (!ReferenceEquals(affected, codeListDto) || e.PropertyName != nameof(CodeListDto.Name))
-                        await _validator.ValidateDtoAsync(affected, nameof(CodeListDto.Name));
-                }
+                await _validator.ValidateDtoAsync(codeListDto, ct, propertyName);
+                await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged, codeListDto, ct);
+            }
+            else if (propertyName is nameof(CodeListDto.Code) or nameof(CodeListDto.Terminology))
+            {
+                await _validator.ValidateDtoAsync(codeListDto, ct, nameof(CodeListDto.Code), nameof(CodeListDto.Terminology));
             }
             else
             {
-                await _validator.ValidateDtoAsync(codeListDto, e.PropertyName);
+                await _validator.ValidateDtoAsync(codeListDto, ct, propertyName);
             }
             _sourceCache.AddOrUpdate(codeListDto);
         });
@@ -333,18 +347,15 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
         UnregisterCodeListDtoPropertyChanged(codeList);
         RegisterCodeListDtoPropertyChanged(updatedCodeList);
         _sourceCache.AddOrUpdate(updatedCodeList);
-        var (uniqueIdChanged, nameChanged) = MarkDuplicates(_sourceCache.Items);
+        var uniqueIdChanged = _uniqueIdDuplicates.Replace(codeList, updatedCodeList);
+        var nameChanged = _nameDuplicates.Replace(codeList, updatedCodeList);
         await _validator.ValidateDtoAsync(updatedCodeList);
-        foreach (var affected in uniqueIdChanged)
-        {
-            if (!ReferenceEquals(affected, updatedCodeList))
-                await _validator.ValidateDtoAsync(affected, nameof(CodeListDto.UniqueId));
-        }
-        foreach (var affected in nameChanged)
-        {
-            if (!ReferenceEquals(affected, updatedCodeList))
-                await _validator.ValidateDtoAsync(affected, nameof(CodeListDto.Name));
-        }
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged, updatedCodeList);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(nameChanged),
+            _codeListService.SaveCodeListsAsync,
+            updatedCodeList);
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _messageService.Success("Code list updated successfully.");
     }
 
@@ -387,7 +398,11 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
         {
             o.Remove(codeList);
         });
-        await RefreshDuplicatesValidationAsync();
+        var uniqueIdChanged = _uniqueIdDuplicates.Remove(codeList);
+        var nameChanged = _nameDuplicates.Remove(codeList);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged);
+        await PersistUnaffectedValidationSiblingsAsync(uniqueIdChanged.Concat(nameChanged), _codeListService.SaveCodeListsAsync);
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _messageService.Success("Code list deleted successfully.");
     }
 
@@ -409,14 +424,16 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
         if (result.Result != DialogButtonResult.OK)
             return;
 
+        await _codeListService.DeleteCodeListsAsync(selectedCodeLists);
         foreach (var codeList in selectedCodeLists)
-        {
             UnregisterCodeListDtoPropertyChanged(codeList);
-            await _codeListService.DeleteCodeListAsync(codeList);
-        }
 
         _sourceCache.Remove(selectedCodeLists);
-        await RefreshDuplicatesValidationAsync();
+        var uniqueIdChanged = _uniqueIdDuplicates.RemoveRange(selectedCodeLists);
+        var nameChanged = _nameDuplicates.RemoveRange(selectedCodeLists);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged);
+        await PersistUnaffectedValidationSiblingsAsync(uniqueIdChanged.Concat(nameChanged), _codeListService.SaveCodeListsAsync);
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _notificationService.Success($"{selectedCodeLists.Count} code list(s) deleted successfully.");
     }
     
@@ -533,18 +550,14 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
 
         RegisterCodeListDtoPropertyChanged(entity);
         _sourceCache.Edit(o => o.AddOrUpdate(entity));
-        var (uniqueIdChanged, nameChanged) = MarkDuplicates(_sourceCache.Items);
+        var uniqueIdChanged = _uniqueIdDuplicates.Add(entity);
+        var nameChanged = _nameDuplicates.Add(entity);
         await _validator.ValidateDtoAsync(entity);
-        foreach (var affected in uniqueIdChanged)
-        {
-            if (!ReferenceEquals(affected, entity))
-                await _validator.ValidateDtoAsync(affected, nameof(CodeListDto.UniqueId));
-        }
-        foreach (var affected in nameChanged)
-        {
-            if (!ReferenceEquals(affected, entity))
-                await _validator.ValidateDtoAsync(affected, nameof(CodeListDto.Name));
-        }
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged, entity);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(nameChanged),
+            _codeListService.SaveCodeListsAsync,
+            entity);
         ScrollTarget = entity;
         _messageService.Success("Code list created and linked to the variable successfully.");
     }
@@ -560,18 +573,26 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
     }
 
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => ExecuteSaveAsync(async () =>
     {
-        var changedCodeLists = CodeLists.Where(codeList => codeList.HasChanged).ToList();
-        if (changedCodeLists.Count == 0)
+        var projectId = _currentProjectService.CurrentProject?.Id;
+        var dataType = _currentProjectService.CdiscDataType;
+        if (projectId is null)
             return;
 
-        await _codeListService.SaveCodeListsAsync(changedCodeLists);
-        foreach (var codeList in changedCodeLists)
-            codeList.HasChanged = false;
+        var snapshots = CaptureDirtySnapshots(_sourceCache.Items);
+        if (snapshots.Count == 0)
+        {
+            HasChanges = false;
+            return;
+        }
+
+        await _codeListService.SaveCodeListsAsync(snapshots.Select(static s => s.Dto).ToList());
+        if (_currentProjectService.CurrentProject?.Id == projectId && _currentProjectService.CdiscDataType == dataType)
+            HasChanges = CommitSavedSnapshots(snapshots, _sourceCache.Items, _sourceCache);
+
         _messageService.Success("Code lists saved successfully.");
-        HasChanges = false;
-    }
+    });
     
     [RelayCommand]
     private async Task DiscardAsync()
@@ -628,13 +649,5 @@ public partial class CodeListsViewModel:ConfirmNavigationViewModelBase
         await base.OnNavigatedFromAsync(navigationContext);
         foreach (var codeListDto in _sourceCache.Items)
             UnregisterCodeListDtoPropertyChanged(codeListDto);
-
-        if(!HasChanges) return;
-        var changedCodeLists = CodeLists.Where(codeList => codeList.HasChanged).ToList();
-        if (changedCodeLists.Count == 0) return;
-        await _codeListService.SaveCodeListsAsync(changedCodeLists);
-        foreach (var codeList in changedCodeLists)
-            codeList.HasChanged = false;
-        _messageService.Success("Code lists saved successfully.");
     }
     }

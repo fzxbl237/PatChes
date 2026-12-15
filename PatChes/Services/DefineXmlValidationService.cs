@@ -340,9 +340,11 @@ public sealed class DefineXmlValidationService(
             var file = matches[0];
 
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            using var input = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
-            await using var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None);
-            await input.CopyToAsync(output);
+            await LiteDbFileStorage.CopyToFileAsync(
+                liteDatabase,
+                file.StorageId.ToString(),
+                destination,
+                FileMode.Create).ConfigureAwait(false);
         }
     }
 

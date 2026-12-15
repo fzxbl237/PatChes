@@ -67,17 +67,17 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 window.Show();
                 Layout(window);
 
-                var row = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), row => ReferenceEquals(row.DataContext, model));
-                var cell = Assert.Single(row.Cells, cell => ReferenceEquals(cell.Column, column));
-                var point = Assert.NotNull(cell.TranslatePoint(new Point(10, cell.Bounds.Height / 2), window));
+                var colIndex = grid.Columns.IndexOf(column);
+                var cellRect = grid.GetCellScreenRect(0, colIndex, window);
+                var point = new Point(cellRect.X + 10, cellRect.Y + cellRect.Height / 2);
                 window.MouseMove(point);
                 window.MouseDown(point, MouseButton.Left);
                 window.MouseUp(point, MouseButton.Left);
-                Assert.Same(cell, grid.CurrentCell);
+                Assert.Equal(new DataGridCellPosition(0, colIndex), grid.CurrentCellPosition);
                 window.KeyPress(Key.F2, RawInputModifiers.None, PhysicalKey.None, null);
                 Layout(window);
 
-                var editor = Assert.Single(cell.GetVisualDescendants().OfType<AutoComplete>());
+                var editor = Assert.IsAssignableFrom<AutoComplete>(grid.ActiveEditor);
                 Assert.NotNull(column.OptionTemplate);
                 Assert.Same(column.OptionTemplate, editor.OptionTemplate);
                 var popup = Assert.Single(editor.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>());
@@ -101,7 +101,7 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 Assert.Equal(name, editor.Value);
                 window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.None, null);
                 Layout(window);
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal(name, model.Dataset);
             }
             finally
@@ -661,26 +661,24 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 grid.CornerRadius = new CornerRadius(0);
                 Layout(window);
                 var column = Assert.IsType<DataGridComboBoxColumn>(Assert.Single(grid.Columns, column => Equals(column.Header, "Terminology")));
-                DataGridCell FindCell() => Assert.Single(
-                    Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), row => row.DataContext is CodeListDto).Cells,
-                    cell => ReferenceEquals(cell.Column, column));
+                var colIndex = grid.Columns.IndexOf(column);
 
                 ComboBox OpenEditor(bool byMouse = false)
                 {
-                    var cell = FindCell();
                     if (byMouse)
                     {
-                        var point = Assert.NotNull(cell.TranslatePoint(new Point(cell.Bounds.Width - 14, cell.Bounds.Height / 2), window));
+                        var rect = grid.GetCellScreenRect(0, colIndex, window);
+                        var point = new Point(rect.Right - 14, rect.Y + rect.Height / 2);
                         window.MouseMove(point);
                         window.MouseDown(point, MouseButton.Left);
                         window.MouseUp(point, MouseButton.Left);
                     }
                     else
                     {
-                        grid.BeginEdit(cell);
+                        Assert.True(grid.BeginEdit(0, colIndex));
                     }
                     Layout(window);
-                    var editor = Assert.Single(cell.GetVisualDescendants().OfType<ComboBox>());
+                    var editor = Assert.IsAssignableFrom<ComboBox>(grid.ActiveEditor);
                     Assert.True(editor.IsDropDownOpen);
                     return editor;
                 }
@@ -711,9 +709,9 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 grid.CellEditEnding += (_, args) => editActions.Add(args.EditAction);
                 const string updated = "SDTM 2025-09-26";
                 ClickOption(combo, updated);
-                Assert.False(FindCell().IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal(updated, model.Terminology);
-                Assert.Contains(FindCell().GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>(), text => text.Text == updated);
+                Assert.Equal(updated, grid.GetCellDisplayText(column, model));
                 Assert.True(vm.HasChanges);
 
                 // Escape after moving the popup's keyboard candidate must not change the cell or discard the page.
@@ -723,7 +721,7 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 Layout(window);
                 Assert.False(combo.IsDropDownOpen);
-                Assert.False(FindCell().IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Same(model, Assert.Single(vm.CodeLists));
                 Assert.Equal(updated, model.Terminology);
                 Assert.True(vm.HasChanges);
@@ -731,7 +729,7 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 combo = OpenEditor();
                 combo.IsDropDownOpen = false; // Dismiss without selecting an option.
                 Layout(window);
-                Assert.False(FindCell().IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal(updated, model.Terminology);
 
                 Assert.Equal([DataGridEditAction.Commit, DataGridEditAction.Cancel, DataGridEditAction.Cancel], editActions);
@@ -743,7 +741,7 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 combo = OpenEditor();
                 Assert.Equal(updated, combo.SelectedItem);
                 ClickOption(combo, string.Empty);
-                Assert.False(FindCell().IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal(string.Empty, Assert.Single(vm.CodeLists).Terminology);
                 await vm.SaveCommand.ExecuteAsync(null);
                 Assert.Equal(string.Empty, db.Queryable<CodeList>().Single().Terminology);
@@ -818,10 +816,18 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 var grid = view.FindControl<DataGrid>("TermsGrid")!;
                 grid.CornerRadius = new CornerRadius(0);
                 var column = Assert.IsType<DataGridAutoCompleteColumn>(Assert.Single(grid.Columns, column => column.Header == "CodeList"));
+                var colIndex = grid.Columns.IndexOf(column);
                 Assert.Equal(nameof(TermDto.CodeListUniqueId), column.BindingPath);
-                DataGridCell FindCell(int id) => Assert.Single(Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(),
-                    row => row.DataContext is TermDto term && term.Id == id).Cells, cell => ReferenceEquals(cell.Column, column));
-                Tag FindTag(int id) => Assert.Single(FindCell(id).GetVisualDescendants().OfType<Tag>());
+                int FindRowIndex(int id)
+                {
+                    var match = Assert.Single(vm.Terms, term => term.Id == id);
+                    return grid.FindItemRowIndex(match);
+                }
+                Tag FindTag(int id)
+                {
+                    Assert.True(grid.TryGetHostedDisplayControl(FindRowIndex(id), colIndex, out var hosted));
+                    return Assert.Single(hosted!.GetVisualDescendants().OfType<Tag>());
+                }
                 Assert.Equal(original, FindTag(firstId).Text);
                 Assert.True(FindTag(firstId).IsEffectivelyVisible);
                 Assert.Equal(original, FindTag(secondId).Text);
@@ -830,13 +836,13 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 // Leave a term edit unsaved while editing its parent list.
                 var first = Assert.Single(vm.Terms, term => term.Id == firstId);
                 first.DecodedValue = "Unsaved decode";
-                var cell = FindCell(firstId);
-                var point = Assert.NotNull(cell.TranslatePoint(new Point(10, cell.Bounds.Height / 2), window));
+                var cellRect = grid.GetCellScreenRect(FindRowIndex(firstId), colIndex, window);
+                var point = new Point(cellRect.X + 10, cellRect.Y + cellRect.Height / 2);
                 window.MouseMove(point);
                 window.MouseDown(point, MouseButton.Right);
                 window.MouseUp(point, MouseButton.Right);
                 Layout(window);
-                var menu = Assert.IsType<AtomUI.Desktop.Controls.ContextMenu>(cell.OwningRow!.ContextMenu);
+                var menu = Assert.IsType<AtomUI.Desktop.Controls.ContextMenu>(grid.RowContextMenu);
                 Assert.True(menu.IsOpen);
                 var editItem = Assert.Single(menu.Items.OfType<AtomUI.Desktop.Controls.MenuItem>(), item => Equals(item.Header, "Edit CodeList"));
                 Assert.Same(first, editItem.CommandParameter);
@@ -979,27 +985,28 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 var grid = view.FindControl<DataGrid>("TermsGrid")!;
                 grid.CornerRadius = new CornerRadius(0); // Headless hit testing doesn't descend through the rounded table clip.
                 var column = Assert.Single(grid.Columns, column => Equals(column.Header, "Term"));
+                var colIndex = grid.Columns.IndexOf(column);
                 async Task<(AutoComplete Editor, AtomUI.Desktop.Controls.Primitives.CandidateList List)> OpenEditorAsync(string listId, string? typedText = null)
                 {
                     Layout(window);
-                    var row = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), row =>
-                        row.DataContext is TermDto model && model.CodeListUniqueId == listId);
-                    var cell = Assert.Single(row.Cells, cell => ReferenceEquals(cell.Column, column));
+                    var model = Assert.Single(vm.Terms, item => item.CodeListUniqueId == listId);
+                    var rowIndex = grid.FindItemRowIndex(model);
                     if (typedText == null)
                     {
-                        grid.BeginEdit(cell);
+                        Assert.True(grid.BeginEdit(rowIndex, colIndex));
                     }
                     else
                     {
-                        var point = Assert.NotNull(cell.TranslatePoint(new Point(10, cell.Bounds.Height / 2), window));
+                        var rect = grid.GetCellScreenRect(rowIndex, colIndex, window);
+                        var point = new Point(rect.X + 10, rect.Y + rect.Height / 2);
                         window.MouseMove(point);
                         window.MouseDown(point, MouseButton.Left);
                         window.MouseUp(point, MouseButton.Left);
-                        Assert.Same(cell, grid.CurrentCell);
+                        Assert.Equal(new DataGridCellPosition(rowIndex, colIndex), grid.CurrentCellPosition);
                         window.KeyTextInput(typedText);
                     }
                     Layout(window);
-                    var editor = Assert.Single(cell.GetVisualDescendants().OfType<AutoComplete>());
+                    var editor = Assert.IsAssignableFrom<AutoComplete>(grid.ActiveEditor);
                     if (typedText != null)
                         Assert.Equal(typedText, editor.Value);
                     var popup = Assert.Single(editor.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>());
@@ -1174,17 +1181,19 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
 
                 grid.CornerRadius = new CornerRadius(0); // Headless hit testing through the table clip.
                 Layout(window);
-                var row = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), row => ReferenceEquals(row.DataContext, term));
-                var cell = Assert.Single(row.Cells, cell => Equals(cell.Column?.Header, "Term"));
-                var point = Assert.NotNull(cell.TranslatePoint(new Point(10, cell.Bounds.Height / 2), window));
+                var termCol = Assert.Single(grid.Columns, c => Equals(c.Header, "Term"));
+                var termColIndex = grid.Columns.IndexOf(termCol);
+                var termRowIndex = grid.FindItemRowIndex(term);
+                var cellRect = grid.GetCellScreenRect(termRowIndex, termColIndex, window);
+                var point = new Point(cellRect.X + 10, cellRect.Y + cellRect.Height / 2);
                 window.MouseMove(point);
                 window.MouseDown(point, MouseButton.Left);
                 window.MouseUp(point, MouseButton.Left);
-                Assert.Same(cell, grid.CurrentCell);
+                Assert.Equal(new DataGridCellPosition(termRowIndex, termColIndex), grid.CurrentCellPosition);
                 var hasCandidate = code.Length != 0;
                 window.KeyTextInput(hasCandidate && value == "BODYFATP" ? "BODYFATP"[..^1] : value);
                 Layout(window);
-                var editor = Assert.Single(cell.GetVisualDescendants().OfType<AutoComplete>());
+                var editor = Assert.IsAssignableFrom<AutoComplete>(grid.ActiveEditor);
                 var popup = Assert.Single(editor.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.Popup>());
                 for (var i = 0; i < 100 && !popup.IsOpen; i++)
                 {
@@ -1234,7 +1243,7 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 {
                     window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.None, null);
                     Layout(window);
-                    Assert.False(cell.IsEditing);
+                    Assert.False(grid.IsEditing);
                     Assert.Equal(value, term.Name);
                     await gridVm.SaveCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(5));
                 }
@@ -1298,11 +1307,9 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 Layout(window);
 
                 var grid = view.FindControl<DataGrid>("VariablesGrid")!;
-                DataGridCell FindVarCell(VariableDto target)
-                {
-                    var row = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), r => ReferenceEquals(r.DataContext, target));
-                    return Assert.Single(row.Cells, c => Equals(c.Column?.Header, "Variable"));
-                }
+                var varColumn = Assert.Single(grid.Columns, c => Equals(c.Header, "Variable"));
+                DataGridValidationSeverity GetVarSeverity(VariableDto target) =>
+                    grid.GetCellValidationSeverity(target, varColumn);
 
                 // 1. Initial load: AE.STUDYID (2 rows) are duplicate; AE.DOMAIN and DM.STUDYID are NOT duplicate.
                 var aeStudyIds = vm.Variables.Where(v => v.DatasetName == "AE" && v.VariableName == "STUDYID").ToList();
@@ -1312,15 +1319,15 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                     Assert.True(v.IsDuplicate);
                     Assert.Contains(v.GetErrors(nameof(VariableDto.VariableName)).Cast<DataGridValidationResult>(),
                         r => r.Message == "Variable name is duplicate" && r.Severity == DataGridValidationSeverity.Error);
-                    Assert.Equal(DataGridValidationSeverity.Error, FindVarCell(v).ValidationSeverity);
+                    Assert.Equal(DataGridValidationSeverity.Error, GetVarSeverity(v));
                 });
 
                 var aeDomain = Assert.Single(vm.Variables, v => v.DatasetName == "AE" && v.VariableName == "DOMAIN");
                 var dmStudyId = Assert.Single(vm.Variables, v => v.DatasetName == "DM" && v.VariableName == "STUDYID");
                 Assert.False(aeDomain.IsDuplicate);
                 Assert.False(dmStudyId.IsDuplicate);
-                Assert.Equal(DataGridValidationSeverity.None, FindVarCell(aeDomain).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.None, FindVarCell(dmStudyId).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.None, GetVarSeverity(aeDomain));
+                Assert.Equal(DataGridValidationSeverity.None, GetVarSeverity(dmStudyId));
 
                 // 2. Rename one AE.STUDYID -> DOMAIN: clears remaining AE.STUDYID and flags sibling AE.DOMAIN!
                 aeStudyIds[0].VariableName = "DOMAIN";
@@ -1330,9 +1337,9 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 Assert.False(aeStudyIds[1].IsDuplicate);
                 Assert.True(aeStudyIds[0].IsDuplicate);
                 Assert.True(aeDomain.IsDuplicate);
-                Assert.Equal(DataGridValidationSeverity.None, FindVarCell(aeStudyIds[1]).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.Error, FindVarCell(aeStudyIds[0]).ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.Error, FindVarCell(aeDomain).ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.None, GetVarSeverity(aeStudyIds[1]));
+                Assert.Equal(DataGridValidationSeverity.Error, GetVarSeverity(aeStudyIds[0]));
+                Assert.Equal(DataGridValidationSeverity.Error, GetVarSeverity(aeDomain));
 
                 return true;
             }
@@ -1632,6 +1639,603 @@ public sealed class DefineViewsDuplicateValidationTests(TrialDesignHeadlessFixtu
                 directory.Delete(recursive: true);
             }
         }, CancellationToken.None);
+
+    [Fact]
+    public async Task DatasetBatchDelete_ChunksIdsAndPreservesOtherScopes()
+    {
+        var directory = Directory.CreateTempSubdirectory("patches-dataset-batch-delete-");
+        try
+        {
+            var sqlLog = new List<string>();
+            using var db = CreateDeletionDb($"Data Source={Path.Combine(directory.FullName, "project.db")};Pooling=False",
+                (sql, _) => sqlLog.Add(sql));
+            db.CodeFirst.InitTables(typeof(Dataset), typeof(Variable), typeof(ValueLevel), typeof(WhereClause), typeof(Issue));
+            var currentDatasets = Enumerable.Range(1, 205)
+                .Select(index => new Dataset { ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, Name = $"DS{index}" })
+                .ToArray();
+            db.Insertable(currentDatasets.Concat(new[]
+            {
+                new Dataset { ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm, Name = "OTHER_PROJECT" },
+                new Dataset { ProjectId = 1, CdiscDataType = CdiscDataType.Adam, Name = "OTHER_TYPE" }
+            }).ToArray()).ExecuteCommand();
+            var projectDatasets = db.Queryable<Dataset>().Where(dataset => dataset.ProjectId == 1 && dataset.CdiscDataType == CdiscDataType.Sdtm)
+                .OrderBy(dataset => dataset.Id).ToList();
+            var currentParent = projectDatasets[0];
+            var otherProjectParent = db.Queryable<Dataset>().Single(dataset => dataset.ProjectId == 2);
+            var variableId = db.Insertable(new Variable
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, DatasetId = currentParent.Id, DatasetName = currentParent.Name
+            }).ExecuteReturnIdentity();
+            var valueLevelId = db.Insertable(new ValueLevel
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, DatasetId = currentParent.Id, Dataset = currentParent.Name
+            }).ExecuteReturnIdentity();
+            var otherVariableId = db.Insertable(new Variable
+            {
+                ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm, DatasetId = otherProjectParent.Id
+            }).ExecuteReturnIdentity();
+            var otherValueLevelId = db.Insertable(new ValueLevel
+            {
+                ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm, DatasetId = otherProjectParent.Id
+            }).ExecuteReturnIdentity();
+            db.Insertable(new[]
+            {
+                new WhereClause { ValueLevelId = valueLevelId, VariableId = variableId, Comparator = "EQ", Values = "A" },
+                new WhereClause { ValueLevelId = otherValueLevelId, VariableId = otherVariableId, Comparator = "EQ", Values = "B" }
+            }).ExecuteCommand();
+            db.Insertable(new[]
+            {
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(DatasetDto), currentParent.Id),
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(VariableDto), variableId),
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(Variable), variableId),
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(ValueLevelDto), valueLevelId),
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(ValueLevel), valueLevelId),
+                CreateDeletionIssue(2, CdiscDataType.Sdtm, nameof(DatasetDto), otherProjectParent.Id),
+                CreateDeletionIssue(2, CdiscDataType.Sdtm, nameof(VariableDto), otherVariableId),
+                CreateDeletionIssue(2, CdiscDataType.Sdtm, nameof(ValueLevelDto), otherValueLevelId),
+                CreateDeletionIssue(1, CdiscDataType.Adam, nameof(DatasetDto), db.Queryable<Dataset>().Single(dataset => dataset.CdiscDataType == CdiscDataType.Adam).Id)
+            }).ExecuteCommand();
+
+            var project = new CurrentProjectService { CurrentProject = new Project { Id = 1 }, CdiscDataType = CdiscDataType.Sdtm };
+            var lookup = new NoOpLookupStore();
+            var service = new DatasetService(db, new IssueService(db), project, lookup);
+            var request = projectDatasets.Select(dataset => new DatasetDto
+            {
+                Id = dataset.Id, ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm
+            }).ToList();
+            request.AddRange(new[]
+            {
+                new DatasetDto { Id = projectDatasets[0].Id, ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm },
+                new DatasetDto { Id = -1, ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm },
+                new DatasetDto { Id = int.MaxValue, ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm },
+                new DatasetDto { Id = otherProjectParent.Id, ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm },
+                new DatasetDto { Id = otherProjectParent.Id, ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm },
+                new DatasetDto { Id = db.Queryable<Dataset>().Single(dataset => dataset.CdiscDataType == CdiscDataType.Adam).Id,
+                    ProjectId = 1, CdiscDataType = CdiscDataType.Adam }
+            });
+
+            sqlLog.Clear();
+            Assert.Equal(205, await service.DeleteDatasetsAsync(request));
+            // Capture the operation only, excluding setup and verification queries. SQLite accepts
+            // several forms of identifier quoting, and DatasetId also occurs on child tables.
+            var statements = sqlLog.SelectMany(sql => sql.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                .Select(sql => sql.Replace("[", "").Replace("]", "").Replace("`", "").Replace("\"", ""))
+                .ToList();
+            Assert.InRange(statements.Count, 8, 20);
+            Assert.Equal(2, statements.Count(sql => System.Text.RegularExpressions.Regex.IsMatch(sql, @"(?is)^SELECT\b.*\bFROM\s+Dataset\b")));
+            Assert.Equal(2, statements.Count(sql => System.Text.RegularExpressions.Regex.IsMatch(sql, @"(?i)^DELETE\s+FROM\s+Dataset\b")));
+            Assert.Single(lookup.RefreshedKinds, kind => kind == LookupKind.Dataset);
+            Assert.Equal(2, db.Queryable<Dataset>().Count());
+            Assert.Equal(1, db.Queryable<Dataset>().Count(dataset => dataset.ProjectId == 2 && dataset.CdiscDataType == CdiscDataType.Sdtm));
+            Assert.Equal(1, db.Queryable<Dataset>().Count(dataset => dataset.ProjectId == 1 && dataset.CdiscDataType == CdiscDataType.Adam));
+            Assert.Empty(db.Queryable<Variable>().Where(variable => variable.ProjectId == 1).ToList());
+            Assert.Empty(db.Queryable<ValueLevel>().Where(valueLevel => valueLevel.ProjectId == 1).ToList());
+            Assert.Empty(db.Queryable<WhereClause>().Where(whereClause => whereClause.ValueLevelId == valueLevelId).ToList());
+            Assert.Single(db.Queryable<WhereClause>().Where(whereClause => whereClause.ValueLevelId == otherValueLevelId).ToList());
+            Assert.Equal(4, db.Queryable<Issue>().Count());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task MethodAndCodeListBatchDelete_ValidateParentsAndHonorReferenceChoices()
+    {
+        var directory = Directory.CreateTempSubdirectory("patches-reference-batch-delete-");
+        try
+        {
+            using var db = CreateDb(directory.FullName);
+            db.CodeFirst.InitTables(typeof(Method), typeof(CodeList), typeof(Term), typeof(Variable), typeof(ValueLevel), typeof(Issue));
+            db.Insertable(new[]
+            {
+                new Method { ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, UniqueId = "M1" },
+                new Method { ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, UniqueId = "M2" },
+                new Method { ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm, UniqueId = "M_OTHER_PROJECT" },
+                new Method { ProjectId = 1, CdiscDataType = CdiscDataType.Adam, UniqueId = "M_OTHER_TYPE" }
+            }).ExecuteCommand();
+            var methods = db.Queryable<Method>().Where(method => method.ProjectId == 1 && method.CdiscDataType == CdiscDataType.Sdtm)
+                .OrderBy(method => method.Id).ToList();
+            var otherMethod = db.Queryable<Method>().Single(method => method.ProjectId == 2);
+            var firstVariableId = db.Insertable(new Variable
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, MethodId = methods[0].Id, MethodUniqueId = methods[0].UniqueId
+            }).ExecuteReturnIdentity();
+            var secondVariableId = db.Insertable(new Variable
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, MethodId = methods[1].Id, MethodUniqueId = methods[1].UniqueId
+            }).ExecuteReturnIdentity();
+            var foreignVariableId = db.Insertable(new Variable
+            {
+                ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm, MethodId = methods[1].Id, MethodUniqueId = methods[1].UniqueId
+            }).ExecuteReturnIdentity();
+            var secondValueLevelId = db.Insertable(new ValueLevel
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, MethodId = methods[1].Id, MethodUniqueId = methods[1].UniqueId
+            }).ExecuteReturnIdentity();
+            db.Insertable(new[]
+            {
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(MethodDto), methods[0].Id),
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(MethodDto), methods[1].Id),
+                CreateDeletionIssue(2, CdiscDataType.Sdtm, nameof(MethodDto), methods[1].Id)
+            }).ExecuteCommand();
+
+            db.Insertable(new[]
+            {
+                new CodeList { ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, UniqueId = "CL1" },
+                new CodeList { ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, UniqueId = "CL2" },
+                new CodeList { ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm, UniqueId = "CL_OTHER_PROJECT" },
+                new CodeList { ProjectId = 1, CdiscDataType = CdiscDataType.Adam, UniqueId = "CL_OTHER_TYPE" }
+            }).ExecuteCommand();
+            var codeLists = db.Queryable<CodeList>().Where(codeList => codeList.ProjectId == 1 && codeList.CdiscDataType == CdiscDataType.Sdtm)
+                .OrderBy(codeList => codeList.Id).ToList();
+            var otherCodeList = db.Queryable<CodeList>().Single(codeList => codeList.ProjectId == 2);
+            var firstCodeListVariableId = db.Insertable(new Variable
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, CodeListId = codeLists[0].Id, CodeListUniqueId = codeLists[0].UniqueId
+            }).ExecuteReturnIdentity();
+            var secondCodeListVariableId = db.Insertable(new Variable
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, CodeListId = codeLists[1].Id, CodeListUniqueId = codeLists[1].UniqueId
+            }).ExecuteReturnIdentity();
+            var foreignCodeListVariableId = db.Insertable(new Variable
+            {
+                ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm, CodeListId = codeLists[1].Id, CodeListUniqueId = codeLists[1].UniqueId
+            }).ExecuteReturnIdentity();
+            var firstCodeListValueLevelId = db.Insertable(new ValueLevel
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, CodeListId = codeLists[0].Id, CodeListUniqueId = codeLists[0].UniqueId
+            }).ExecuteReturnIdentity();
+            var secondCodeListValueLevelId = db.Insertable(new ValueLevel
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, CodeListId = codeLists[1].Id, CodeListUniqueId = codeLists[1].UniqueId
+            }).ExecuteReturnIdentity();
+            var dictionaryLevelId = db.Insertable(new ValueLevel
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, DictionaryId = 3, DictionaryUniqueId = "DICT", CodeListUniqueId = "DICT"
+            }).ExecuteReturnIdentity();
+            var firstTermId = db.Insertable(new Term
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, CodeListId = codeLists[0].Id, Name = "T1"
+            }).ExecuteReturnIdentity();
+            var secondTermId = db.Insertable(new Term
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, CodeListId = codeLists[1].Id, Name = "T2"
+            }).ExecuteReturnIdentity();
+            var foreignTermId = db.Insertable(new Term
+            {
+                ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm, CodeListId = otherCodeList.Id, Name = "T_OTHER"
+            }).ExecuteReturnIdentity();
+            db.Insertable(new[]
+            {
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(CodeListDto), codeLists[0].Id),
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(CodeListDto), codeLists[1].Id),
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(TermDto), firstTermId),
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(TermDto), secondTermId),
+                CreateDeletionIssue(2, CdiscDataType.Sdtm, nameof(CodeListDto), otherCodeList.Id),
+                CreateDeletionIssue(2, CdiscDataType.Sdtm, nameof(TermDto), foreignTermId)
+            }).ExecuteCommand();
+
+            var project = new CurrentProjectService { CurrentProject = new Project { Id = 1 }, CdiscDataType = CdiscDataType.Sdtm };
+            var lookup = new NoOpLookupStore();
+            var issueService = new IssueService(db);
+            var methodService = new MethodService(db, issueService, project, lookup, new VariableService(db, project));
+            var methodRequest = methods.Select(method => new MethodDto
+            {
+                Id = method.Id, ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm
+            }).ToList();
+            methodRequest.Add(new MethodDto { Id = otherMethod.Id, ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm });
+            methodRequest.Add(new MethodDto { Id = otherMethod.Id, ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm });
+            Assert.Equal(2, await methodService.DeleteMethodsAsync(methodRequest,
+                new Dictionary<int, bool> { [methods[0].Id] = false, [methods[1].Id] = true }));
+            Assert.Equal(methods[0].Id, db.Queryable<Variable>().Single(variable => variable.Id == firstVariableId).MethodId);
+            Assert.Equal(0, db.Queryable<Variable>().Single(variable => variable.Id == secondVariableId).MethodId);
+            Assert.Equal(methods[1].Id, db.Queryable<Variable>().Single(variable => variable.Id == foreignVariableId).MethodId);
+            Assert.Equal(0, db.Queryable<ValueLevel>().Single(valueLevel => valueLevel.Id == secondValueLevelId).MethodId);
+            Assert.Equal(2, db.Queryable<Method>().Count());
+            Assert.Equal(1, db.Queryable<Issue>().Count(issue => issue.EntityType == nameof(MethodDto) && issue.ProjectId == 2));
+            Assert.Single(lookup.RefreshedKinds, kind => kind == LookupKind.Method);
+
+            var codeListService = new CodeListService(db, issueService, project, lookup);
+            var codeListRequest = codeLists.Select(codeList => new CodeListDto
+            {
+                Id = codeList.Id, ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm
+            }).ToList();
+            codeListRequest.Add(new CodeListDto { Id = otherCodeList.Id, ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm });
+            codeListRequest.Add(new CodeListDto { Id = otherCodeList.Id, ProjectId = 2, CdiscDataType = CdiscDataType.Sdtm });
+            Assert.Equal(2, await codeListService.DeleteCodeListsAsync(codeListRequest,
+                new Dictionary<int, bool> { [codeLists[0].Id] = false, [codeLists[1].Id] = true }));
+            Assert.Equal(codeLists[0].Id, db.Queryable<Variable>().Single(variable => variable.Id == firstCodeListVariableId).CodeListId);
+            Assert.Equal(0, db.Queryable<Variable>().Single(variable => variable.Id == secondCodeListVariableId).CodeListId);
+            Assert.Equal(codeLists[1].Id, db.Queryable<Variable>().Single(variable => variable.Id == foreignCodeListVariableId).CodeListId);
+            var kept = db.Queryable<ValueLevel>().Single(valueLevel => valueLevel.Id == firstCodeListValueLevelId);
+            var cleared = db.Queryable<ValueLevel>().Single(valueLevel => valueLevel.Id == secondCodeListValueLevelId);
+            Assert.Equal((codeLists[0].Id, codeLists[0].UniqueId), (kept.CodeListId, kept.CodeListUniqueId));
+            Assert.Equal((0, string.Empty), (cleared.CodeListId, cleared.CodeListUniqueId));
+            var dictionary = db.Queryable<ValueLevel>().Single(valueLevel => valueLevel.Id == dictionaryLevelId);
+            Assert.Equal((0, "DICT", 3, "DICT"), (dictionary.CodeListId, dictionary.CodeListUniqueId, dictionary.DictionaryId, dictionary.DictionaryUniqueId));
+            Assert.Empty(db.Queryable<Term>().Where(term => term.ProjectId == 1).ToList());
+            Assert.Single(db.Queryable<Term>().Where(term => term.Id == foreignTermId).ToList());
+            Assert.Equal(2, db.Queryable<CodeList>().Count());
+            Assert.Equal(1, db.Queryable<Issue>().Count(issue => issue.EntityType == nameof(CodeListDto) && issue.ProjectId == 2));
+            Assert.Equal(1, db.Queryable<Issue>().Count(issue => issue.EntityType == nameof(TermDto) && issue.ProjectId == 2));
+            Assert.Single(lookup.RefreshedKinds, kind => kind == LookupKind.CodeList);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task DatasetBatchDelete_RollsBackAllChunksAfterLaterChunkFails()
+    {
+        var directory = Directory.CreateTempSubdirectory("patches-batch-delete-rollback-");
+        try
+        {
+            using var db = CreateDb(directory.FullName);
+            db.CodeFirst.InitTables(typeof(Dataset), typeof(Variable), typeof(ValueLevel), typeof(WhereClause), typeof(Issue));
+            db.Insertable(Enumerable.Range(1, 201).Select(index => new Dataset
+            {
+                ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, Name = $"ROLLBACK{index}"
+            }).ToArray()).ExecuteCommand();
+            var datasets = db.Queryable<Dataset>().OrderBy(dataset => dataset.Id).ToList();
+            var first = datasets[0];
+            var last = datasets[^1];
+            var variableId = db.Insertable(new Variable { ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, DatasetId = first.Id }).ExecuteReturnIdentity();
+            var valueLevelId = db.Insertable(new ValueLevel { ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm, DatasetId = first.Id }).ExecuteReturnIdentity();
+            db.Insertable(new WhereClause { ValueLevelId = valueLevelId, VariableId = variableId }).ExecuteCommand();
+            db.Insertable(new[]
+            {
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(DatasetDto), first.Id),
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(VariableDto), variableId),
+                CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(ValueLevelDto), valueLevelId)
+            }).ExecuteCommand();
+            await db.AsTenant().GetConnection("project").Ado.ExecuteCommandAsync($"""
+                CREATE TRIGGER FailLateDatasetDelete BEFORE DELETE ON [Dataset]
+                WHEN OLD.Id = {last.Id}
+                BEGIN SELECT RAISE(ABORT, 'intentional batch failure'); END;
+                """);
+            var project = new CurrentProjectService { CurrentProject = new Project { Id = 1 }, CdiscDataType = CdiscDataType.Sdtm };
+            var service = new DatasetService(db, new IssueService(db), project, new NoOpLookupStore());
+            var request = datasets.Select(dataset => new DatasetDto
+            {
+                Id = dataset.Id, ProjectId = 1, CdiscDataType = CdiscDataType.Sdtm
+            }).ToList();
+
+            await Assert.ThrowsAnyAsync<Exception>(() => service.DeleteDatasetsAsync(request));
+            Assert.Equal(201, db.Queryable<Dataset>().Count(dataset => dataset.ProjectId == 1));
+            Assert.Single(db.Queryable<Variable>().Where(variable => variable.Id == variableId).ToList());
+            Assert.Single(db.Queryable<ValueLevel>().Where(valueLevel => valueLevel.Id == valueLevelId).ToList());
+            Assert.Single(db.Queryable<WhereClause>().Where(whereClause => whereClause.ValueLevelId == valueLevelId).ToList());
+            Assert.Equal(3, db.Queryable<Issue>().Count());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task MetadataBatchDocumentSaveAndDeleteAreAtomicAcrossPagesAndRefreshOnce()
+    {
+        using var db = CreateDeletionDb("Data Source=:memory:", isAutoCloseConnection: false);
+        var project = db.GetConnection("project");
+        project.CodeFirst.InitTables<Document, Comment, Method>();
+        var context = new CurrentProjectService { CurrentProject = new Project { Id = 1 } };
+        var lookup = new NoOpLookupStore();
+        var service = new DocumentService(db, context, lookup);
+        var oldId = project.Insertable(new Document { ProjectId = 1, UniqueId = "OLD", Title = "old", Href = "old.pdf" }).ExecuteReturnIdentity();
+        project.Deleteable<Document>().Where(d => d.Id == oldId).ExecuteCommand();
+        var docs = Enumerable.Range(1, 501).Select(i => new DocumentDto
+        {
+            UniqueId = $"DOC{i}", Title = $"文件 '{i}'", Href = $"a/{i}.pdf"
+        }).ToList();
+        project.Ado.ExecuteCommand("""
+            CREATE TRIGGER reject_last BEFORE INSERT ON [Document] WHEN NEW.UniqueId = 'DOC501'
+            BEGIN SELECT RAISE(ABORT, 'last page rejected'); END
+            """);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => service.SaveDocumentsAsync(docs));
+        Assert.Contains("last page rejected", error.ToString());
+        Assert.Empty(lookup.RefreshedKinds);
+        Assert.Equal(0, project.Queryable<Document>().Count());
+        Assert.All(docs, dto => Assert.Equal((0, 0), (dto.Id, dto.ProjectId)));
+        project.Ado.ExecuteCommand("DROP TRIGGER reject_last");
+        Assert.Equal(501, await service.SaveDocumentsAsync([.. docs, docs[0]]));
+        Assert.Equal(LookupKind.Document, Assert.Single(lookup.RefreshedKinds));
+        Assert.All(docs, dto => Assert.True(dto.Id > oldId && dto.ProjectId == 1));
+        Assert.Equal(docs.Select(d => (d.Id, d.Title)), project.Queryable<Document>().OrderBy(d => d.Id).ToList().Select(d => (d.Id, d.Title)));
+
+        var first = docs[0];
+        var last = docs[^1];
+        var foreignId = project.Insertable(new Document { ProjectId = 2, UniqueId = "OTHER", Title = "other", Href = "other.pdf" }).ExecuteReturnIdentity();
+        project.Insertable(new Comment { ProjectId = 1, DocumentId = first.Id, DocumentUniqueId = first.UniqueId, Pages = "1" }).ExecuteCommand();
+        project.Insertable(new Comment { ProjectId = 2, DocumentId = first.Id, DocumentUniqueId = first.UniqueId, Pages = "2" }).ExecuteCommand();
+        project.Insertable(new Method { ProjectId = 1, DocumentId = last.Id, DocumentUniqueId = last.UniqueId, Pages = "3" }).ExecuteCommand();
+        lookup.RefreshedKinds.Clear();
+        project.Ado.ExecuteCommand("""
+            CREATE TRIGGER reject_delete BEFORE DELETE ON [Document] WHEN OLD.UniqueId = 'DOC501'
+            BEGIN SELECT RAISE(ABORT, 'last delete rejected'); END
+            """);
+        var failed = await Assert.ThrowsAnyAsync<Exception>(() => service.DeleteDocumentsAsync(docs));
+        Assert.Contains("last delete rejected", failed.ToString());
+        Assert.Empty(lookup.RefreshedKinds);
+        Assert.Equal(502, project.Queryable<Document>().Count());
+        Assert.Equal(first.Id, project.Queryable<Comment>().Single(x => x.ProjectId == 1).DocumentId);
+        Assert.Equal(last.Id, project.Queryable<Method>().Single().DocumentId);
+        project.Ado.ExecuteCommand("DROP TRIGGER reject_delete");
+        Assert.Equal(501, await service.DeleteDocumentsAsync([.. docs, first, new DocumentDto { Id = foreignId, ProjectId = 1 }]));
+        Assert.Equal(LookupKind.Document, Assert.Single(lookup.RefreshedKinds));
+        Assert.Equal(foreignId, project.Queryable<Document>().Single().Id);
+        var comment = project.Queryable<Comment>().Single(x => x.ProjectId == 1);
+        var method = project.Queryable<Method>().Single();
+        Assert.Equal((0, "", ""), (comment.DocumentId, comment.DocumentUniqueId, comment.Pages));
+        Assert.Equal((0, "", ""), (method.DocumentId, method.DocumentUniqueId, method.Pages));
+        Assert.Equal("2", project.Queryable<Comment>().Single(x => x.ProjectId == 2).Pages);
+        Assert.Equal(0, await service.DeleteDocumentsAsync(docs));
+        Assert.Single(lookup.RefreshedKinds);
+    }
+
+    [Fact]
+    public async Task MetadataBatchUpdateLooksUpEachRowByPrimaryKeyWithProjectIndexes()
+    {
+        using var db = CreateDeletionDb("Data Source=:memory:", isAutoCloseConnection: false);
+        var project = db.GetConnection("project");
+        project.CodeFirst.InitTables<Variable, ValueLevel, WhereClause>();
+        project.Ado.ExecuteCommand("PRAGMA user_version = 4");
+        App.EnsureProjectSchema(project);
+        var context = new CurrentProjectService { CurrentProject = new Project { Id = 1 } };
+        var variables = new VariableService(db, context);
+        var levels = new ValueLevelService(db, new IssueService(db), context);
+        var variable = new VariableDto { VariableName = "VAR" };
+        var level = new ValueLevelDto { WhereClauses = [new WhereClauseDto { Variable = "VAR" }] };
+        await variables.SaveVariablesAsync([variable]);
+        await levels.SaveValueLevelsAsync([level]);
+
+        var updates = new List<(string Sql, SugarParameter[] Parameters)>();
+        project.Aop.OnLogExecuting = (sql, parameters) =>
+        {
+            if (sql.TrimStart().StartsWith("UPDATE", StringComparison.OrdinalIgnoreCase))
+                updates.Add((sql, parameters));
+        };
+        variable.Label = "updated";
+        level.Label = "updated";
+        level.WhereClauses![0].Values = "updated";
+        await variables.SaveVariablesAsync([variable]);
+        await levels.SaveValueLevelsAsync([level]);
+
+        Assert.Equal(3, updates.Count);
+        foreach (var (sql, parameters) in updates)
+        {
+            var plan = project.Ado.GetDataTable("EXPLAIN QUERY PLAN " + sql, parameters);
+            var details = string.Join("; ", plan.Rows.Cast<System.Data.DataRow>().Select(row => row["detail"]));
+            Assert.True(details.Contains("USING INTEGER PRIMARY KEY", StringComparison.OrdinalIgnoreCase),
+                $"{sql.Split(' ')[1]}: {details}");
+        }
+    }
+
+    [Fact]
+    public async Task MetadataBatchSingleDeletesPreserveScopesReferencesAndLookupBehavior()
+    {
+        using var db = CreateDeletionDb("Data Source=:memory:", isAutoCloseConnection: false);
+        var project = db.GetConnection("project");
+        project.CodeFirst.InitTables(typeof(Dataset), typeof(Variable), typeof(ValueLevel), typeof(WhereClause),
+            typeof(Issue), typeof(Comment), typeof(DictionaryEntity), typeof(Method), typeof(CodeList), typeof(Term));
+        var context = new CurrentProjectService { CurrentProject = new Project { Id = 1 }, CdiscDataType = CdiscDataType.Sdtm };
+        var lookup = new NoOpLookupStore();
+        var issues = new IssueService(db);
+        var variables = new VariableService(db, context);
+        var methods = new MethodService(db, issues, context, lookup, variables);
+        var dictionaries = new DictionaryService(db, context, issues, lookup);
+        var comments = new CommentService(db, issues, context, lookup);
+        var datasets = new DatasetService(db, issues, context, lookup);
+        var codeLists = new CodeListService(db, issues, context, lookup);
+        var terms = new TermService(db, issues, context);
+        var levels = new ValueLevelService(db, issues, context);
+        var method = new MethodDto { UniqueId = "M1", Name = "method", ExpressionCode = "a = b", IsUniqueIdDuplicate = true };
+        var dictionary = new DictionaryDto { UniqueId = "D1", Name = "dict", DictionaryName = "test", Version = "1", DataType = "text" };
+        var comment = new CommentDto { UniqueId = "C1", Description = "初始", Pages = "1" };
+        Assert.Equal(1, await methods.SaveMethodsAsync([method]));
+        Assert.Equal(1, await dictionaries.SaveDictionariesAsync([dictionary]));
+        Assert.Equal(1, await comments.SaveCommentsAsync([comment]));
+        Assert.True(project.Queryable<Method>().Single().IsUniqueIdDuplicate);
+        Assert.Equal("a = b", project.Queryable<Method>().Single().ExpressionCode);
+        Assert.Equal("1", project.Queryable<DictionaryEntity>().Single().Version);
+        Assert.Equal("初始", project.Queryable<Comment>().Single().Description);
+        Assert.Equal(new[] { LookupKind.Method, LookupKind.Dictionary, LookupKind.Comment }, lookup.RefreshedKinds);
+        lookup.RefreshedKinds.Clear();
+
+        var id = project.Insertable(new Dataset { Name = "DS", ProjectId = 1 }).ExecuteReturnIdentity();
+        var foreignId = project.Insertable(new Dataset { Name = "OTHER", ProjectId = 2 }).ExecuteReturnIdentity();
+        var clId = project.Insertable(new CodeList { ProjectId = 1, UniqueId = "CL" }).ExecuteReturnIdentity();
+        var row = new VariableDto
+        {
+            VariableName = "VAR", DatasetId = id, MethodId = method.Id, DictionaryId = dictionary.Id,
+            CommentId = comment.Id, CommentUniqueId = comment.UniqueId, CodeListId = clId
+        };
+        await variables.SaveVariablesAsync([row]);
+        var otherType = project.Insertable(new Variable
+        {
+            ProjectId = 1, DatasetId = id, CdiscDataType = CdiscDataType.Adam, CommentId = comment.Id
+        }).ExecuteReturnIdentity();
+        var level = new ValueLevelDto { DatasetId = id, WhereClauses = [new WhereClauseDto { Variable = "VAR" }] };
+        Assert.True(await levels.SaveValueLevelsAsync([level]));
+        var term = new TermDto { Name = "term", CodeListId = clId };
+        Assert.Equal(1, await terms.SaveTermsAsync([term]));
+        project.Insertable(new[]
+        {
+            CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(VariableDto), row.Id),
+            CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(ValueLevelDto), level.Id),
+            CreateDeletionIssue(1, CdiscDataType.Sdtm, nameof(TermDto), term.Id)
+        }).ExecuteCommand();
+
+        Assert.False(await datasets.DeleteDatasetAsync(new DatasetDto { Id = foreignId, ProjectId = 1 }));
+        Assert.Equal(0, await variables.DeleteVariableAsync(new VariableDto { Id = otherType, ProjectId = 1 }));
+        Assert.Equal(1, await methods.DeleteMethodAsync(method, clearReferences: false));
+        Assert.Equal(0, await methods.DeleteMethodAsync(method));
+        Assert.Equal(method.Id, Assert.Single(lookup.RemovedMethodIds));
+        Assert.Empty(lookup.RefreshedKinds);
+        Assert.Equal(1, await dictionaries.DeleteDictionaryAsync(dictionary, clearReferences: false));
+        Assert.Equal(1, await comments.DeleteCommentAsync(new Comment { ProjectId = 1, Id = comment.Id }));
+        Assert.Equal(1, await terms.DeleteTermAsync(term));
+        Assert.False(project.Queryable<Issue>().Any(x => x.EntityType == nameof(TermDto)));
+        Assert.True(await codeLists.DeleteCodeListAsync(new CodeListDto { Id = clId, ProjectId = 1 }, clearReferences: false));
+        var persisted = project.Queryable<Variable>().Single(x => x.Id == row.Id);
+        Assert.Equal((method.Id, dictionary.Id, clId, 0, ""),
+            (persisted.MethodId, persisted.DictionaryId, persisted.CodeListId, persisted.CommentId, persisted.CommentUniqueId));
+        Assert.Equal(1, await levels.DeleteValueLevelAsync(level));
+        Assert.Empty(project.Queryable<WhereClause>().ToList());
+        Assert.Equal(1, await variables.DeleteVariableAsync(row));
+        Assert.Empty(project.Queryable<Issue>().ToList());
+        Assert.True(await datasets.DeleteDatasetAsync(new DatasetDto { Id = id, ProjectId = 1 }));
+        Assert.Equal(foreignId, project.Queryable<Dataset>().Single().Id);
+        var remaining = project.Queryable<Variable>().Single();
+        Assert.Equal((otherType, comment.Id), (remaining.Id, remaining.CommentId));
+        Assert.Equal(new[] { LookupKind.Dictionary, LookupKind.Comment, LookupKind.CodeList, LookupKind.Dataset }, lookup.RefreshedKinds);
+    }
+
+    [Fact]
+    public async Task MetadataBatchConcurrentDocumentWritersReturnTheirOwnIds()
+    {
+        var directory = Directory.CreateTempSubdirectory("patches-batch-writers-");
+        try
+        {
+            var connection = $"Data Source={Path.Combine(directory.FullName, "project.db")};Pooling=False;Default Timeout=10";
+            using var db = CreateDeletionDb(connection);
+            var project = db.GetConnection("project");
+            project.CodeFirst.InitTables<Document>();
+            var context = new CurrentProjectService { CurrentProject = new Project { Id = 1 } };
+            var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            async Task<List<DocumentDto>> SaveAsync(string prefix)
+            {
+                using var writer = CreateDeletionDb(connection);
+                var service = new DocumentService(writer, context, new NoOpLookupStore());
+                var docs = Enumerable.Range(1, 501).Select(i => new DocumentDto
+                {
+                    UniqueId = $"{prefix}{i}", Title = $"{prefix} {i}", Href = $"{prefix}/{i}.pdf"
+                }).ToList();
+                await start.Task;
+                Assert.Equal(docs.Count, await service.SaveDocumentsAsync(docs));
+                return docs;
+            }
+
+            var writers = new[] { SaveAsync("A"), SaveAsync("B") };
+            start.SetResult();
+            var saved = (await Task.WhenAll(writers)).SelectMany(rows => rows).ToList();
+            var byId = project.Queryable<Document>().ToList().ToDictionary(row => row.Id);
+            Assert.Equal(1002, byId.Count);
+            Assert.Equal(1002, saved.Select(row => row.Id).Distinct().Count());
+            Assert.All(saved, row => Assert.Equal(row.UniqueId, byId[row.Id].UniqueId));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ReferenceDeletionBatch_ReusesMemoryProjectScopeAndRollsBack()
+    {
+        using var db = CreateDeletionDb(
+            $"Data Source=reference-delete-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False",
+            isAutoCloseConnection: false);
+        var projectScope = db.AsTenant().GetConnectionScope("project");
+        await projectScope.Ado.ExecuteCommandAsync("CREATE TABLE [Probe] ([Id] INTEGER PRIMARY KEY)");
+        await projectScope.Ado.ExecuteCommandAsync("INSERT INTO [Probe] ([Id]) VALUES (1)");
+
+        // GetConnectionScope may wrap the same connection in a different SqlSugarScopeProvider.
+        var connection = projectScope.Ado.Connection;
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => ReferenceDeletionBatch.ExecuteInProjectTransactionAsync<int>(db, async transactionDb =>
+        {
+            Assert.Same(connection, transactionDb.Ado.Connection);
+            var transaction = transactionDb.Ado.Transaction;
+            Assert.NotNull(transaction);
+            Assert.Same(connection, transaction.Connection);
+            Assert.Equal(1, await transactionDb.Ado.ExecuteCommandAsync("DELETE FROM [Probe]"));
+            await Task.Yield();
+            Assert.Same(transaction, transactionDb.Ado.Transaction);
+            Assert.Equal(0, await transactionDb.Ado.GetIntAsync("SELECT COUNT(*) FROM [Probe]"));
+            throw new InvalidOperationException("rollback probe");
+        }));
+
+        Assert.Equal("rollback probe", error.Message);
+        Assert.Null(projectScope.Ado.Transaction);
+        Assert.Equal(1, await projectScope.Ado.GetIntAsync("SELECT COUNT(*) FROM [Probe]"));
+    }
+
+    private static AotSqlSugarScope CreateDeletionDb(string connectionString,
+        Action<string, SugarParameter[]>? onLogExecuting = null, bool isAutoCloseConnection = true) =>
+        new([
+            new ConnectionConfig
+            {
+                ConfigId = "project",
+                DbType = DbType.Sqlite,
+                ConnectionString = connectionString,
+                IsAutoCloseConnection = isAutoCloseConnection
+            }
+        ], client =>
+        {
+            if (onLogExecuting != null)
+                client.Aop.OnLogExecuting = onLogExecuting;
+        });
+
+    private static Issue CreateDeletionIssue(int projectId, CdiscDataType dataType, string entityType, int entityId) => new()
+    {
+        ProjectId = projectId,
+        CdiscDataType = dataType,
+        EntityType = entityType,
+        EntityId = entityId,
+        PropertyName = "DeleteProbe",
+        ErrorMessage = "Delete scope probe",
+        CreatedAt = DateTime.UtcNow,
+        UpdatedAt = DateTime.UtcNow
+    };
+
+    private sealed class NoOpLookupStore : ILookupStore
+    {
+        public List<LookupKind> RefreshedKinds { get; } = [];
+        public IObservable<DynamicData.IChangeSet<Comment, int>> Comments => throw new NotSupportedException();
+        public IObservable<DynamicData.IChangeSet<Method, int>> Methods => throw new NotSupportedException();
+        public IObservable<DynamicData.IChangeSet<CodeList, int>> CodeLists => throw new NotSupportedException();
+        public IObservable<DynamicData.IChangeSet<DictionaryEntity, int>> Dictionaries => throw new NotSupportedException();
+        public IObservable<DynamicData.IChangeSet<Dataset, int>> Datasets => throw new NotSupportedException();
+        public IObservable<DynamicData.IChangeSet<Document, int>> Documents => throw new NotSupportedException();
+        public System.Collections.Frozen.FrozenDictionary<string, Comment> CommentsByUniqueId => System.Collections.Frozen.FrozenDictionary<string, Comment>.Empty;
+        public System.Collections.Frozen.FrozenDictionary<string, Method> MethodsByUniqueId => System.Collections.Frozen.FrozenDictionary<string, Method>.Empty;
+        public System.Collections.Frozen.FrozenDictionary<string, CodeList> CodeListsByUniqueId => System.Collections.Frozen.FrozenDictionary<string, CodeList>.Empty;
+        public System.Collections.Frozen.FrozenDictionary<string, DictionaryEntity> DictionariesByUniqueId => System.Collections.Frozen.FrozenDictionary<string, DictionaryEntity>.Empty;
+        public System.Collections.Frozen.FrozenDictionary<string, Document> DocumentsByUniqueId => System.Collections.Frozen.FrozenDictionary<string, Document>.Empty;
+        public Task RefreshAsync(LookupKind kind)
+        {
+            RefreshedKinds.Add(kind);
+            return Task.CompletedTask;
+        }
+        public Task RefreshAllAsync() => Task.CompletedTask;
+        public void UpsertMethod(Method method) { }
+        public List<int> RemovedMethodIds { get; } = [];
+        public void RemoveMethod(int methodId) => RemovedMethodIds.Add(methodId);
+    }
 
     private static IEnumerable<string> Messages(BaseDto dto, string property) =>
         dto.GetErrors(property).Cast<DataGridValidationResult>().Select(error => error.Message);

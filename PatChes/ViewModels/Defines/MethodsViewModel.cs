@@ -64,6 +64,18 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
     [ObservableProperty] private AvaloniaList<string> _typeOptions = [.. ConstantOptions.MethodTypes];
     
     private readonly SourceCache<MethodDto, int> _sourceCache = new(o => o.Id);
+    private readonly DuplicateKeyTracker<MethodDto, string> _uniqueIdDuplicates = new(
+        static method => method.UniqueId?.Trim() ?? string.Empty,
+        static method => method.IsUniqueIdDuplicate,
+        static (method, isDuplicate) => method.IsUniqueIdDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
+    private readonly DuplicateKeyTracker<MethodDto, string> _nameDuplicates = new(
+        static method => method.Name?.Trim() ?? string.Empty,
+        static method => method.HasNameDuplicate,
+        static (method, isDuplicate) => method.HasNameDuplicate = isDuplicate,
+        static key => key.Length > 0,
+        StringComparer.OrdinalIgnoreCase);
     private readonly ReadOnlyObservableCollection<MethodDto> _methods;
     private IDisposable? _activeProjectRefresh;
     public ReadOnlyObservableCollection<MethodDto> Methods => _methods;
@@ -120,9 +132,9 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
         if (e.PropertyName == nameof(MethodDto.IsReferenced))
         {
-            Observable.StartAsync(async () =>
+            SchedulePropertyValidation(methodDto, nameof(MethodDto.IsReferenced), async ct =>
             {
-                await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.UniqueId));
+                await _validator.ValidateDtoAsync(methodDto, ct, nameof(MethodDto.UniqueId));
                 _sourceCache.AddOrUpdate(methodDto);
             });
             return;
@@ -141,36 +153,44 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
             return;
         }
 
-        Observable.StartAsync(async () =>
+        var propertyName = e.PropertyName!;
+        List<MethodDto>? uniqueIdChanged = null;
+        List<MethodDto>? nameChanged = null;
+        if (propertyName == nameof(MethodDto.UniqueId))
         {
-            switch (e.PropertyName)
+            uniqueIdChanged = _uniqueIdDuplicates.Update(methodDto);
+            MarkValidationDirtySiblings(uniqueIdChanged, methodDto);
+        }
+        else if (propertyName == nameof(MethodDto.Name))
+        {
+            nameChanged = _nameDuplicates.Update(methodDto);
+            MarkValidationDirtySiblings(nameChanged, methodDto);
+        }
+
+        SchedulePropertyValidation(methodDto, propertyName, async ct =>
+        {
+            switch (propertyName)
             {
                 case nameof(MethodDto.UniqueId):
-                {
-                    var changed = MarkDuplicates(_sourceCache.Items);
-                    await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.UniqueId));
-                    await RevalidateDuplicateChangesAsync(changed, methodDto, nameof(MethodDto.UniqueId));
+                    await _validator.ValidateDtoAsync(methodDto, ct, nameof(MethodDto.UniqueId));
+                    await RevalidateDuplicateChangesAsync(uniqueIdChanged, null, methodDto, ct);
                     break;
-                }
                 case nameof(MethodDto.Name):
-                {
-                    var changed = MarkDuplicates(_sourceCache.Items);
-                    await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.Name));
-                    await RevalidateDuplicateChangesAsync(changed, methodDto, nameof(MethodDto.Name));
+                    await _validator.ValidateDtoAsync(methodDto, ct, nameof(MethodDto.Name));
+                    await RevalidateDuplicateChangesAsync(null, nameChanged, methodDto, ct);
                     break;
-                }
                 case nameof(MethodDto.Type):
-                    await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.Type));
+                    await _validator.ValidateDtoAsync(methodDto, ct, nameof(MethodDto.Type));
                     break;
                 case nameof(MethodDto.Description):
-                    await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.Description));
+                    await _validator.ValidateDtoAsync(methodDto, ct, nameof(MethodDto.Description));
                     break;
                 case nameof(MethodDto.DocumentUniqueId):
                     ApplyDocument(methodDto, methodDto.DocumentUniqueId);
-                    await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.Pages),nameof(MethodDto.DocumentUniqueId));
+                    await _validator.ValidateDtoAsync(methodDto, ct, nameof(MethodDto.Pages), nameof(MethodDto.DocumentUniqueId));
                     break;
                 case nameof(MethodDto.Pages):
-                    await _validator.ValidateDtoAsync(methodDto, nameof(MethodDto.Pages),nameof(MethodDto.DocumentUniqueId));
+                    await _validator.ValidateDtoAsync(methodDto, ct, nameof(MethodDto.Pages), nameof(MethodDto.DocumentUniqueId));
                     break;
                 default:
                     return;
@@ -214,22 +234,26 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
     public async Task LoadMethodsAsync(CancellationToken cancellationToken)
     {
-        var list = await Task.Run(async () =>
+        var (list, uniqueIdSnapshot, nameSnapshot) = await Task.Run(async () =>
         {
             var methods = await _methodService.GetAllMethodDtosAsync();
             cancellationToken.ThrowIfCancellationRequested();
             await ApplyReferencedFlagsAsync(methods);
-            MarkDuplicates(methods);
+            var idSnap = _uniqueIdDuplicates.BuildSnapshot(methods);
+            var nameSnap = _nameDuplicates.BuildSnapshot(methods);
             foreach (var methodDto in methods)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await _validator.ValidateDtoAsync(methodDto);
             }
 
-            return methods;
+            return (methods, idSnap, nameSnap);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
+        CancelPendingPropertyValidations();
+        _uniqueIdDuplicates.Adopt(uniqueIdSnapshot);
+        _nameDuplicates.Adopt(nameSnapshot);
 
         foreach (var methodDto in _sourceCache.Items)
             UnregisterMethodDtoPropertyChanged(methodDto);
@@ -245,49 +269,30 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         HasChanges = false;
     }
 
-    private static (List<MethodDto> UniqueIdChanged, List<MethodDto> NameChanged) MarkDuplicates(IEnumerable<MethodDto> items)
-    {
-        var methods = items as IList<MethodDto> ?? items.ToList();
-        var uniqueIdChanged = methods.SyncDuplicates(
-            o => o.UniqueId?.Trim() ?? string.Empty,
-            o => o.IsUniqueIdDuplicate,
-            (method, isDuplicate) => method.IsUniqueIdDuplicate = isDuplicate,
-            key => key.Length > 0,
-            StringComparer.OrdinalIgnoreCase);
-
-        var nameChanged = methods.SyncDuplicates(
-            o => o.Name?.Trim() ?? string.Empty,
-            o => o.HasNameDuplicate,
-            (method, isDuplicate) => method.HasNameDuplicate = isDuplicate,
-            key => key.Length > 0,
-            StringComparer.OrdinalIgnoreCase);
-
-        return (uniqueIdChanged, nameChanged);
-    }
-
-    private async Task RefreshDuplicatesValidationAsync()
-    {
-        var changed = MarkDuplicates(_sourceCache.Items);
-        await RevalidateDuplicateChangesAsync(changed);
-    }
-
     private async Task RevalidateDuplicateChangesAsync(
-        (List<MethodDto> UniqueIdChanged, List<MethodDto> NameChanged) changed,
+        List<MethodDto>? uniqueIdChanged,
+        List<MethodDto>? nameChanged,
         MethodDto? exclude = null,
-        string? excludeProperty = null)
+        CancellationToken cancellationToken = default)
     {
-        foreach (var affected in changed.UniqueIdChanged)
+        if (uniqueIdChanged != null)
         {
-            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(MethodDto.UniqueId)))
-                continue;
-            await _validator.ValidateDtoAsync(affected, nameof(MethodDto.UniqueId));
+            foreach (var affected in uniqueIdChanged)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(affected, exclude))
+                    await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(MethodDto.UniqueId));
+            }
         }
 
-        foreach (var affected in changed.NameChanged)
+        if (nameChanged != null)
         {
-            if (ReferenceEquals(affected, exclude) && (excludeProperty == null || excludeProperty == nameof(MethodDto.Name)))
-                continue;
-            await _validator.ValidateDtoAsync(affected, nameof(MethodDto.Name));
+            foreach (var affected in nameChanged)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(affected, exclude))
+                    await _validator.ValidateDtoAsync(affected, cancellationToken, nameof(MethodDto.Name));
+            }
         }
     }
 
@@ -358,9 +363,14 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
 
         RegisterMethodDtoPropertyChanged(methodDto);
         _sourceCache.AddOrUpdate(methodDto);
-        var addChanged = MarkDuplicates(_sourceCache.Items);
+        var uniqueIdChanged = _uniqueIdDuplicates.Add(methodDto);
+        var nameChanged = _nameDuplicates.Add(methodDto);
         await _validator.ValidateDtoAsync(methodDto);
-        await RevalidateDuplicateChangesAsync(addChanged, methodDto);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged, methodDto);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(nameChanged),
+            _methodService.SaveMethodsAsync,
+            methodDto);
         ScrollTarget = methodDto;
         //HasChanges = true;
     }
@@ -380,9 +390,15 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         UnregisterMethodDtoPropertyChanged(methodDto);
         RegisterMethodDtoPropertyChanged(editedMethod);
         _sourceCache.AddOrUpdate(editedMethod);
-        var editChanged = MarkDuplicates(_sourceCache.Items);
+        var uniqueIdChanged = _uniqueIdDuplicates.Replace(methodDto, editedMethod);
+        var nameChanged = _nameDuplicates.Replace(methodDto, editedMethod);
         await _validator.ValidateDtoAsync(editedMethod);
-        await RevalidateDuplicateChangesAsync(editChanged, editedMethod);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged, editedMethod);
+        await PersistUnaffectedValidationSiblingsAsync(
+            uniqueIdChanged.Concat(nameChanged),
+            _methodService.SaveMethodsAsync,
+            editedMethod);
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         //HasChanges = true;
     }
 
@@ -445,7 +461,11 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         await _methodService.DeleteMethodAsync(methodDto, clearReferences.Value);
         UnregisterMethodDtoPropertyChanged(methodDto);
         _sourceCache.Remove(methodDto);
-        await RefreshDuplicatesValidationAsync();
+        var uniqueIdChanged = _uniqueIdDuplicates.Remove(methodDto);
+        var nameChanged = _nameDuplicates.Remove(methodDto);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged);
+        await PersistUnaffectedValidationSiblingsAsync(uniqueIdChanged.Concat(nameChanged), _methodService.SaveMethodsAsync);
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         //HasChanges = true;
         _messageService.Success("Method deleted successfully.");
     }
@@ -468,30 +488,40 @@ public partial class MethodsViewModel : ConfirmNavigationViewModelBase
         if (result.Result != DialogButtonResult.OK)
             return;
 
+        await _methodService.DeleteMethodsAsync(selectedMethods);
         foreach (var method in selectedMethods)
-        {
-            await _methodService.DeleteMethodAsync(method);
             UnregisterMethodDtoPropertyChanged(method);
-        }
 
         _sourceCache.Remove(selectedMethods);
-        await RefreshDuplicatesValidationAsync();
+        var uniqueIdChanged = _uniqueIdDuplicates.RemoveRange(selectedMethods);
+        var nameChanged = _nameDuplicates.RemoveRange(selectedMethods);
+        await RevalidateDuplicateChangesAsync(uniqueIdChanged, nameChanged);
+        await PersistUnaffectedValidationSiblingsAsync(uniqueIdChanged.Concat(nameChanged), _methodService.SaveMethodsAsync);
+        HasChanges = _sourceCache.Items.Any(item => item.HasChanged);
         _notificationService.Success($"{selectedMethods.Count} method(s) deleted successfully.");
     }
 
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => ExecuteSaveAsync(async () =>
     {
-        var changedMethods = Methods.Where(method => method.HasChanged).ToList();
-        if (changedMethods.Count == 0)
+        var projectId = _currentProjectService.CurrentProject?.Id;
+        var dataType = _currentProjectService.CdiscDataType;
+        if (projectId is null)
             return;
 
-        await _methodService.SaveMethodsAsync(changedMethods);
-        HasChanges = false;
+        var snapshots = CaptureDirtySnapshots(_sourceCache.Items);
+        if (snapshots.Count == 0)
+        {
+            HasChanges = false;
+            return;
+        }
+
+        await _methodService.SaveMethodsAsync(snapshots.Select(static s => s.Dto).ToList());
+        if (_currentProjectService.CurrentProject?.Id == projectId && _currentProjectService.CdiscDataType == dataType)
+            HasChanges = CommitSavedSnapshots(snapshots, _sourceCache.Items, _sourceCache);
+
         _messageService.Success("Methods saved successfully.");
-        if (_currentProjectService.CurrentProject != null)
-            await LoadMethodsAsync();
-    }
+    });
 
     [RelayCommand]
     private async Task DiscardAsync()

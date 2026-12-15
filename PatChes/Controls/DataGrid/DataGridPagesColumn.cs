@@ -29,8 +29,21 @@ public sealed class DataGridPagesColumn : DataGridTextColumn
         return display;
     }
 
+    internal override bool UsesHostedDisplay => true;
+
+    internal override bool TryUpdateHostedElement(Control element, object? dataItem)
+    {
+        if (CellTemplate != null || element is not PagesDisplay display || dataItem == null)
+            return false;
+
+        display.DataContext = dataItem;
+        if (Binding == null)
+            display.SetValue(PagesDisplay.PagesProperty, dataItem.ToString());
+        return true;
+    }
+
     internal override bool TryUpdateElement(DataGridCell cell, Control element, object? dataItem) =>
-        CellTemplate == null && element is PagesDisplay && base.TryUpdateElement(cell, element, dataItem);
+        TryUpdateHostedElement(element, dataItem);
 
     internal static bool IsPageLinkSource(object? source) => source is Visual visual &&
         (visual is PageLink || visual.FindAncestorOfType<PageLink>() != null);

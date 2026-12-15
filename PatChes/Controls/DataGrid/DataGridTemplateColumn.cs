@@ -14,6 +14,17 @@ public class DataGridTemplateColumn : DataGridColumn
 {
     private Control? _generatedElement;
 
+    internal override bool UsesHostedDisplay => true;
+
+    internal override bool TryUpdateHostedElement(Control element, object? dataItem)
+    {
+        if (dataItem == null)
+            return false;
+
+        element.DataContext = dataItem;
+        return true;
+    }
+
     /// <summary>
     /// Generates the display element using CellTemplate.
     /// </summary>

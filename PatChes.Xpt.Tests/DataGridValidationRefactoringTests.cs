@@ -50,7 +50,15 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
         public Dictionary<string, int> GetErrorsCallCounts { get; } = new(StringComparer.Ordinal);
         public int SubscriberCount { get; private set; }
 
-        public bool HasErrors => _errors.Count > 0;
+        public int HasErrorsReads { get; private set; }
+        public bool HasErrors
+        {
+            get
+            {
+                HasErrorsReads++;
+                return _errors.Count > 0;
+            }
+        }
 
         private EventHandler<DataErrorsChangedEventArgs>? _errorsChanged;
         public event EventHandler<DataErrorsChangedEventArgs>? ErrorsChanged
@@ -102,18 +110,18 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
             try
             {
                 Refresh();
-                var cell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(), cell => cell.Column == column);
-                var links = cell.GetVisualDescendants().OfType<HyperLinkButton>().ToArray();
+                Assert.True(grid.TryGetHostedDisplayControl(0, 0, out var hosted));
+                var links = hosted!.GetVisualDescendants().OfType<HyperLinkButton>().ToArray();
                 Assert.Equal(new[] { "02", "5" }, links.Select(link => link.Content));
                 foreach (var link in links) ClickAt(link, link.Bounds.Width / 2);
                 Assert.Equal(new[] { 2, 5 }, requested);
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal(" 02  5 ", row.Pages);
 
-                Assert.True(cell.Focus());
+                SelectCell(window, grid, 0, 0);
                 window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
                 Refresh();
-                var input = Assert.IsType<AtomLineEdit>(cell.ContentControl);
+                var input = Assert.IsType<AtomLineEdit>(grid.ActiveEditor);
                 Assert.Equal(" 02  5 ", input.Text);
                 input.Text = "5 5 bad";
                 grid.CommitEdit();
@@ -121,27 +129,37 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 await validator.ValidateDtoAsync(row, nameof(CommentDto.Pages));
                 Refresh();
                 Assert.Equal("5 5 bad", row.Pages);
-                Assert.Equal(DataGridValidationSeverity.Error, cell.ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Error, grid.GetCellValidationSeverity(0, 0));
                 Assert.Equal("Pages must be a space-separated collection of unique ascending numbers",
                     Assert.Single(row.Errors[nameof(CommentDto.Pages)]).Message);
-                Assert.Contains(cell.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "bad");
+                Assert.True(grid.TryGetHostedDisplayControl(0, 0, out hosted));
+                Assert.Contains(hosted!.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "bad");
 
-                ClickAt(cell, cell.Bounds.Width - 12);
-                ClickAt(cell, cell.Bounds.Width - 12);
+                var cellRect = grid.GetCellScreenRect(0, 0, window);
+                var rightEdge = new Point(cellRect.Right - 12, cellRect.Y + cellRect.Height / 2);
+                ClickPoint(rightEdge);
+                ClickPoint(rightEdge);
                 Refresh();
-                Assert.IsType<AtomLineEdit>(cell.ContentControl);
+                Assert.IsType<AtomLineEdit>(grid.ActiveEditor);
                 grid.CancelEdit();
                 row.Pages = "1 9";
                 await validator.ValidateDtoAsync(row, nameof(CommentDto.Pages));
                 Refresh();
-                Assert.Equal(DataGridValidationSeverity.None, cell.ValidationSeverity);
-                Assert.Equal(new[] { "1", "9" }, cell.GetVisualDescendants().OfType<HyperLinkButton>().Select(link => link.Content));
+                Assert.Equal(DataGridValidationSeverity.None, grid.GetCellValidationSeverity(0, 0));
+                Assert.True(grid.TryGetHostedDisplayControl(0, 0, out hosted));
+                Assert.Equal(new[] { "1", "9" }, hosted!.GetVisualDescendants().OfType<HyperLinkButton>().Select(link => link.Content));
             }
             finally { window.Close(); }
 
             void ClickAt(Control control, double x)
             {
                 var point = Assert.NotNull(control.TranslatePoint(new Point(x, control.Bounds.Height / 2), window));
+                ClickPoint(point);
+            }
+
+            void ClickPoint(Point point)
+            {
+                window.MouseMove(point);
                 window.MouseDown(point, MouseButton.Left);
                 window.MouseUp(point, MouseButton.Left);
             }
@@ -181,11 +199,11 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
             window.Show();
             try
             {
-                var cell = SelectCell(window, grid, 0, 0);
+                SelectCell(window, grid, 0, 0);
                 window.KeyTextInput("中");
-                Assert.Equal("中", Assert.IsType<AtomLineEdit>(cell.ContentControl).Text);
+                Assert.Equal("中", Assert.IsType<AtomLineEdit>(grid.ActiveEditor).Text);
                 window.KeyTextInput("A");
-                var input = Assert.IsType<AtomLineEdit>(cell.ContentControl);
+                var input = Assert.IsType<AtomLineEdit>(grid.ActiveEditor);
                 Assert.Equal("中A", input.Text);
                 var clipboard = Assert.IsAssignableFrom<IClipboard>(window.Clipboard);
                 input.SelectAll();
@@ -197,32 +215,32 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 Assert.Equal("editor paste", input.Text);
                 Assert.Equal("old", model.Text);
                 window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal("old", model.Text);
                 window.KeyTextInput("new");
                 window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
                 Assert.Equal("new", model.Text);
 
-                cell = SelectCell(window, grid, 0, 1);
+                SelectCell(window, grid, 0, 1);
                 window.KeyTextInput("7");
                 window.KeyTextInput("3");
-                Assert.True(cell.IsEditing);
+                Assert.True(grid.IsEditing);
                 grid.CommitEdit();
                 Assert.Equal(73, model.Number);
 
-                cell = SelectCell(window, grid, 0, 2);
+                SelectCell(window, grid, 0, 2);
                 window.KeyTextInput("新");
                 window.KeyTextInput("term");
                 RefreshKeyboardGrid(window);
-                Assert.Equal("新term", Assert.IsAssignableFrom<AtomAutoComplete>(cell.ContentControl).Value);
+                Assert.Equal("新term", Assert.IsAssignableFrom<AtomAutoComplete>(grid.ActiveEditor).Value);
                 grid.CommitEdit();
                 Assert.Equal("新term", model.Term);
 
                 foreach (var index in new[] { 3, 4 })
                 {
-                    cell = SelectCell(window, grid, 0, index);
+                    SelectCell(window, grid, 0, index);
                     window.KeyTextInput("ignored");
-                    Assert.False(cell.IsEditing);
+                    Assert.False(grid.IsEditing);
                 }
                 var search = Assert.Single(grid.GetVisualDescendants().OfType<AtomLineEdit>(), input => input.IsEffectivelyVisible);
                 Assert.True(search.Focus());
@@ -236,7 +254,7 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 RefreshKeyboardGrid(window);
                 Assert.Equal("search paste", search.Text);
                 Assert.Equal("新term", model.Term);
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 return true;
             }
             finally { window.Close(); }
@@ -347,7 +365,8 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
             window.Show();
             try
             {
-                var original = SelectCell(window, grid, 0, 0).DataItem;
+                SelectCell(window, grid, 0, 0);
+                var original = rows[0];
                 var readCount = 0;
                 var item = new DataTransferItem();
                 item.Set(DataFormat.Text, () =>
@@ -370,7 +389,7 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 if (reorderItems)
                     Assert.Same(original, rows[1]);
                 else
-                    Assert.Same(rows[1], grid.CurrentCell?.DataItem);
+                    Assert.Equal(new DataGridCellPosition(1, 0), grid.CurrentCellPosition);
                 Assert.All(rows, row => Assert.Equal("old", row.Text));
                 Assert.False(grid.CanUndo);
                 return true;
@@ -398,17 +417,17 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
             window.Show();
             try
             {
-                var cell = SelectCell(window, grid, 0, 0);
+                SelectCell(window, grid, 0, 0);
                 window.KeyTextInput(first);
                 window.KeyTextInput(rest);
                 RefreshKeyboardGrid(window);
-                var input = Assert.Single(cell.GetVisualDescendants().OfType<AtomLineEdit>());
+                var input = Assert.Single(grid.ActiveEditor!.GetVisualDescendants().OfType<AtomLineEdit>());
                 Assert.Equal(first + rest, input.Text);
                 Assert.True(input.IsKeyboardFocusWithin);
                 Assert.False(IsPickerOpen());
                 Assert.Equal(original, model.Text);
                 window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal(expected, model.Text);
 
                 window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
@@ -419,8 +438,8 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 return true;
 
                 bool IsPickerOpen() => duration
-                    ? Assert.IsType<Iso8601DurationEditor>(cell.ContentControl).IsPickerOpen
-                    : Assert.IsType<Iso8601DateEditor>(cell.ContentControl).IsPickerOpen;
+                    ? Assert.IsType<Iso8601DurationEditor>(grid.ActiveEditor).IsPickerOpen
+                    : Assert.IsType<Iso8601DateEditor>(grid.ActiveEditor).IsPickerOpen;
             }
             finally { window.Close(); }
         }, CancellationToken.None);
@@ -439,35 +458,36 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
         window.UpdateLayout();
     }
 
-    private static DataGridCell SelectCell(Window window, DataGrid grid, int row, int column,
+    private static DataGridCellPosition SelectCell(Window window, DataGrid grid, int row, int column,
         RawInputModifiers modifiers = RawInputModifiers.None)
     {
         RefreshKeyboardGrid(window);
-        var cell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-            cell => cell.OwningRow?.Index == row && cell.Column == grid.Columns[column]);
+        var expected = new DataGridCellPosition(row, column);
         if (grid.SelectionUnit == DataGridSelectionUnit.FullRow)
         {
             Assert.True(grid.Focus());
-            while (grid.CurrentCell?.Column != cell.Column)
+            while (grid.CurrentCellPosition?.ColumnIndex != column)
             {
-                var previous = grid.CurrentCell?.Column?.Index ?? 0;
+                var previous = grid.CurrentCellPosition?.ColumnIndex ?? 0;
                 var key = previous > column ? PhysicalKey.ArrowLeft : PhysicalKey.ArrowRight;
                 window.KeyPressQwerty(key, RawInputModifiers.None);
                 RefreshKeyboardGrid(window);
-                Assert.NotEqual(previous, grid.CurrentCell?.Column?.Index);
+                Assert.NotEqual(previous, grid.CurrentCellPosition?.ColumnIndex);
             }
         }
         else
         {
-            var point = Assert.NotNull(cell.TranslatePoint(new Point(10, cell.Bounds.Height / 2), window));
+            var rect = grid.GetCellScreenRect(row, column, window);
+            Assert.True(rect.Width > 0 && rect.Height > 0);
+            var point = new Point(rect.X + 10, rect.Y + rect.Height / 2);
             window.MouseMove(point);
             window.MouseDown(point, MouseButton.Left, modifiers);
             window.MouseUp(point, MouseButton.Left, modifiers);
             RefreshKeyboardGrid(window);
         }
-        Assert.Same(cell, grid.CurrentCell);
-        Assert.True(cell.Focus());
-        return cell;
+        Assert.Equal(expected, grid.CurrentCellPosition);
+        Assert.True(grid.IsKeyboardFocusWithin);
+        return expected;
     }
 
     private sealed class AsyncEditorProvider(Func<DataGridDynamicEditorContext, Task<Control?>> createEditor)
@@ -526,9 +546,8 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
             try
             {
                 Refresh();
-                var cell = FindCell(dynamicColumn);
-                grid.BeginEdit(cell);
-                var host = Assert.IsAssignableFrom<ContentControl>(cell.ContentControl);
+                Assert.True(grid.BeginEdit(item, dynamicColumn));
+                var host = Assert.IsAssignableFrom<ContentControl>(grid.ActiveEditor);
                 var loading = Assert.IsType<AtomLineEdit>(host.Content);
                 Assert.False(loading.IsEnabled);
                 Assert.Equal(InputControlStyleVariant.Borderless, loading.StyleVariant);
@@ -559,13 +578,12 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                         ClickComboOption(combo, 1);
                         Refresh();
                         Assert.Equal("A", Assert.Single(valuesBeforeCommit));
-                        Assert.False(cell.IsEditing);
+                        Assert.False(grid.IsEditing);
                         Assert.Equal("B", item.Values);
 
-                        var standardCell = FindCell(standardColumn);
-                        grid.BeginEdit(standardCell);
+                        Assert.True(grid.BeginEdit(item, standardColumn));
                         Refresh();
-                        var standard = Assert.IsAssignableFrom<AtomComboBox>(standardCell.ContentControl);
+                        var standard = Assert.IsAssignableFrom<AtomComboBox>(grid.ActiveEditor);
                         Assert.Equal(standard.StyleVariant, combo.StyleVariant);
                         Assert.Equal(standard.FontSize, combo.FontSize);
                         Assert.Equal(standard.MinHeight, combo.MinHeight);
@@ -594,7 +612,7 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 }
 
                 grid.CommitEdit();
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal("B", item.Values);
             }
             finally
@@ -611,9 +629,6 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                     comboBox.FontSize = size;
                 return comboBox;
             }
-
-            DataGridCell FindCell(DataGridColumn column) => Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                cell => ReferenceEquals(cell.Column, column) && ReferenceEquals(cell.DataItem, item));
 
             void Refresh()
             {
@@ -645,16 +660,14 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
             try
             {
                 RefreshKeyboardGrid(window);
-                var cell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(), cell => cell.Column == column);
-                var readOnly = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(), cell => cell.Column == readOnlyColumn);
-                grid.BeginEdit(readOnly);
-                Assert.False(readOnly.IsEditing);
+                Assert.False(grid.BeginEdit(item, readOnlyColumn));
+                Assert.False(grid.IsEditing);
 
                 var dismissed = OpenEditor();
                 dismissed.IsDropDownOpen = false;
                 item.Comparator = "IN";
                 RefreshKeyboardGrid(window);
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal("IN", item.Comparator);
                 Assert.False(grid.CanUndo);
 
@@ -675,7 +688,7 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 ClickComboOption(editor, 1);
                 RefreshKeyboardGrid(window);
                 Assert.Equal("A", Assert.Single(valuesBeforeCommit));
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal("B", item.Values);
                 Assert.True(grid.CanUndo);
                 grid.Undo();
@@ -687,9 +700,9 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
 
                 AtomComboBox OpenEditor()
                 {
-                    grid.BeginEdit(cell);
+                    Assert.True(grid.BeginEdit(item, column));
                     RefreshKeyboardGrid(window);
-                    var editor = Assert.IsAssignableFrom<AtomComboBox>(cell.ContentControl);
+                    var editor = Assert.IsAssignableFrom<AtomComboBox>(grid.ActiveEditor);
                     Assert.True(editor.IsDropDownOpen);
                     Assert.Equal("A", editor.SelectedValue);
                     return editor;
@@ -724,16 +737,15 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
             try
             {
                 RefreshKeyboardGrid(window);
-                var cell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(), cell => cell.Column == grid.Columns[0]);
-                var other = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(), cell => cell.Column == grid.Columns[1]);
+                var otherRect = grid.GetCellScreenRect(0, 1, window);
 
                 Assert.Equal(-1, Open().SelectedIndex);
-                var point = Assert.NotNull(other.TranslatePoint(new Point(other.Bounds.Width / 2, other.Bounds.Height / 2), window));
+                var point = new Point(otherRect.X + otherRect.Width / 2, otherRect.Y + otherRect.Height / 2);
                 window.MouseMove(point);
                 window.MouseDown(point, MouseButton.Left);
                 window.MouseUp(point, MouseButton.Left);
                 RefreshKeyboardGrid(window);
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal("Not in list", item.Values);
 
                 item.Values = "A";
@@ -742,7 +754,7 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 Assert.Equal("A", combo.SelectedItem);
                 combo.IsDropDownOpen = false;
                 RefreshKeyboardGrid(window);
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Null(item.Values);
                 Assert.False(grid.CanUndo);
 
@@ -750,7 +762,7 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 Assert.Equal(-1, combo.SelectedIndex);
                 ClickComboOption(combo, 0);
                 RefreshKeyboardGrid(window);
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal(string.Empty, item.Values);
                 Assert.True(grid.CanUndo);
 
@@ -758,7 +770,7 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 Assert.Equal(0, combo.SelectedIndex);
                 ClickComboOption(combo, 0);
                 RefreshKeyboardGrid(window);
-                Assert.False(cell.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.Equal([DataGridEditAction.Cancel, DataGridEditAction.Cancel, DataGridEditAction.Commit, DataGridEditAction.Cancel], actions);
                 grid.Undo();
                 Assert.Null(item.Values);
@@ -766,9 +778,9 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
 
                 AtomComboBox Open()
                 {
-                    grid.BeginEdit(cell);
+                    Assert.True(grid.BeginEdit(0, 0));
                     RefreshKeyboardGrid(window);
-                    var editor = Assert.IsAssignableFrom<AtomComboBox>(cell.ContentControl);
+                    var editor = Assert.IsAssignableFrom<AtomComboBox>(grid.ActiveEditor);
                     Assert.True(editor.IsDropDownOpen);
                     return editor;
                 }
@@ -809,13 +821,11 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
             {
                 Refresh();
 
-                var col1Cell = Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(), c => c.Column?.Header as string == "Col1");
-                Assert.Equal(DataGridValidationSeverity.Error, col1Cell.ValidationSeverity);
-                Assert.False(col1Cell.IsValid);
+                Assert.Equal(DataGridValidationSeverity.Error, grid.GetCellValidationSeverity(0, 0));
                 Assert.False(grid.IsValid);
 
                 Assert.Null(grid.ValidationCardPopup);
-                grid.ShowValidationCard(col1Cell, immediate: true);
+                grid.ShowValidationCard(0, 0, immediate: true);
                 Refresh();
                 var popup = grid.ValidationCardPopup;
                 Assert.NotNull(popup);
@@ -837,21 +847,17 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
 
                 Assert.True(item.GetErrorsCallCounts.GetValueOrDefault(nameof(CountingValidatedRow.Col1)) >= 1);
                 Assert.Equal(0, item.GetErrorsCallCounts.GetValueOrDefault(nameof(CountingValidatedRow.Col2)));
-                Assert.Equal(DataGridValidationSeverity.Warning, col1Cell.ValidationSeverity);
+                Assert.Equal(DataGridValidationSeverity.Warning, grid.GetCellValidationSeverity(0, 0));
                 Assert.False(popup.IsOpen);
                 Assert.Null(popup.Surface);
-                Assert.True(col1Cell.IsValid);
                 Assert.True(grid.IsValid);
 
-                // Switching to a non-INotifyDataErrorInfo row clears stale validation on recycled row/cell
+                // Switching to a non-INotifyDataErrorInfo row clears stale validation state
                 grid.ItemsSource = new[] { new PlainRow("Clean1", "Clean2") };
                 Refresh();
-                var plainRow = Assert.Single(grid.GetVisualDescendants().OfType<DataGridRow>(), r => r.IsVisible);
-                var plainCol1 = Assert.Single(plainRow.Cells, c => c.Column?.Header as string == "Col1");
-                Assert.True(plainRow.IsValid);
-                Assert.Equal(DataGridValidationSeverity.None, plainRow.ValidationSeverity);
-                Assert.Equal(DataGridValidationSeverity.None, plainCol1.ValidationSeverity);
-                Assert.False(plainCol1.CanShowValidationCard);
+                Assert.True(grid.IsValid);
+                Assert.Equal(DataGridValidationSeverity.None, grid.GetCellValidationSeverity(0, 0));
+                Assert.False(grid.CanShowValidationCardAt(0, 0));
             }
             finally
             {
@@ -891,13 +897,13 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
             try
             {
                 RefreshKeyboardGrid(window);
-                var first = Cell(0);
-                var second = Cell(1);
+                var firstPos = new DataGridCellPosition(0, 0);
+                var secondPos = new DataGridCellPosition(1, 0);
                 var selected = SelectCell(window, grid, 2, 0);
                 var blank = new Point(window.ClientSize.Width - 40, window.ClientSize.Height / 2);
 
                 // Briefly passing across an invalid cell does not construct the card.
-                var hover = PointIn(first, new Point(45, 16));
+                var hover = PointInCell(0, new Point(45, 16));
                 window.MouseMove(hover);
                 window.MouseMove(blank);
                 await Task.Delay(350);
@@ -913,7 +919,8 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 Assert.Equal(message, text.Text);
 
                 // Passing through the small gap into the card cancels the delayed close.
-                window.MouseMove(PointIn(first, new Point(45, first.Bounds.Height + 1)));
+                var firstRect = CellRect(0);
+                window.MouseMove(PointInCell(0, new Point(45, firstRect.Height + 1)));
                 var start = TextPoint(text, 0);
                 window.MouseMove(start);
                 await Task.Delay(350);
@@ -934,25 +941,24 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 window.KeyPressQwerty(PhysicalKey.C, RawInputModifiers.Control);
                 Assert.Equal("Decoded values", await clipboard.TryGetTextAsync());
                 window.KeyTextInput("x");
-                Assert.Same(selected, grid.CurrentCell);
-                Assert.False(selected.IsEditing);
+                Assert.Equal(selected, grid.CurrentCellPosition);
+                Assert.False(grid.IsEditing);
                 Assert.Equal("Row 2", rows[2].Col1);
 
                 // Escape must not reopen a card for the invalid cell exposed under the stationary pointer.
                 Assert.True(text.IsFocused);
                 window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
                 Assert.False(popup.IsOpen);
-                Assert.True(selected.IsFocused);
+                Assert.True(grid.IsKeyboardFocusWithin);
                 RefreshKeyboardGrid(window);
-                Assert.Contains(window.InputHitTest(end) is Visual hit ? hit.GetSelfAndVisualAncestors() : [],
-                    visual => ReferenceEquals(visual, second));
+                Assert.True(CellRect(1).Contains(end));
                 await Task.Delay(350);
                 Assert.False(popup.IsOpen);
 
                 // A real move within that cell resumes hover. An indicator click can still select the cell.
                 window.MouseMove(end + new Vector(1, 0));
                 await WaitUntil(() => popup.IsOpen);
-                Assert.Same(second, popup.PlacementTarget);
+                Assert.Equal(secondPos, grid.ValidationCardAnchorPosition);
                 window.MouseMove(blank);
                 await WaitUntil(() => !popup.IsOpen);
 
@@ -971,7 +977,7 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 Assert.True(popup.IsOpen);
                 window.MouseMove(blank);
                 await WaitUntil(() => !popup.IsOpen);
-                Assert.True(selected.IsFocused);
+                Assert.True(grid.IsKeyboardFocusWithin);
 
                 // A drag can cross the edge without closing the card until the button is released.
                 text = await HoverFirstMessage();
@@ -983,14 +989,14 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 Assert.True(popup.IsOpen);
                 window.MouseUp(blank, MouseButton.Left);
                 await WaitUntil(() => !popup.IsOpen);
-                Assert.True(selected.IsFocused);
+                Assert.True(grid.IsKeyboardFocusWithin);
 
-                Click(PointIn(second, new Point(12, 16)));
+                Click(PointInCell(1, new Point(12, 16)));
                 RefreshKeyboardGrid(window);
                 Assert.Same(popup, grid.ValidationCardPopup);
-                Assert.Same(second, popup.PlacementTarget);
-                Assert.Same(second, grid.CurrentCell);
-                Assert.False(second.IsEditing);
+                Assert.Equal(secondPos, grid.ValidationCardAnchorPosition);
+                Assert.Equal(secondPos, grid.CurrentCellPosition);
+                Assert.False(grid.IsEditing);
                 var scroll = Assert.IsType<Avalonia.Controls.ScrollViewer>(Assert.IsType<Border>(popup.Surface).Child);
                 Assert.Contains(scroll.GetVisualDescendants().OfType<SelectableTextBlock>(), t => t.Text == "Second row warning 1");
                 Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
@@ -1004,13 +1010,13 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
 
                 window.MouseMove(blank);
                 await WaitUntil(() => !popup.IsOpen);
-                Click(PointIn(second, new Point(12, 16)));
+                Click(PointInCell(1, new Point(12, 16)));
                 RefreshKeyboardGrid(window);
                 Click(blank);
                 Assert.False(popup.IsOpen);
 
                 // Touch opens the card without hover, and lifting a finger inside is not a mouse exit.
-                Tap(PointIn(first, new Point(12, 16)));
+                Tap(PointInCell(0, new Point(12, 16)));
                 Assert.True(popup.IsOpen);
                 RefreshKeyboardGrid(window);
                 Tap(TextPoint(Message(popup.Surface), 0));
@@ -1020,15 +1026,15 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                 Assert.False(popup.IsOpen);
 
                 // A card over another row must not swallow Escape from an active editor.
-                grid.BeginEdit(selected);
-                Assert.True(selected.IsEditing);
-                grid.ShowValidationCard(first, immediate: true);
+                Assert.True(grid.BeginEdit(selected.RowIndex, selected.ColumnIndex));
+                Assert.True(grid.IsEditing);
+                grid.ShowValidationCard(0, 0, immediate: true);
                 Assert.True(popup.IsOpen);
                 window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-                Assert.False(selected.IsEditing);
+                Assert.False(grid.IsEditing);
                 Assert.False(popup.IsOpen);
 
-                Click(PointIn(second, new Point(12, 16)));
+                Click(PointInCell(1, new Point(12, 16)));
                 Assert.True(popup.IsOpen);
                 window.MouseWheel(blank, new Vector(0, -6));
                 RefreshKeyboardGrid(window);
@@ -1043,12 +1049,17 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                     window.MouseMove(hover);
                     await WaitUntil(() => popup.IsOpen);
                     RefreshKeyboardGrid(window);
-                    Assert.Same(first, popup.PlacementTarget);
+                    Assert.Equal(firstPos, grid.ValidationCardAnchorPosition);
                     return Message(popup.Surface);
                 }
 
-                DataGridCell Cell(int index) => Assert.Single(grid.GetVisualDescendants().OfType<DataGridCell>(),
-                    cell => ReferenceEquals(cell.DataItem, rows[index]));
+                Rect CellRect(int rowIndex) => grid.GetCellScreenRect(rowIndex, 0, window);
+
+                Point PointInCell(int rowIndex, Point localOffset)
+                {
+                    var rect = CellRect(rowIndex);
+                    return new Point(rect.X + localOffset.X, rect.Y + localOffset.Y);
+                }
 
                 static SelectableTextBlock Message(Control? surface) =>
                     Assert.Single(Assert.IsType<Border>(surface).GetVisualDescendants().OfType<SelectableTextBlock>());
@@ -1080,6 +1091,108 @@ public sealed class DataGridValidationRefactoringTests(TrialDesignHeadlessFixtur
                         await Task.Delay(20);
                     Assert.True(condition());
                 }
+            }
+            finally { window.Close(); }
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task ScrollingAndVisibleErrorChangesDoNotScanUnrelatedRows() =>
+        headless.Session.Dispatch(() =>
+        {
+            var rows = Enumerable.Range(0, 10_000).Select(_ => new CountingValidatedRow()).ToArray();
+            var grid = new DataGrid { IsSearchBarVisible = false, RowHeight = 32 };
+            grid.Columns.Add(new DataGridTextColumn { Binding = new Binding(nameof(CountingValidatedRow.Col1)) });
+            grid.ItemsSource = rows;
+            var window = new Window { Width = 500, Height = 260, Content = grid };
+            window.Show();
+            try
+            {
+                RefreshKeyboardGrid(window);
+                var before = rows.Sum(row => row.HasErrorsReads);
+                foreach (var index in new[] { 100, 500, 900 })
+                {
+                    grid.SetVerticalOffset(index * 32);
+                    RefreshKeyboardGrid(window);
+                    Assert.Equal(1, rows[index].SubscriberCount);
+                    Assert.True(grid.IsValid);
+                }
+                var reads = rows.Sum(row => row.HasErrorsReads) - before;
+                Assert.InRange(reads, 0, 3 * 2 * grid.VisibleTrackedRowCount);
+
+                var untouched = rows[^1].HasErrorsReads;
+                var retained = rows[901].HasErrorsReads;
+                grid.SetVerticalOffset(901 * 32);
+                RefreshKeyboardGrid(window);
+                Assert.Equal(retained, rows[901].HasErrorsReads);
+                rows[900].SetErrors(nameof(CountingValidatedRow.Col1), new DataGridValidationResult("Required"));
+                Assert.False(grid.IsValid);
+                rows[900].SetErrors(nameof(CountingValidatedRow.Col1));
+                Assert.True(grid.IsValid);
+                Assert.Equal(untouched, rows[^1].HasErrorsReads);
+                Assert.Equal(retained, rows[901].HasErrorsReads);
+            }
+            finally { window.Close(); }
+        }, CancellationToken.None);
+
+    [Fact]
+    public Task ValidationTracksOffscreenErrorsAcrossFilteringReentryAndRemoval() =>
+        headless.Session.Dispatch(() =>
+        {
+            var rows = new ObservableCollection<CountingValidatedRow>(Enumerable.Range(0, 200)
+                .Select(_ => new CountingValidatedRow { Col1 = "keep" }));
+            var last = rows[^1];
+            last.Col1 = "exclude";
+            var error = new DataGridValidationResult("Required", DataGridValidationSeverity.Error);
+            last.SetErrors(nameof(CountingValidatedRow.Col1), error);
+            var grid = new DataGrid { IsSearchBarVisible = false, RowHeight = 32, ItemsSource = rows };
+            var column = new DataGridTextColumn { Binding = new Binding(nameof(CountingValidatedRow.Col1)) };
+            grid.Columns.Add(column);
+            var window = new Window { Width = 500, Height = 260, Content = grid };
+            window.Show();
+            try
+            {
+                RefreshKeyboardGrid(window);
+                Assert.Equal(0, last.SubscriberCount);
+                Assert.False(grid.IsValid);
+                column.SetFilter(new HashSet<string> { "keep" });
+                RefreshKeyboardGrid(window);
+                Assert.True(grid.IsValid);
+                column.ClearFilter();
+                RefreshKeyboardGrid(window);
+                Assert.False(grid.IsValid);
+
+                rows[0].SetErrors(nameof(CountingValidatedRow.Col1), error);
+                rows[0].SetErrors(nameof(CountingValidatedRow.Col1));
+                Assert.False(grid.IsValid);
+                last.SetErrors(nameof(CountingValidatedRow.Col1), new DataGridValidationResult("Notice", DataGridValidationSeverity.Warning));
+                grid.SetVerticalOffset(199 * 32);
+                RefreshKeyboardGrid(window);
+                Assert.Equal(1, last.SubscriberCount);
+                Assert.True(grid.IsValid);
+
+                // Leave before the dispatcher can process the background ErrorsChanged notification.
+                var worker = new Thread(() => last.SetErrors(nameof(CountingValidatedRow.Col1), error));
+                worker.Start();
+                Assert.True(worker.Join(TimeSpan.FromSeconds(5)));
+                grid.SetVerticalOffset(0);
+                Assert.Equal(0, last.SubscriberCount);
+                RefreshKeyboardGrid(window);
+                Assert.False(grid.IsValid);
+                rows.Remove(last);
+                RefreshKeyboardGrid(window);
+                Assert.True(grid.IsValid);
+                var unchanged = rows[100].HasErrorsReads;
+                rows.Add(last);
+                rows.Add(last);
+                RefreshKeyboardGrid(window);
+                Assert.False(grid.IsValid);
+                Assert.Equal(unchanged, rows[100].HasErrorsReads);
+                rows.Remove(last);
+                RefreshKeyboardGrid(window);
+                Assert.False(grid.IsValid); // Another occurrence is still in the filtered list.
+                column.Binding = new Binding(nameof(CountingValidatedRow.Col2));
+                RefreshKeyboardGrid(window);
+                Assert.True(grid.IsValid);
             }
             finally { window.Close(); }
         }, CancellationToken.None);

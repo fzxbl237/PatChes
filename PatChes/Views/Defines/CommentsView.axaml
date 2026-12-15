@@ -146,39 +146,35 @@
                 SelectScrollIntoViewItem="True"
                 SelectionMode="Extended"
                 SelectionUnit="Cell">
-                <customGrid:DataGrid.Styles>
-                    <Style Selector="customGrid|DataGridRow">
-                        <Setter Property="ContextMenu">
-                            <atom:ContextMenu x:DataType="dto:CommentDto">
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CommentsViewModel)DataContext).EditCommentCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Edit"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CommentsViewModel)DataContext).AssignCommentVariablesCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Link Variables"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=LinkOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CommentsViewModel)DataContext).AssignCommentValueLevelsCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Link ValueLevels"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=LinkOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CommentsViewModel)DataContext).DeleteCommand}"
-                                    CommandParameter="{Binding}"
-                                    Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                                <atom:MenuItem
-                                    Command="{Binding #Root.((vm:CommentsViewModel)DataContext).DeleteSelectedCommand}"
-                                    CommandParameter="{Binding #CommentsGrid.SelectedItems}"
-                                    Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
-                                    Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                            </atom:ContextMenu>
-                        </Setter>
-                    </Style>
-                </customGrid:DataGrid.Styles>
+                <customGrid:DataGrid.RowContextMenu>
+                    <atom:ContextMenu x:DataType="dto:CommentDto">
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:CommentsViewModel)DataContext).EditCommentCommand}"
+                            CommandParameter="{Binding}"
+                            Header="Edit"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=EditOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:CommentsViewModel)DataContext).AssignCommentVariablesCommand}"
+                            CommandParameter="{Binding}"
+                            Header="Link Variables"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=LinkOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:CommentsViewModel)DataContext).AssignCommentValueLevelsCommand}"
+                            CommandParameter="{Binding}"
+                            Header="Link ValueLevels"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=LinkOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:CommentsViewModel)DataContext).DeleteCommand}"
+                            CommandParameter="{Binding}"
+                            Header="Delete" Foreground="{atom:SharedTokenResource ColorError}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                        <atom:MenuItem
+                            Command="{Binding #Root.((vm:CommentsViewModel)DataContext).DeleteSelectedCommand}"
+                            CommandParameter="{Binding #CommentsGrid.SelectedItems}"
+                            Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
+                            Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                    </atom:ContextMenu>
+                </customGrid:DataGrid.RowContextMenu>
                 <customGrid:DataGrid.SearchBarRightContent>
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <ToggleButton

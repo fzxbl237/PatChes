@@ -14,16 +14,13 @@
     xmlns:model="using:PatChes.Models.Dto"
     xmlns:vm="using:PatChes.ViewModels"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <UserControl.Resources>
-        <converter:EnumDescriptionConverter x:Key="EnumDescriptionConverter" />
-    </UserControl.Resources>
     <Border
         Background="{DynamicResource PatChesSurfaceBrush}"
         BorderBrush="{DynamicResource PatChesBorderBrush}"
         BorderThickness="{DynamicResource PatChesHairlineThickness}"
         CornerRadius="{atom:SharedTokenResource BorderRadius}"
         Padding="10">
-        <Grid RowDefinitions="50,Auto,50" x:Name="Grid">
+        <Grid RowDefinitions="50,*,50" x:Name="Grid">
             <StackPanel
                 HorizontalAlignment="Right"
                 Orientation="Horizontal"
@@ -41,7 +38,6 @@
                 Background="{DynamicResource PatChesSurfaceBrush}"
                 Grid.Row="1"
                 ItemsSource="{Binding DataGridSource, Mode=OneWay}"
-                MaxHeight="{Binding #Grid.Bounds.Height, Converter={x:Static converter:Converters.DatagridHeightConverter}}"
                 PageSize="20"
                 PaginationVisibility="None"
                 Query="{Binding Query, Mode=OneWay}">
@@ -54,14 +50,7 @@
                         IsReadOnly="False">
                         <atom:DataGridTemplateColumn.CellTemplate>
                             <DataTemplate x:DataType="model:ProjectDto">
-                                <atom:FlyoutHost Trigger="Hover">
-                                    <atom:FlyoutHost.Flyout>
-                                        <atom:Flyout>
-                                            <atom:HyperLinkTextBlock Text="{Binding ProjectCode}" />
-                                        </atom:Flyout>
-                                    </atom:FlyoutHost.Flyout>
-                                    <atom:HyperLinkTextBlock Text="{Binding ProjectCode}" />
-                                </atom:FlyoutHost>
+                                <atom:HyperLinkTextBlock Text="{Binding ProjectCode}" VerticalAlignment="Center" />
                             </DataTemplate>
                         </atom:DataGridTemplateColumn.CellTemplate>
                         <atom:DataGridTemplateColumn.CellEditingTemplate>

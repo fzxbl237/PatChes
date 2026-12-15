@@ -289,27 +289,47 @@ public sealed class XptValidationService(
             if (!string.Equals(Path.GetExtension(file.FileName), ".xpt", StringComparison.OrdinalIgnoreCase))
                 continue;
             var storageKey = file.StorageId.ToString();
-            if (!liteDatabase.FileStorage.Exists(storageKey))
-                continue;
             try
             {
-                using var buffer = new MemoryStream();
-                liteDatabase.FileStorage.Download(storageKey, buffer);
-                var bytes = buffer.ToArray();
-                using var source = new SasTransportDataSource(
-                    SourceOptions.FromFile(file.FileName, type: SourceType.SasTransport),
-                    entryFactory,
-                    () => new MemoryStream(bytes, writable: false));
-                var datasetName = Path.GetFileNameWithoutExtension(file.FileName).ToUpperInvariant();
-                result[datasetName] = source.GetVariables().ToArray();
+                var initialStream = LiteDbFileStorage.TryOpenRead(liteDatabase, storageKey, cancellationToken);
+                if (initialStream is null)
+                    continue;
+
+                var consumedInitial = false;
+                try
+                {
+                    var datasetName = Path.GetFileNameWithoutExtension(file.FileName).ToUpperInvariant();
+                    result[datasetName] = ReadVariables(file.FileName, entryFactory, () =>
+                    {
+                        if (!consumedInitial)
+                        {
+                            consumedInitial = true;
+                            return initialStream;
+                        }
+                        return LiteDbFileStorage.OpenRead(liteDatabase, storageKey, cancellationToken);
+                    });
+                }
+                finally
+                {
+                    if (!consumedInitial)
+                        initialStream.Dispose();
+                }
             }
-            catch
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {
-                // Ignore unreadable files when building UI suggestions
+                // Ignore unreadable files when building UI suggestions.
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return result;
+    }
+
+    internal static IReadOnlyList<string> ReadVariables(string fileName, DataEntryFactory factory, Func<Stream> openStream)
+    {
+        using var source = new SasTransportDataSource(SourceOptions.FromFile(fileName, type: SourceType.SasTransport),
+            factory, openStream);
+        return source.GetVariables();
     }
 
     private async Task<(ConfigOptions Data, ConfigOptions Define, string SdtmCt, string? AdamCt)> ConfigureAsync(
@@ -522,40 +542,61 @@ public sealed class XptValidationService(
         return available;
     }
 
-    private async Task StageFileAsync(ProjectFile file, string destination, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        using var input = liteDatabase.FileStorage.OpenRead(file.StorageId.ToString());
-        await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
-    }
+    private Task StageFileAsync(ProjectFile file, string destination, CancellationToken cancellationToken) =>
+        LiteDbFileStorage.CopyToFileAsync(
+            liteDatabase,
+            file.StorageId.ToString(),
+            destination,
+            FileMode.CreateNew,
+            cancellationToken);
 
     private IReadOnlyList<XptValidationCell>? ReadRecord(XptValidationFinding finding, CancellationToken cancellationToken)
     {
         if (finding.IsDefine || finding.Record is not { Number: > 0 } location)
             return null;
         var storageId = location.StorageId.ToString();
-        if (!liteDatabase.FileStorage.Exists(storageId))
+        var options = SourceOptions.FromFile(finding.Source, type: SourceType.SasTransport);
+        var initialStream = LiteDbFileStorage.TryOpenRead(liteDatabase, storageId, cancellationToken);
+        if (initialStream is null)
             return null;
-        using var source = new SasTransportDataSource(SourceOptions.FromFile(finding.Source, type: SourceType.SasTransport),
-            new DataEntryFactory(), () => liteDatabase.FileStorage.OpenRead(storageId));
-        var variables = source.GetVariables();
-        var related = finding.Variables.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        while (source.HasRecords)
+        var consumedInitial = false;
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var batch = source.GetRecords(Math.Min(256, location.Number - source.RecordCount));
-            if (batch.Count == 0)
-                break;
-            var record = batch[^1];
-            if (record.DataDetails.PhysicalRecord == location.Number)
-                return variables.Select(name =>
+            using var source = new SasTransportDataSource(options,
+                new DataEntryFactory(), () =>
                 {
-                    var value = record.GetValue(name);
-                    return new XptValidationCell(name, value.HasValue ? value.ToString() : null, related.Contains(name));
-                }).ToArray();
+                    if (!consumedInitial)
+                    {
+                        consumedInitial = true;
+                        return initialStream;
+                    }
+                    return LiteDbFileStorage.OpenRead(liteDatabase, storageId, cancellationToken);
+                });
+            return ReadRecord(source, location.Number, finding.Variables, cancellationToken);
         }
-        return null;
+        finally
+        {
+            if (!consumedInitial)
+                initialStream.Dispose();
+        }
+    }
+
+    internal static IReadOnlyList<XptValidationCell>? ReadRecord(SasTransportDataSource source, int physicalRecord,
+        IEnumerable<string> relatedVariables, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var record = source.ReadRecordAt(physicalRecord - 1);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (record is null)
+            return null;
+
+        var related = relatedVariables.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return source.Details.Variables.Select(variable =>
+        {
+            var name = variable.Name;
+            var value = record.GetValue(name);
+            return new XptValidationCell(name, value.HasValue ? value.ToString() : null, related.Contains(name));
+        }).ToArray();
     }
 
     internal static XptValidationFinding MapFinding(Diagnostic diagnostic, bool isDefine,

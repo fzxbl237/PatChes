@@ -118,12 +118,7 @@ public class DocumentService(ISqlSugarClient sqlSugar, ICurrentProjectService cu
         if (document == null)
             return 0;
 
-        if (clearReferences)
-            await ClearDocumentReferencesAsync(document.Id, document.ProjectId, document.CdiscDataType);
-
-        var result = await sqlSugar.Deleteable(document).ExecuteCommandAsync();
-        await lookupStore.RefreshAsync(LookupKind.Document);
-        return result;
+        return await DeleteDocumentsAsync([document.ToDto()], clearReferences);
     }
 
     public async Task<int> DeleteDocumentDtoAsync(DocumentDto? document, bool clearReferences = true)
@@ -131,24 +126,60 @@ public class DocumentService(ISqlSugarClient sqlSugar, ICurrentProjectService cu
         if (document == null)
             return 0;
 
-        if (clearReferences)
-            await ClearDocumentReferencesAsync(document.Id, document.ProjectId, document.CdiscDataType);
-
-        var result = await sqlSugar.Deleteable(document.ToEntity()).ExecuteCommandAsync();
-        await lookupStore.RefreshAsync(LookupKind.Document);
-        return result;
+        return await DeleteDocumentsAsync([document], clearReferences);
     }
 
-    private async Task ClearDocumentReferencesAsync(int documentId, int projectId, CdiscDataType dataType)
+    public async Task<int> DeleteDocumentsAsync(IReadOnlyList<DocumentDto> documents, bool clearReferences = true)
     {
-        await sqlSugar.Updateable<Comment>()
-            .SetColumns(x => new Comment { DocumentId = 0, DocumentUniqueId = string.Empty, Pages = string.Empty })
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.DocumentId == documentId)
-            .ExecuteCommandAsync();
-        await sqlSugar.Updateable<Method>()
-            .SetColumns(x => new Method { DocumentId = 0, DocumentUniqueId = string.Empty, Pages = string.Empty })
-            .Where(x => x.ProjectId == projectId && x.CdiscDataType == dataType && x.DocumentId == documentId)
-            .ExecuteCommandAsync();
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var ids = ReferenceDeletionBatch.NormalizeIds(documents
+            .Where(document => document.CdiscDataType == dataType &&
+                               (document.ProjectId == 0 || document.ProjectId == projectId))
+            .Select(document => document.Id));
+        if (projectId <= 0 || ids.Count == 0)
+            return 0;
+
+        var deleted = await ReferenceDeletionBatch.ExecuteInProjectTransactionAsync(sqlSugar, async projectDb =>
+        {
+            var total = 0;
+            foreach (var batch in ReferenceDeletionBatch.ChunkIds(ids))
+            {
+                var validIds = await projectDb.Queryable<Document>()
+                    .Where(document => document.ProjectId == projectId && document.CdiscDataType == dataType &&
+                                       batch.Contains(document.Id))
+                    .Select(document => document.Id)
+                    .ToListAsync();
+                if (validIds.Count == 0)
+                    continue;
+
+                if (clearReferences)
+                {
+                    foreach (var referenceBatch in ReferenceDeletionBatch.ChunkIds(validIds))
+                    {
+                        await projectDb.Updateable<Comment>()
+                            .SetColumns(comment => new Comment { DocumentId = 0, DocumentUniqueId = string.Empty, Pages = string.Empty })
+                            .Where(comment => comment.ProjectId == projectId && comment.CdiscDataType == dataType &&
+                                              referenceBatch.Contains(comment.DocumentId))
+                            .ExecuteCommandAsync();
+                        await projectDb.Updateable<Method>()
+                            .SetColumns(method => new Method { DocumentId = 0, DocumentUniqueId = string.Empty, Pages = string.Empty })
+                            .Where(method => method.ProjectId == projectId && method.CdiscDataType == dataType &&
+                                             referenceBatch.Contains(method.DocumentId))
+                            .ExecuteCommandAsync();
+                    }
+                }
+
+                total += await projectDb.Deleteable<Document>()
+                    .Where(document => document.ProjectId == projectId && document.CdiscDataType == dataType &&
+                                       validIds.Contains(document.Id))
+                    .ExecuteCommandAsync();
+            }
+            return total;
+        });
+
+        if (deleted > 0)
+            await lookupStore.RefreshAsync(LookupKind.Document);
+        return deleted;
     }
 
     public async Task<Document> InsertDocumentAsync(Document document)
@@ -236,11 +267,12 @@ public class DocumentService(ISqlSugarClient sqlSugar, ICurrentProjectService cu
 
     public async Task<int> SaveDocumentsAsync(List<DocumentDto> documents)
     {
-        var list = documents.Select(static dto => dto.ToEntity()).ToList();
-        var storage = await sqlSugar.Storageable(list).ToStorageAsync();
-        var inserted = await storage.AsInsertable.ExecuteCommandAsync();
-        var updated = await storage.AsUpdateable.ExecuteCommandAsync();
-        await lookupStore.RefreshAsync(LookupKind.Document);
-        return inserted + updated;
+        var columns = new[] { "UniqueId", "Title", "Href", "HasErrors" };
+        var saved = await SqliteMetadataBatchSave.SaveAsync(
+            sqlSugar, currentProjectService, "Document", documents, columns,
+            static row => [row.UniqueId, row.Title, row.Href, row.HasErrors]);
+        if (saved > 0)
+            await lookupStore.RefreshAsync(LookupKind.Document);
+        return saved;
     }
 }

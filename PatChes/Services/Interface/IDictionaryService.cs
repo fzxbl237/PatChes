@@ -21,5 +21,16 @@ public interface IDictionaryService
     Task<Dictionary<string, string>> ConfirmDictionaryReferenceAsync(DictionaryDto dictionary);
     Task<HashSet<int>> GetReferencedDictionaryIdsAsync();
     Task<int> DeleteDictionaryAsync(DictionaryDto dictionary, bool clearReferences = true);
+    async Task<int> DeleteDictionariesAsync(IReadOnlyList<DictionaryDto> dictionaries, IReadOnlyDictionary<int, bool>? clearReferencesById = null)
+    {
+        var deleted = 0;
+        var seen = new HashSet<int>();
+        foreach (var dictionary in dictionaries)
+            if (dictionary.Id > 0 && seen.Add(dictionary.Id))
+                deleted += await DeleteDictionaryAsync(
+                    dictionary,
+                    clearReferencesById == null || !clearReferencesById.TryGetValue(dictionary.Id, out var clear) || clear);
+        return deleted;
+    }
     Task<int> SaveDictionariesAsync(List<DictionaryDto> dictionaries);
 }

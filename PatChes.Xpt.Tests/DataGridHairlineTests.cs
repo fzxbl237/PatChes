@@ -71,14 +71,11 @@ public sealed class DataGridHairlineTests(TrialDesignHeadlessFixture headless)
                 var expected = DataGridHairline.GetThickness(grid);
                 Assert.Equal(1.0, expected * LayoutHelper.GetLayoutScale(grid), precision: 6);
 
-                var cells = grid.GetVisualDescendants().OfType<DataGridCell>().ToList();
-                Assert.NotEmpty(cells);
-                foreach (var cell in cells)
-                {
-                    var cellBorder = cell.GetVisualChildren().OfType<Border>().FirstOrDefault();
-                    Assert.NotNull(cellBorder);
-                    Assert.Equal(new Thickness(0, 0, expected, expected), cellBorder!.BorderThickness);
-                }
+                // Option B: display mode uses self-drawn DataGridCellsLayer (zero DataGridCell controls in body)
+                Assert.Empty(grid.GetVisualDescendants().OfType<DataGridCell>());
+                var bodyLayers = grid.GetVisualDescendants().OfType<DataGridCellsLayer>().ToList();
+                Assert.NotEmpty(bodyLayers);
+                Assert.All(bodyLayers, layer => Assert.Equal(expected, layer.RenderedGridLineThickness, precision: 6));
 
                 var headers = grid.GetVisualDescendants().OfType<DataGridColumnHeader>().ToList();
                 Assert.Equal(2, headers.Count);

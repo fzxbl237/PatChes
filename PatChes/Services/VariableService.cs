@@ -539,19 +539,70 @@ public class VariableService(ISqlSugarClient sqlSugar, ICurrentProjectService cu
 
     public async Task<int> SaveVariablesAsync(IReadOnlyList<VariableDto> variableDtos)
     {
-        var list = await Task.Run(() => variableDtos.Select(static dto => dto.ToEntity()).ToList());
-        await sqlSugar.Utilities.PageEachAsync(list, 200, async pageList =>
+        if (variableDtos.Count == 0)
+            return 1;
+
+        var columns = new[]
         {
-            var storage = await sqlSugar.Storageable(pageList).ToStorageAsync();
-            var inserted = await storage.AsInsertable.ExecuteCommandAsync();
-            var updated = await storage.AsUpdateable.ExecuteCommandAsync();
-        });
+            "Order", "DatasetId", "DatasetName", "VariableName", "Label", "DataType", "Length",
+            "SignificantDigits", "Format", "Mandatory", "AssignedValue", "CodeListId", "CodeListUniqueId",
+            "Common", "Origin", "Source", "Pages", "MethodId", "MethodUniqueId", "DictionaryId",
+            "DictionaryUniqueId", "Predecessor", "Role", "HasNoData", "CommentId", "CommentUniqueId",
+            "Core", "DefaultCodeList", "DeveloperNotes", "HasErrors"
+        };
+        await SqliteMetadataBatchSave.SaveAsync(
+            sqlSugar, currentProjectService, "Variable", variableDtos, columns,
+            static row =>
+            [
+                row.Order, row.DatasetId, row.DatasetName, row.VariableName, row.Label, row.DataType, row.Length,
+                row.SignificantDigits, row.Format, row.Mandatory, row.AssignedValue, row.CodeListId,
+                row.CodeListUniqueId, row.Common, row.Origin, row.Source, row.Pages, row.MethodId,
+                row.MethodUniqueId, row.DictionaryId, row.DictionaryUniqueId, row.Predecessor, row.Role,
+                row.HasNoData, row.CommentId, row.CommentUniqueId, row.Core, row.DefaultCodeList,
+                row.DeveloperNotes, row.HasErrors
+            ]);
         return 1;
     }
 
     public async Task<int> DeleteVariableAsync(VariableDto variable)
     {
-        return await sqlSugar.Deleteable<Variable>(variable.ToEntity())
-            .ExecuteCommandAsync();
+        return await DeleteVariablesAsync([variable]);
+    }
+
+    public async Task<int> DeleteVariablesAsync(IReadOnlyList<VariableDto> variables)
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var ids = ReferenceDeletionBatch.NormalizeIds(variables
+            .Where(variable => variable.CdiscDataType == dataType &&
+                               (variable.ProjectId == 0 || variable.ProjectId == projectId))
+            .Select(variable => variable.Id));
+        if (projectId <= 0 || ids.Count == 0)
+            return 0;
+
+        return await ReferenceDeletionBatch.ExecuteInProjectTransactionAsync(sqlSugar, async projectDb =>
+        {
+            var deleted = 0;
+            foreach (var batch in ReferenceDeletionBatch.ChunkIds(ids))
+            {
+                var validIds = await projectDb.Queryable<Variable>()
+                    .Where(variable => variable.ProjectId == projectId && variable.CdiscDataType == dataType &&
+                                       batch.Contains(variable.Id))
+                    .Select(variable => variable.Id)
+                    .ToListAsync();
+                if (validIds.Count == 0)
+                    continue;
+
+                await projectDb.Deleteable<Issue>()
+                    .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                    (issue.EntityType == nameof(VariableDto) || issue.EntityType == nameof(Variable)) &&
+                                    validIds.Contains(issue.EntityId))
+                    .ExecuteCommandAsync();
+                deleted += await projectDb.Deleteable<Variable>()
+                    .Where(variable => variable.ProjectId == projectId && variable.CdiscDataType == dataType &&
+                                       validIds.Contains(variable.Id))
+                    .ExecuteCommandAsync();
+            }
+            return deleted;
+        });
     }
 }

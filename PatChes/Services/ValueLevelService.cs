@@ -315,7 +315,48 @@ public class ValueLevelService(ISqlSugarClient sqlSugar, IIssueService issueServ
 
     public async Task<int> DeleteValueLevelAsync(ValueLevelDto valueLevelDto)
     {
-        return await sqlSugar.Deleteable(valueLevelDto.ToEntity()).ExecuteCommandAsync();
+        return await DeleteValueLevelsAsync([valueLevelDto]);
+    }
+
+    public async Task<int> DeleteValueLevelsAsync(IReadOnlyList<ValueLevelDto> valueLevels)
+    {
+        var (projectId, dataType) = GetCurrentProjectContext();
+        var ids = ReferenceDeletionBatch.NormalizeIds(valueLevels
+            .Where(valueLevel => valueLevel.CdiscDataType == dataType &&
+                                 (valueLevel.ProjectId == 0 || valueLevel.ProjectId == projectId))
+            .Select(valueLevel => valueLevel.Id));
+        if (projectId <= 0 || ids.Count == 0)
+            return 0;
+
+        return await ReferenceDeletionBatch.ExecuteInProjectTransactionAsync(sqlSugar, async projectDb =>
+        {
+            var deleted = 0;
+            foreach (var batch in ReferenceDeletionBatch.ChunkIds(ids))
+            {
+                var validIds = await projectDb.Queryable<ValueLevel>()
+                    .Where(valueLevel => valueLevel.ProjectId == projectId &&
+                                         valueLevel.CdiscDataType == dataType && batch.Contains(valueLevel.Id))
+                    .Select(valueLevel => valueLevel.Id)
+                    .ToListAsync();
+                if (validIds.Count == 0)
+                    continue;
+
+                await projectDb.Deleteable<Issue>()
+                    .Where(issue => issue.ProjectId == projectId && issue.CdiscDataType == dataType &&
+                                    (issue.EntityType == nameof(ValueLevelDto) || issue.EntityType == nameof(ValueLevel)) &&
+                                    validIds.Contains(issue.EntityId))
+                    .ExecuteCommandAsync();
+                foreach (var validBatch in ReferenceDeletionBatch.ChunkIds(validIds))
+                    await projectDb.Deleteable<WhereClause>()
+                        .Where(whereClause => validBatch.Contains(whereClause.ValueLevelId))
+                        .ExecuteCommandAsync();
+                deleted += await projectDb.Deleteable<ValueLevel>()
+                    .Where(valueLevel => valueLevel.ProjectId == projectId &&
+                                         valueLevel.CdiscDataType == dataType && validIds.Contains(valueLevel.Id))
+                    .ExecuteCommandAsync();
+            }
+            return deleted;
+        });
     }
 
     public async Task<int> UpdateValueLevelAsync(ValueLevelDto valueLevelDto)
@@ -337,14 +378,29 @@ public class ValueLevelService(ISqlSugarClient sqlSugar, IIssueService issueServ
 
     public async Task<bool> SaveValueLevelsAsync(List<ValueLevelDto> valueLevels)
     {
-        var list = valueLevels.Select(static dto => dto.ToEntity()).ToList();
-        var executeCommandAsync = await sqlSugar.UpdateNav(list, new UpdateNavRootOptions() { IsInsertRoot = true })
-            .Include(x => x.WhereClauses).ExecuteCommandAsync();
-        // var storage = await sqlSugar.Storageable(list).ToStorageAsync();
-        // var inserted = await storage.AsInsertable.ExecuteCommandAsync();
-        // var updated = await storage.AsUpdateable.ExecuteCommandAsync();
-        //await issueService.SyncIssuesAsync(valueLevels, nameof(ValueLevelDto), dto => dto.Id);
-        return executeCommandAsync;
+        if (valueLevels.Count == 0)
+            return false;
+
+        var columns = new[]
+        {
+            "Order", "Dataset", "DatasetId", "Variable", "VariableId", "WhereClause", "Label", "Type",
+            "Length", "Digits", "Format", "Mandatory", "CodeListId", "CodeListUniqueId", "DictionaryId",
+            "DictionaryUniqueId", "Origin", "Source", "Pages", "MethodId", "MethodUniqueId", "Predecessor",
+            "CommentId", "CommentUniqueId", "DeveloperNotes", "HasErrors"
+        };
+        var saved = await SqliteMetadataBatchSave.SaveAsync(
+            sqlSugar, currentProjectService, "ValueLevel", valueLevels, columns,
+            static row =>
+            [
+                row.Order, row.Dataset, row.DatasetId, row.Variable, row.VariableId, row.WhereClause, row.Label,
+                row.Type, row.Length, row.Digits, row.Format, row.Mandatory, row.CodeListId, row.CodeListUniqueId,
+                row.DictionaryId, row.DictionaryUniqueId, row.Origin, row.Source, row.Pages, row.MethodId,
+                row.MethodUniqueId, row.Predecessor, row.CommentId, row.CommentUniqueId, row.DeveloperNotes,
+                row.HasErrors
+            ],
+            saveClauses: true);
+
+        return saved > 0;
     }
 
     public async Task<int> AssignMethodToValueLevelsAsync(int methodId, string methodUniqueId, IReadOnlyList<int> valueLevelIds)

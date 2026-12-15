@@ -259,25 +259,25 @@ public partial class EditTermsViewModel : DialogViewModelBase
             return;
         }
 
-        Observable.StartAsync(async () =>
+        ValidateEditedTermPropertyAsync(term, e.PropertyName).AwaitWithOpt();
+    }
+
+    private Task ValidateEditedTermPropertyAsync(TermDto term, string propertyName)
+    {
+        switch (propertyName)
         {
-            switch (e.PropertyName)
-            {
-                case nameof(TermDto.DecodedValue):
-                    UpdateDecodedValueConsistent();
-                    await _validator.ValidateDtoAsync(term, nameof(TermDto.DecodedValue));
-                    break;
-                case nameof(TermDto.Order):
-                    await _validator.ValidateDtoAsync(term, nameof(TermDto.Order));
-                    break;
-                case nameof(TermDto.CodeListUniqueId):
-                    await _validator.ValidateDtoAsync(term, nameof(TermDto.CodeListUniqueId));
-                    break;
-                case nameof(TermDto.DecodedValueConsistent):
-                    await _validator.ValidateDtoAsync(term, nameof(TermDto.DecodedValue));
-                    break; 
-            }
-        });
+            case nameof(TermDto.DecodedValue):
+                UpdateDecodedValueConsistent();
+                return _validator.ValidateDtoAsync(term, nameof(TermDto.DecodedValue));
+            case nameof(TermDto.Order):
+                return _validator.ValidateDtoAsync(term, nameof(TermDto.Order));
+            case nameof(TermDto.CodeListUniqueId):
+                return _validator.ValidateDtoAsync(term, nameof(TermDto.CodeListUniqueId));
+            case nameof(TermDto.DecodedValueConsistent):
+                return _validator.ValidateDtoAsync(term, nameof(TermDto.DecodedValue));
+            default:
+                return Task.CompletedTask;
+        }
     }
 
     private async Task UpdateStandardTermAsync(TermDto term, string? name, TermOptionsAsyncLoader loader)

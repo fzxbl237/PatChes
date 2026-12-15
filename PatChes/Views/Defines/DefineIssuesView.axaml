@@ -33,19 +33,15 @@
             Margin="8,4"
             RowHeight="32"
             SelectionUnit="Cell">
-            <customGrid:DataGrid.Styles>
-                <Style Selector="customGrid|DataGridRow">
-                    <Setter Property="ContextMenu">
-                        <atom:ContextMenu>
-                            <atom:MenuItem
-                                Command="{Binding #Root.((vm:DefineIssuesViewModel)DataContext).DeleteSelectedCommand}"
-                                CommandParameter="{Binding #DefineIssuesGrid.SelectedItems}"
-                                Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
-                                Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
-                        </atom:ContextMenu>
-                    </Setter>
-                </Style>
-            </customGrid:DataGrid.Styles>
+            <customGrid:DataGrid.RowContextMenu>
+                <atom:ContextMenu>
+                    <atom:MenuItem
+                        Command="{Binding #Root.((vm:DefineIssuesViewModel)DataContext).DeleteSelectedCommand}"
+                        CommandParameter="{Binding #DefineIssuesGrid.SelectedItems}"
+                        Header="Delete Selected" Foreground="{atom:SharedTokenResource ColorError}"
+                        Icon="{antd-icons:AntDesignIconProvider Kind=DeleteOutlined}" />
+                </atom:ContextMenu>
+            </customGrid:DataGrid.RowContextMenu>
             <customGrid:DataGrid.SearchBarRightContent>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <atom:Button

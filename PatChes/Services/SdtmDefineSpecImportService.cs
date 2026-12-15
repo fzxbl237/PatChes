@@ -187,7 +187,7 @@ public sealed class SdtmDefineSpecImportService : ISdtmDefineSpecImportService
             LinkCodeListsToVariables(datasets, finalCodeLists, codeListDictionary);
 
             progress?.Report(new SdtmDefineSpecImportProgress(96, "Loading aCRF annotations…"));
-            var acrfAnnotations = LoadAcrfFreeTextAnnotations(projectId);
+            var acrfAnnotations = LoadAcrfFreeTextAnnotations(projectId, cancellationToken);
             ApplyVariablePages(datasets, acrfAnnotations);
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -1012,8 +1012,9 @@ public sealed class SdtmDefineSpecImportService : ISdtmDefineSpecImportService
         _sdtmImportStandardSnapshot = null;
     }
 
-    private List<AcrfFreeTextAnnotation> LoadAcrfFreeTextAnnotations(int projectId)
+    private List<AcrfFreeTextAnnotation> LoadAcrfFreeTextAnnotations(int projectId, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var acrfFile = _files.Query()
             .Where(file => file.ProjectId == projectId && file.FileType == ProjectFileType.Acrf)
             .OrderByDescending(file => file.UploadedAt)
@@ -1021,23 +1022,29 @@ public sealed class SdtmDefineSpecImportService : ISdtmDefineSpecImportService
         if (acrfFile == null)
             return [];
 
-        var storedFile = _liteDatabase.FileStorage.FindById(acrfFile.StorageId.ToString());
-        if (storedFile == null)
-            return [];
-
         try
         {
-            using var stream = new MemoryStream();
-            storedFile.CopyTo(stream);
-            stream.Position = 0;
-            using var document = PdfDocument.Open(stream, new ParsingOptions());
+            using var stream = LiteDbFileStorage.TryOpenRead(_liteDatabase, acrfFile.StorageId.ToString(), cancellationToken);
+            if (stream is null)
+                return [];
 
-            return document.GetPages()
-                .SelectMany(page => page.GetAnnotations()
-                    .Where(annotation => annotation.Type == AnnotationType.FreeText
-                                         && !string.IsNullOrWhiteSpace(annotation.Content))
-                    .Select(annotation => new AcrfFreeTextAnnotation(page.Number, annotation.Content!.Trim())))
-                .ToList();
+            using var document = PdfDocument.Open(stream, new ParsingOptions());
+            var annotations = new List<AcrfFreeTextAnnotation>();
+            foreach (var page in document.GetPages())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var annotation in page.GetAnnotations())
+                {
+                    if (annotation.Type == AnnotationType.FreeText && !string.IsNullOrWhiteSpace(annotation.Content))
+                        annotations.Add(new AcrfFreeTextAnnotation(page.Number, annotation.Content.Trim()));
+                }
+            }
+
+            return annotations;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {
