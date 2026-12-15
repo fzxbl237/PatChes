@@ -25,7 +25,7 @@ public partial class DefinePreviewWindow : Window
     private readonly Control _loadError;
     private readonly AcrfPreviewService? _acrfPreviewService;
     private readonly int _projectId;
-    private readonly DispatcherTimer _navigationTimeout = new() { Interval = TimeSpan.FromSeconds(15) };
+    private readonly DispatcherTimer _navigationTimeout = new() { Interval = TimeSpan.FromSeconds(30) };
     private NativeWebView? _webView;
     private PreviewDocument? _document;
     private bool _adapterReady;
@@ -112,12 +112,31 @@ public partial class DefinePreviewWindow : Window
             return;
 
         _navigationStarted = true;
+        // Restart timeout once WebView2 adapter is ready and actual navigation begins.
+        _navigationTimeout.Stop();
+        _navigationTimeout.Start();
         try
         {
             if (_document.FileUri is { } fileUri)
+            {
                 _webView.Navigate(fileUri);
+            }
             else
-                _webView.NavigateToString(_document.Html!, new Uri("about:blank"));
+            {
+                try
+                {
+                    _webView.NavigateToString(_document.Html!, new Uri("about:blank"));
+                }
+                catch (Exception exception) when (exception is ArgumentException or COMException)
+                {
+                    // Fallback to a temporary file if WebView2 rejects the inline HTML payload.
+                    Console.Error.WriteLine($"Define-XML inline navigation rejected ({exception.Message}); falling back to temporary file.");
+                    var fallbackDocument = _document.MaterializeToFile();
+                    _document.Dispose();
+                    _document = fallbackDocument;
+                    _webView.Navigate(fallbackDocument.FileUri!);
+                }
+            }
         }
         catch (Exception exception)
         {
@@ -137,7 +156,7 @@ public partial class DefinePreviewWindow : Window
     {
         // Moving from about:blank to a file must not make unrelated local files navigable.
         if (TryHandleAcrfNavigation(e.Request) ||
-            (_document?.FileUri is { } fileUri && e.Request is { IsFile: true } request && request != fileUri))
+            (_document?.FileUri is { } fileUri && e.Request is { IsFile: true } request && !IsSamePreviewFile(request, fileUri)))
             e.Cancel = true;
     }
 
@@ -168,10 +187,27 @@ public partial class DefinePreviewWindow : Window
 
     private void OnNavigationCompleted(object? sender, WebViewNavigationCompletedEventArgs e)
     {
-        if (!_navigationStarted || (_document?.FileUri is { } fileUri && e.Request != fileUri))
+        if (!_navigationStarted || (_document?.FileUri is { } fileUri && !IsSamePreviewFile(e.Request, fileUri)))
             return;
 
         FinishNavigation(e.IsSuccess);
+    }
+
+    internal static bool IsSamePreviewFile(Uri? request, Uri fileUri)
+    {
+        if (request is not { IsFile: true })
+            return false;
+
+        if (request == fileUri)
+            return true;
+
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        return string.Equals(
+            Path.GetFullPath(request.LocalPath),
+            Path.GetFullPath(fileUri.LocalPath),
+            comparison);
     }
 
     private void FinishNavigation(bool success)
@@ -248,7 +284,10 @@ public partial class DefinePreviewWindow : Window
 
     internal sealed class PreviewDocument : IDisposable
     {
-        private const int MaxWebView2HtmlBytes = 2 * 1024 * 1024;
+        // WebView2 NavigateToString takes a UTF-16 LPCWSTR and rejects payloads exceeding 2 MiB
+        // (plus internal data-URI overhead). Enforce a conservative 1 MiB ceiling across both
+        // UTF-16 and UTF-8 encodings so large ASCII or CJK documents always load via a local file.
+        private const int MaxWebView2HtmlBytes = 1024 * 1024;
 
         private PreviewDocument(string? html, Uri? fileUri, string? acrfPageLinkPrefix) =>
             (Html, FileUri, AcrfPageLinkPrefix) = (html, fileUri, acrfPageLinkPrefix);
@@ -259,11 +298,25 @@ public partial class DefinePreviewWindow : Window
 
         internal static PreviewDocument Create(string html, bool webView2, string? acrfPageLinkPrefix = null)
         {
-            if (!webView2 || Encoding.UTF8.GetByteCount(html) < MaxWebView2HtmlBytes)
+            var utf16Bytes = (long)html.Length * sizeof(char);
+            if (!webView2 || (utf16Bytes < MaxWebView2HtmlBytes && Encoding.UTF8.GetByteCount(html) < MaxWebView2HtmlBytes))
                 return new PreviewDocument(html, null, acrfPageLinkPrefix);
 
-            // WebView2 NavigateToString rejects documents over 2 MiB. A local file also
-            // keeps fragment links in the same document without changing the generated HTML.
+            return CreateFileDocument(html, acrfPageLinkPrefix);
+        }
+
+        internal PreviewDocument MaterializeToFile()
+        {
+            if (FileUri != null)
+                return this;
+
+            return CreateFileDocument(Html ?? string.Empty, AcrfPageLinkPrefix);
+        }
+
+        private static PreviewDocument CreateFileDocument(string html, string? acrfPageLinkPrefix)
+        {
+            // WebView2 NavigateToString rejects large documents. A local file also keeps
+            // fragment links in the same document without changing the generated HTML.
             var directory = Directory.CreateTempSubdirectory("patches-define-preview-");
             var path = Path.Combine(directory.FullName, "define.html");
             var fileUri = new UriBuilder { Scheme = Uri.UriSchemeFile, Host = string.Empty, Path = path }.Uri;

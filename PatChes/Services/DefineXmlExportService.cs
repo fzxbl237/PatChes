@@ -354,11 +354,14 @@ public sealed class DefineXmlExportService(
     private static void WriteItems(XmlWriter w, IReadOnlyList<Dataset> datasets, IReadOnlyList<Variable> variables, IReadOnlyList<ExportValueLevel> levels, IReadOnlyList<Models.Dictionary> dictionaries, string? annotatedCrfId, string lang)
     {
         var valueLists = levels.Select(x => (new MetadataName(x.Level.Dataset), new MetadataName(x.Level.Variable))).ToHashSet();
-        var datasetOrder = datasets
-            .OrderBy(x => DatasetClassOrder(x.Class))
-            .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
-            .Select((x, index) => new { x.Name, Index = index })
-            .ToDictionary(x => x.Name ?? string.Empty, x => x.Index, StringComparer.OrdinalIgnoreCase);
+        var datasetOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var orderedDatasetIndex = 0;
+        foreach (var dataset in datasets
+                     .OrderBy(x => DatasetClassOrder(x.Class))
+                     .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            datasetOrder.TryAdd(dataset.Name ?? string.Empty, orderedDatasetIndex++);
+        }
         foreach (var v in variables
                      .OrderBy(x => datasetOrder.TryGetValue(x.DatasetName ?? string.Empty, out var order) ? order : int.MaxValue)
                      .ThenBy(x => x.Order))
@@ -598,8 +601,9 @@ public sealed class DefineXmlExportService(
             var key = new MetadataName(level.Dataset);
             if (!orders.TryGetValue(key, out var orderByVariable))
             {
-                orderByVariable = variablesByDataset[level.Dataset]
-                    .ToDictionary(x => x.VariableName ?? string.Empty, x => x.Order, StringComparer.OrdinalIgnoreCase);
+                orderByVariable = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var variable in variablesByDataset[level.Dataset])
+                    orderByVariable.TryAdd(variable.VariableName ?? string.Empty, variable.Order);
                 orders.Add(key, orderByVariable);
             }
 

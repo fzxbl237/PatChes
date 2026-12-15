@@ -36,6 +36,10 @@ PaChes 是一款面向临床数据工作的桌面小工具，用来整理 SDTM /
 
 ![值级别与悬浮工具条](docs/screenshots/04-value-levels-floating-bar.png)
 
+有问题的单元格会标红并带红色错误图标。把鼠标停在错误单元格上，会弹出提示框说明具体问题（例如下图提示这条 WhereClause 与前面的记录重复）：
+
+![单元格错误提示](docs/screenshots/11-cell-error-message.png)
+
 ### 5. WhereClause 编辑器
 
 所见即所得地编辑条件表达式：上方实时显示表达式预览，下方逐行选择变量、比较符和取值，支持添加条件行。
@@ -44,8 +48,11 @@ PaChes 是一款面向临床数据工作的桌面小工具，用来整理 SDTM /
 
 ### 6. 生成与验证（Define Issues）
 
-- 「预览」可查看当前 Define 内容；「生成」用于导出 Define-XML（支持 Define-XML 2.1）或 Excel。
+- 「预览」可以按最终文档的样式直接打开 Define-XML，方便导出前核对内容（下图为示例项目）。
+- 「生成」用于导出 Define-XML（支持 Define-XML 2.1）或 Excel。
 - 在「Define Issues」页面点击「验证 Define XML」，工具会检查 XML 结构、引用完整性和内容规则，并把问题逐条列出（含 Pinnacle 21 ID 与说明）。修复后重新验证即可。
+
+![Define-XML 预览](docs/screenshots/10-define-preview.png)
 
 ![验证结果](docs/screenshots/06-define-issues.png)
 
@@ -75,7 +82,7 @@ PaChes 是一款面向临床数据工作的桌面小工具，用来整理 SDTM /
 - **SDTM XPT 导入**：读取 SAS Transport 文件，自动生成数据集和变量元数据，推导数据类型、长度与小数位，并生成 SUPPQUAL、TS、TSVAL 等值级别。
 - **标准与受控术语**：关联标准元数据与受控术语，自动维护引用关系。
 - **安全删除**：删除被引用的对象（如 Code List、Method、Comment）前会先列出引用位置，可选择「只删除对象」或「删除并清空引用」。
-- **导出**：Define-XML 2.1、Excel。
+- **预览与导出**：按文档样式预览 Define-XML，导出 Define-XML 2.1、Excel。
 - **自定义验证**：在 Define Issues 页面一键验证，问题逐条定位。
 - **个性化界面**：中英文切换、浅色 / 深色主题、动画效果可调。
 

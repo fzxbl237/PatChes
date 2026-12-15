@@ -260,6 +260,68 @@ public class DefineXmlPreviewTests
     }
 
     [Fact]
+    public void PreviewDocumentUsesFileForOversizedAsciiUtf16HtmlAndMatchesNormalizedFileUris()
+    {
+        // ASCII HTML of ~1.6M chars is < 2 MiB in UTF-8 (~1.6 MiB) but > 2 MiB in UTF-16 (~3.2 MiB),
+        // which WebView2 NavigateToString(LPCWSTR) rejects with E_INVALIDARG.
+        const string htmlStart = "<html><head><meta charset=\"utf-8\"></head><body><a href=\"#IG.AE\">AE</a><div id=\"IG.AE\">";
+        var asciiHtml = htmlStart + new string('A', 1_600_000) + "</div></body></html>";
+        Assert.True(Encoding.UTF8.GetByteCount(asciiHtml) < 2 * 1024 * 1024);
+        Assert.True(asciiHtml.Length * sizeof(char) > 2 * 1024 * 1024);
+
+        string path;
+        using (var doc = DefinePreviewWindow.PreviewDocument.Create(asciiHtml, webView2: true))
+        {
+            Assert.Null(doc.Html);
+            Assert.NotNull(doc.FileUri);
+            Assert.True(doc.FileUri.IsFile);
+            path = doc.FileUri.LocalPath;
+            Assert.Equal(asciiHtml, File.ReadAllText(path, Encoding.UTF8));
+
+            Assert.True(DefinePreviewWindow.IsSamePreviewFile(doc.FileUri, doc.FileUri));
+            Assert.True(DefinePreviewWindow.IsSamePreviewFile(new Uri(doc.FileUri, "#IG.AE"), doc.FileUri));
+            if (OperatingSystem.IsWindows())
+            {
+                var lowerDriveUri = new Uri(doc.FileUri.AbsoluteUri.Replace("file:///C:/", "file:///c:/", StringComparison.Ordinal));
+                Assert.True(DefinePreviewWindow.IsSamePreviewFile(lowerDriveUri, doc.FileUri));
+            }
+
+            var otherFileUri = new UriBuilder { Scheme = Uri.UriSchemeFile, Host = string.Empty, Path = Path.Combine(Path.GetDirectoryName(path)!, "other.html") }.Uri;
+            Assert.False(DefinePreviewWindow.IsSamePreviewFile(otherFileUri, doc.FileUri));
+        }
+
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void ExportDoesNotThrowWhenDatasetsOrVariablesHaveDuplicateNames()
+    {
+        using var stream = new MemoryStream();
+        DefineXmlExportService.WriteXml(
+            stream,
+            new Project { ProtocolCode = "DUP" },
+            new ProjectConfig(),
+            CdiscDataType.Sdtm,
+            [
+                new Dataset { Name = "DM", Class = "SPECIAL PURPOSE" },
+                new Dataset { Name = "dm", Class = "SPECIAL PURPOSE" }
+            ],
+            [
+                new Variable { DatasetName = "DM", VariableName = "STUDYID", Order = 1 },
+                new Variable { DatasetName = "DM", VariableName = "studyid", Order = 2 },
+                new Variable { DatasetName = "DM", VariableName = "USUBJID", Order = 3 }
+            ],
+            [
+                new ValueLevel { Id = 1, Dataset = "DM", Variable = "USUBJID", Order = 1, WhereClause = "STUDYID EQ A" }
+            ],
+            new Dictionary<int, List<WhereClause>>(),
+            [], [], [], [], [], []);
+
+        var xml = Encoding.UTF8.GetString(stream.ToArray());
+        Assert.Contains("IT.DM.USUBJID.DM.STUDYID.EQ.A", xml);
+    }
+
+    [Fact]
     public async Task GenerateXmlKeepsVariableOrderTermOrderAndProjectTypeScope()
     {
         var path = Path.GetTempFileName();
